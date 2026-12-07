@@ -83,6 +83,18 @@ import dev.litefiles.R
 import dev.litefiles.data.FileItem
 import dev.litefiles.data.FileKind
 import dev.litefiles.data.IconStyle
+import dev.litefiles.data.SelAction
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.material.icons.outlined.DeleteForever
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Restore
+import androidx.compose.material.icons.outlined.Settings
 import dev.litefiles.data.FileOps
 import dev.litefiles.data.Settings
 import dev.litefiles.data.SortRule
@@ -121,6 +133,39 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
     val isTrash = state.virtual == Virtual.TrashBin
     val motion = LocalMotion.current
     val motionLevel = LocalMotionLevel.current
+    // ---- selection actions ----
+    val selFiles = remember(state.selection) { state.selection.map { File(it) } }
+    val single = selFiles.singleOrNull()
+    val allDirs = selFiles.isNotEmpty() && selFiles.all { it.isDirectory }
+    val allFavorite = allDirs && selFiles.all { it.absolutePath in settings.bookmarks }
+    val (selBar, selMenu) = settings.selActions.barAndMenu()
+    fun available(a: SelAction): Boolean = selFiles.isNotEmpty() && when (a) {
+        SelAction.FAVORITE -> allDirs
+        SelAction.SHARE -> selFiles.none { it.isDirectory }
+        SelAction.RENAME -> single != null
+        SelAction.OPEN_WITH -> single?.isFile == true
+        SelAction.COLOR -> single?.isDirectory == true
+        SelAction.DIVIDER -> false
+        else -> true
+    }
+    fun perform(a: SelAction) {
+        val files = vm.selectedFiles()
+        when (a) {
+            SelAction.COPY_TO -> dialog = DialogState.Transfer(files, move = false)
+            SelAction.MOVE_TO -> dialog = DialogState.Transfer(files, move = true)
+            SelAction.FAVORITE -> { vm.setFavorites(files, add = !allFavorite); vm.clearSelection() }
+            SelAction.SHARE -> activity.share(files)
+            SelAction.DELETE -> if (settings.confirmDelete) dialog = DialogState.Delete(files) else vm.delete(files)
+            SelAction.ZIP -> dialog = DialogState.Zip(files)
+            SelAction.CUT -> vm.copySelection(cut = true)
+            SelAction.COPY -> vm.copySelection(cut = false)
+            SelAction.RENAME -> files.singleOrNull()?.let { dialog = DialogState.Rename(it) }
+            SelAction.OPEN_WITH -> files.singleOrNull()?.let { activity.openFile(it, chooser = true) }
+            SelAction.COLOR -> files.singleOrNull()?.let { dialog = DialogState.FolderColor(it) }
+            SelAction.PROPERTIES -> dialog = DialogState.Properties(files)
+            SelAction.DIVIDER -> Unit
+        }
+    }
     val browsing = !state.home && !inVirtual
 
     BackHandler(enabled = drawerState.isOpen || selecting || state.searchActive || !state.home) {
@@ -168,18 +213,9 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                     when {
                         mode == 1 -> SelectionHeader(
                             count = state.selection.size,
-                            single = vm.selectedFiles().singleOrNull(),
-                            inTrash = isTrash,
-                            bookmarked = { it.absolutePath in settings.bookmarks },
+                            menuItems = if (isTrash) emptyList() else selMenu.filter { available(it) }.map { a -> a.menuLabel(allFavorite) to { perform(a) } },
                             onClose = vm::clearSelection,
                             onSelectAll = vm::selectAll,
-                            onRename = { dialog = DialogState.Rename(it) },
-                            onCut = { vm.copySelection(cut = true) },
-                            onCopy = { vm.copySelection(cut = false) },
-                            onOpenWith = { activity.openFile(it, chooser = true) },
-                            onBookmark = { vm.toggleBookmark(it); vm.clearSelection() },
-                            onColor = { dialog = DialogState.FolderColor(it) },
-                            onProperties = { dialog = DialogState.Properties(vm.selectedFiles()) },
                         )
                         mode == 2 -> SearchHeader(state.query, state.dir.name.ifEmpty { "/" }, vm::setQuery) { vm.setSearchActive(false) }
                         else -> MainHeader(
@@ -243,19 +279,18 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                 AnimatedContent(barMode, transitionSpec = { fadeSwap(motionLevel) }, label = "bar") { mode ->
                 when {
                     mode == 2 -> BlackBar {
-                        BarCell(stringResource(R.string.restore)) { vm.restore(vm.selectedFiles()) }
-                        BarCell(stringResource(R.string.delete_forever), color = MaterialTheme.colorScheme.primary) {
+                        BarCell(stringResource(R.string.restore), Icons.Outlined.Restore) { vm.restore(vm.selectedFiles()) }
+                        BarCell(stringResource(R.string.delete_forever), Icons.Outlined.DeleteForever, color = MaterialTheme.colorScheme.primary) {
                             dialog = DialogState.Delete(vm.selectedFiles())
                         }
                     }
                     mode == 1 -> BlackBar {
-                        BarCell(stringResource(R.string.act_copy_to)) { dialog = DialogState.Transfer(vm.selectedFiles(), move = false) }
-                        BarCell(stringResource(R.string.act_move_to)) { dialog = DialogState.Transfer(vm.selectedFiles(), move = true) }
-                        BarCell(stringResource(R.string.act_zip)) { dialog = DialogState.Zip(vm.selectedFiles()) }
-                        BarCell(stringResource(R.string.act_share)) { activity.share(vm.selectedFiles()) }
-                        BarCell(stringResource(R.string.delete), color = MaterialTheme.colorScheme.primary) {
-                            val files = vm.selectedFiles()
-                            if (settings.confirmDelete) dialog = DialogState.Delete(files) else vm.delete(files)
+                        selBar.forEach { a ->
+                            BarCell(
+                                a.label(), a.icon(on = a == SelAction.FAVORITE && allFavorite),
+                                color = if (a == SelAction.DELETE) MaterialTheme.colorScheme.primary else Color.White,
+                                enabled = available(a),
+                            ) { perform(a) }
                         }
                     }
                     else -> Column {
@@ -278,9 +313,9 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                         }
                             }
                         if (!vm.pickMode) BlackBar {
-                            BarCell(stringResource(R.string.nav_home), selected = state.home, onClick = vm::goHome)
-                            BarCell(stringResource(R.string.nav_browse), selected = !state.home) { if (inVirtual || state.home) vm.browse() }
-                            BarCell(stringResource(R.string.nav_settings), onClick = onOpenSettings)
+                            BarCell(stringResource(R.string.nav_home), Icons.Outlined.Home, selected = state.home, onClick = vm::goHome)
+                            BarCell(stringResource(R.string.nav_browse), Icons.Outlined.Folder, selected = !state.home) { if (inVirtual || state.home) vm.browse() }
+                            BarCell(stringResource(R.string.nav_settings), Icons.Outlined.Settings, onClick = onOpenSettings)
                         }
                     }
                     }
@@ -379,15 +414,56 @@ private fun FileList(vm: BrowserViewModel, state: UiState, items: List<FileItem>
     val motion = LocalMotion.current
     val ms = motionMs()
     key(path, settings.gridView) {
+      // Drag-select: after a long-press selects an item, sliding the finger selects the range to it.
+      val anchor = remember { mutableStateOf<Int?>(null) }
+      val base = remember { mutableStateOf<Set<String>>(emptySet()) }
+      val currentItems by rememberUpdatedState(items)
+      val scope = rememberCoroutineScope()
+      fun startDragSelect(item: FileItem) {
+          val wasSelected = item.path in state.selection
+          vm.toggleSelect(item)
+          if (!wasSelected) {
+              anchor.value = currentItems.indexOfFirst { it.path == item.path }.takeIf { it >= 0 }
+              base.value = state.selection + item.path
+          }
+      }
+      fun dragSelectModifier(hit: (Offset) -> Int?, scrollBy: suspend (Float) -> Unit) = Modifier.pointerInput(Unit) {
+          awaitPointerEventScope {
+              while (true) {
+                  val ev = awaitPointerEvent(PointerEventPass.Initial)
+                  val a = anchor.value ?: continue
+                  val ch = ev.changes.firstOrNull() ?: continue
+                  if (!ch.pressed) { anchor.value = null; continue }
+                  if (ch.positionChange() == Offset.Zero) continue
+                  ch.consume()
+                  val edge = 72.dp.toPx()
+                  when {
+                      ch.position.y < edge -> scope.launch { scrollBy(-24f) }
+                      ch.position.y > size.height - edge -> scope.launch { scrollBy(24f) }
+                  }
+                  val i = hit(ch.position) ?: continue
+                  val list = currentItems
+                  if (a !in list.indices || i !in list.indices) continue
+                  val range = list.subList(minOf(a, i), maxOf(a, i) + 1).mapTo(HashSet()) { it.path }
+                  vm.setSelection(base.value + range)
+              }
+          }
+      }
       Box(Modifier.fillMaxSize().enterOnChange(Unit)) {
         if (settings.gridView) {
             val grid = rememberLazyGridState(saved.first, saved.second)
             DisposableEffect(Unit) { onDispose { vm.scrollPositions[path] = grid.firstVisibleItemIndex to grid.firstVisibleItemScrollOffset } }
             RevealNewItems(items, sortKey) { i -> grid.animateScrollToItem(i) }
-            LazyVerticalGrid(GridCells.Adaptive(108.dp), Modifier.fillMaxSize(), grid, contentPadding = PaddingValues(12.dp, 8.dp, 12.dp, 24.dp)) {
+            val gridDrag = dragSelectModifier(
+                hit = { p -> grid.layoutInfo.visibleItemsInfo.firstOrNull { info ->
+                    p.x >= info.offset.x && p.x < info.offset.x + info.size.width && p.y >= info.offset.y && p.y < info.offset.y + info.size.height
+                }?.index },
+                scrollBy = { grid.scrollBy(it) },
+            )
+            LazyVerticalGrid(GridCells.Adaptive(108.dp), Modifier.fillMaxSize().then(gridDrag), grid, contentPadding = PaddingValues(12.dp, 8.dp, 12.dp, 24.dp)) {
                 items(items, key = { it.path }) { item ->
                     Box(if (motion) Modifier.animateItem(fadeInSpec = tween(ms), placementSpec = tween(ms), fadeOutSpec = tween(ms / 2)) else Modifier) {
-                        FileCell(item, item.path in state.selection, settings.thumbnails, { onClick(item) }, { vm.toggleSelect(item) })
+                        FileCell(item, item.path in state.selection, settings.thumbnails, { onClick(item) }, { startDragSelect(item) })
                     }
                 }
             }
@@ -399,7 +475,11 @@ private fun FileList(vm: BrowserViewModel, state: UiState, items: List<FileItem>
                 val visible = list.layoutInfo.visibleItemsInfo
                 if (visible.isEmpty() || i < visible.first().index || i > visible.last().index) list.animateScrollToItem(i)
             }
-            LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = 24.dp)) {
+            val listDrag = dragSelectModifier(
+                hit = { p -> list.layoutInfo.visibleItemsInfo.firstOrNull { info -> p.y >= info.offset && p.y < info.offset + info.size }?.index },
+                scrollBy = { list.scrollBy(it) },
+            )
+            LazyColumn(Modifier.fillMaxSize().then(listDrag), list, contentPadding = PaddingValues(bottom = 24.dp)) {
                 items(items, key = { it.path }) { item ->
                   Box(if (motion) Modifier.animateItem(fadeInSpec = tween(ms), placementSpec = tween(ms), fadeOutSpec = tween(ms / 2)) else Modifier) {
                     FileRow(
@@ -409,7 +489,7 @@ private fun FileList(vm: BrowserViewModel, state: UiState, items: List<FileItem>
                         thumbnails = settings.thumbnails,
                         extraLine = item.note ?: if (showParent) item.file.parent else null,
                         onClick = { onClick(item) },
-                        onLongClick = { vm.toggleSelect(item) },
+                        onLongClick = { startDragSelect(item) },
                     )
                   }
                 }
@@ -502,38 +582,19 @@ private fun MenuText(text: String, onClick: () -> Unit) {
 @Composable
 private fun SelectionHeader(
     count: Int,
-    single: File?,
-    inTrash: Boolean,
-    bookmarked: (File) -> Boolean,
+    menuItems: List<Pair<String, () -> Unit>>,
     onClose: () -> Unit,
     onSelectAll: () -> Unit,
-    onRename: (File) -> Unit,
-    onCut: () -> Unit,
-    onCopy: () -> Unit,
-    onOpenWith: (File) -> Unit,
-    onBookmark: (File) -> Unit,
-    onColor: (File) -> Unit,
-    onProperties: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         SquareIcon(Icons.Filled.Close, stringResource(R.string.close), onClick = onClose)
         Spacer(Modifier.weight(1f))
         SquareIcon(Icons.Filled.SelectAll, stringResource(R.string.select_all), onClick = onSelectAll)
-        if (!inTrash) {
-            if (single != null) SquareIcon(Icons.Outlined.DriveFileRenameOutline, stringResource(R.string.rename)) { onRename(single) }
-            Box {
-                SquareIcon(Icons.Filled.MoreVert, stringResource(R.string.more)) { menu = true }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = RectangleShape) {
-                    MenuText(stringResource(R.string.menu_cut)) { menu = false; onCut() }
-                    MenuText(stringResource(R.string.menu_copy)) { menu = false; onCopy() }
-                    if (single != null && single.isFile) MenuText(stringResource(R.string.menu_open_with)) { menu = false; onOpenWith(single) }
-                    if (single != null && single.isDirectory) MenuText(
-                        stringResource(if (bookmarked(single)) R.string.menu_unbookmark else R.string.menu_bookmark),
-                    ) { menu = false; onBookmark(single) }
-                    if (single != null && single.isDirectory) MenuText(stringResource(R.string.menu_color)) { menu = false; onColor(single) }
-                    MenuText(stringResource(R.string.menu_properties)) { menu = false; onProperties() }
-                }
+        if (menuItems.isNotEmpty()) Box {
+            SquareIcon(Icons.Filled.MoreVert, stringResource(R.string.more)) { menu = true }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = RectangleShape) {
+                menuItems.forEach { (label, action) -> MenuText(label) { menu = false; action() } }
             }
         }
     }

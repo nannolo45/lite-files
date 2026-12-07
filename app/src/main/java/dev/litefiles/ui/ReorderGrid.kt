@@ -53,6 +53,9 @@ import dev.litefiles.data.MotionLevel
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
+/** How long to hold an item in edit mode before it lifts. */
+const val EditHoldMs = 220L
+
 /**
  * Launcher-style drag: outside edit mode a long-press enters edit mode and picks the item up in the
  * same touch; in edit mode a plain drag moves it. Returns normally after each gesture.
@@ -67,9 +70,15 @@ suspend fun PointerInputScope.editDrag(
 ) = awaitEachGesture {
     val down = awaitFirstDown(requireUnconsumed = false)
     val start: PointerInputChange? = if (editing()) {
-        var moved: PointerInputChange? = null
-        awaitTouchSlopOrCancellation(down.id) { change, _ -> change.consume(); moved = change }
-            ?.let { moved ?: it }
+        // In edit mode an item lifts only after a short hold without moving, so scrolling and
+        // quick swipes never move things by accident.
+        val interrupted = withTimeoutOrNull(EditHoldMs) {
+            while (true) {
+                val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                if (!c.pressed || c.isConsumed || (c.position - down.position).getDistance() > viewConfiguration.touchSlop) break
+            }
+        }
+        if (interrupted != null) null else down
     } else {
         awaitLongPressOrCancellation(down.id)?.takeIf { onEnterEdit() }
     }
@@ -156,7 +165,10 @@ fun <T> ReorderGrid(
                             editDrag(
                                 editing = { isEditing },
                                 onEnterEdit = { enterEdit() },
-                                onStart = { dragKey = k; drag = Offset.Zero },
+                                onStart = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    dragKey = k; drag = Offset.Zero
+                                },
                                 onMove = { amount ->
                                     drag += amount
                                     val i = list.indexOfFirst { key(it) == k }
@@ -188,6 +200,72 @@ fun <T> ReorderGrid(
                     Column(Modifier.fillMaxSize()) {
                         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.CenterStart) { cell(item) }
                         if (!editing) Hairline()
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * A column of fixed-height rows reordered by dragging their handle (hold briefly, then drag).
+ * [row] gets the item and the Modifier to put on its handle. [onMove] runs once, on drop.
+ */
+@Composable
+fun <T> ReorderList(
+    items: List<T>,
+    key: (T) -> Any,
+    onMove: (List<T>) -> Unit,
+    rowHeight: Dp = 56.dp,
+    row: @Composable (T, Modifier) -> Unit,
+) {
+    var list by remember(items) { mutableStateOf(items) }
+    var dragKey by remember { mutableStateOf<Any?>(null) }
+    var drag by remember { mutableStateOf(0f) }
+    val move by rememberUpdatedState(onMove)
+    val haptics = LocalHapticFeedback.current
+    val rowPx = with(LocalDensity.current) { rowHeight.toPx() }
+    val scheme = MaterialTheme.colorScheme
+    Column {
+        list.forEachIndexed { index, item ->
+            val k = key(item)
+            key(k) {
+                val dragging = dragKey == k
+                val slid by animateFloatAsState(index * rowPx, moveSpec(), label = "row")
+                val lift by animateFloatAsState(if (dragging) 1f else 0f, motionSpec(120), label = "lift")
+                val handle = Modifier.pointerInput(k, items) {
+                    editDrag(
+                        editing = { true },
+                        onEnterEdit = { true },
+                        onStart = { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove); dragKey = k; drag = 0f },
+                        onMove = { amount ->
+                            drag += amount.y
+                            val i = list.indexOfFirst { key(it) == k }
+                            if (drag > rowPx / 2 && i in 0 until list.lastIndex) {
+                                list = list.toMutableList().apply { add(i + 1, removeAt(i)) }; drag -= rowPx
+                            } else if (drag < -rowPx / 2 && i > 0) {
+                                list = list.toMutableList().apply { add(i - 1, removeAt(i)) }; drag += rowPx
+                            }
+                        },
+                        onEnd = {
+                            dragKey = null; drag = 0f
+                            if (list != items) move(list)
+                        },
+                    )
+                }
+                Box(
+                    Modifier.fillMaxWidth().height(rowHeight)
+                        .zIndex(if (dragging) 1f else 0f)
+                        .graphicsLayer {
+                            translationY = (if (dragging) index * rowPx + drag else slid) - index * rowPx
+                            shadowElevation = 16f * lift
+                            val sc = 1f + 0.02f * lift; scaleX = sc; scaleY = sc
+                        }
+                        .background(if (dragging) scheme.surfaceContainerHigh else scheme.background),
+                ) {
+                    Column(Modifier.fillMaxSize()) {
+                        Box(Modifier.weight(1f).fillMaxWidth()) { row(item, handle) }
+                        Hairline()
                     }
                 }
             }

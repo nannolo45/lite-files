@@ -136,24 +136,41 @@ fun BlackBar(insets: Boolean = true, content: @Composable RowScope.() -> Unit) {
     }
 }
 
-/** One cell of the black bar: text label, accent block when selected. */
+/** How bottom-bar buttons are drawn, provided at the top of the app. */
+val LocalButtonStyle = androidx.compose.runtime.staticCompositionLocalOf { dev.litefiles.data.ButtonStyle.BOTH }
+
+/** One cell of the black bar: icon and/or label (see [LocalButtonStyle]), accent block when selected. */
 @Composable
-fun RowScope.BarCell(text: String, selected: Boolean = false, color: Color = Color.White, onClick: () -> Unit) {
+fun RowScope.BarCell(
+    text: String,
+    icon: ImageVector? = null,
+    selected: Boolean = false,
+    color: Color = Color.White,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    val style = LocalButtonStyle.current
+    val tint = when {
+        selected -> MaterialTheme.colorScheme.onPrimary
+        color == Color.White -> Color(0xFFBDBDBD)
+        else -> color
+    }.let { if (enabled) it else it.copy(alpha = 0.3f) }
+    val showIcon = icon != null && style != dev.litefiles.data.ButtonStyle.LABELS
+    val showText = icon == null || style != dev.litefiles.data.ButtonStyle.ICONS
     Box(
         Modifier.weight(1f).fillMaxHeight()
             .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
-            .clickable(role = Role.Button, onClick = onClick),
+            .clickable(enabled = enabled, role = Role.Button, onClickLabel = text, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            color = when {
-                selected -> MaterialTheme.colorScheme.onPrimary
-                color == Color.White -> Color(0xFFBDBDBD)
-                else -> color
-            },
-            modifier = Modifier.padding(horizontal = 4.dp),
-        )
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            if (showIcon) androidx.compose.material3.Icon(icon!!, if (showText) null else text, Modifier.size(if (showText) 20.dp else 24.dp), tint = tint)
+            if (showText) Text(
+                text, maxLines = 1, overflow = TextOverflow.Ellipsis, color = tint,
+                style = if (showIcon) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelLarge,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = if (showIcon) 2.dp else 0.dp),
+            )
+        }
     }
 }
 

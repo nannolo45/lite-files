@@ -66,7 +66,7 @@ fun App(vm: BrowserViewModel, activity: MainActivity) {
           val motion = if (remember(granted, showSettings) { systemReducedMotion(activity) }) MotionLevel.OFF else settings.motion
           CompositionLocalProvider(
             LocalIconStyle provides settings.iconStyle, LocalFolderColors provides settings.folderColors,
-            LocalMotionLevel provides motion, LocalMotion provides (motion != MotionLevel.OFF),
+            LocalMotionLevel provides motion, LocalMotion provides (motion != MotionLevel.OFF), LocalButtonStyle provides settings.buttonStyle,
           ) {
             when {
                 !granted -> PermissionScreen(activity) { granted = activity.hasStoragePermission() }

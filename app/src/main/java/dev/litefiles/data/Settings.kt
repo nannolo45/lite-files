@@ -24,6 +24,16 @@ enum class MotionLevel(@StringRes val label: Int) {
     OFF(R.string.motion_off),
 }
 
+/** Actions for selected items. Those before [DIVIDER] sit in the bottom bar, the rest in the ⋮ menu. */
+enum class SelAction { COPY_TO, MOVE_TO, FAVORITE, SHARE, DELETE, DIVIDER, ZIP, CUT, COPY, RENAME, OPEN_WITH, COLOR, PROPERTIES }
+
+/** How bottom-bar buttons are drawn. */
+enum class ButtonStyle(@StringRes val label: Int) {
+    ICONS(R.string.buttons_icons),
+    BOTH(R.string.buttons_both),
+    LABELS(R.string.buttons_labels),
+}
+
 /** Blocks on the Home screen, in the user's order. */
 enum class HomeSection(@StringRes val label: Int) {
     PINNED(R.string.section_bookmarks),
@@ -94,6 +104,12 @@ data class Settings(
     val longPressEdit: Boolean = true,
     /** How long a long-press on Home takes, in ms. */
     val longPressMs: Int = 500,
+    val selActions: List<SelAction> = SelAction.entries,
+    val buttonStyle: ButtonStyle = ButtonStyle.BOTH,
+    /** Recent files on Home: picture thumbnails (else type icons), tile size in dp, how many. */
+    val recentThumbs: Boolean = true,
+    val recentSize: Int = 112,
+    val recentCount: Int = 12,
 ) {
     fun sortFor(path: String): List<SortRule> = folderSorts[path] ?: sortChain
 }
@@ -152,6 +168,14 @@ class SettingsStore private constructor(context: Context) {
             iconFollowsAccent = prefs.getBoolean("iconFollowsAccent", d.iconFollowsAccent),
             longPressEdit = prefs.getBoolean("longPressEdit", d.longPressEdit),
             longPressMs = prefs.getInt("longPressMs", d.longPressMs),
+            selActions = prefs.getString("selActions", null).let { str ->
+                val known = str?.split(',')?.mapNotNull { n -> SelAction.entries.firstOrNull { it.name == n } }?.distinct().orEmpty()
+                if (known.isEmpty()) d.selActions else known + SelAction.entries.filter { it !in known }
+            },
+            buttonStyle = enumOr(prefs.getString("buttonStyle", null), d.buttonStyle),
+            recentThumbs = prefs.getBoolean("recentThumbs", d.recentThumbs),
+            recentSize = prefs.getInt("recentSize", d.recentSize),
+            recentCount = prefs.getInt("recentCount", d.recentCount),
         )
     }
 
@@ -185,6 +209,11 @@ class SettingsStore private constructor(context: Context) {
             .putBoolean("iconFollowsAccent", s.iconFollowsAccent)
             .putBoolean("longPressEdit", s.longPressEdit)
             .putInt("longPressMs", s.longPressMs)
+            .putString("selActions", s.selActions.joinToString(",") { it.name })
+            .putString("buttonStyle", s.buttonStyle.name)
+            .putBoolean("recentThumbs", s.recentThumbs)
+            .putInt("recentSize", s.recentSize)
+            .putInt("recentCount", s.recentCount)
             .putString("folderColors", s.folderColors.entries.joinToString("\n") { "${it.key}\t${it.value.toString(16)}" })
             .remove("sortBy").remove("sortAsc")
             .commit()

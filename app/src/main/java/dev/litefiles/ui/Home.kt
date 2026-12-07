@@ -79,6 +79,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.litefiles.R
 import dev.litefiles.data.Category
@@ -305,7 +306,7 @@ fun HomeContent(
                                 HomeSection.RECENT -> {
                                     LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         items(state.recents, key = { it.path }) { item ->
-                                            RecentTile(item, item.path in state.selection, thumbnails, { if (!editing) onRecent(item) }, { onRecentLongPress(item) })
+                                            RecentTile(item, item.path in state.selection, thumbnails && settings.recentThumbs, settings.recentSize.dp, { if (!editing) onRecent(item) }, { onRecentLongPress(item) })
                                         }
                                     }
                                     Gap(16.dp)
@@ -361,12 +362,12 @@ private fun SectionHeader(title: String, handle: Modifier, editing: Boolean, hid
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun RecentTile(item: FileItem, selected: Boolean, thumbnails: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun RecentTile(item: FileItem, selected: Boolean, thumbnails: Boolean, tile: Dp, onClick: () -> Unit, onLongClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    val px = with(LocalDensity.current) { 112.dp.roundToPx() }
+    val px = with(LocalDensity.current) { tile.roundToPx() }
     val thumb = rememberThumbnail(item, px, thumbnails)
-    Column(Modifier.width(112.dp).combinedClickable(onClick = onClick, onLongClick = onLongClick)) {
-        Box(Modifier.size(112.dp).background(scheme.surfaceContainer), contentAlignment = Alignment.Center) {
+    Column(Modifier.width(tile).combinedClickable(onClick = onClick, onLongClick = onLongClick)) {
+        Box(Modifier.size(tile).background(scheme.surfaceContainer), contentAlignment = Alignment.Center) {
             if (thumb != null) Image(thumb.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             else BigKindIcon(item)
             if (selected) Box(Modifier.fillMaxSize().background(scheme.primary.copy(alpha = 0.6f)), contentAlignment = Alignment.Center) {

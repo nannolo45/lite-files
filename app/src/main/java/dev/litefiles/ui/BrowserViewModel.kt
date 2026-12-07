@@ -97,7 +97,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
 
     fun refreshRecents() {
         viewModelScope.launch {
-            val r = withContext(Dispatchers.IO) { Library.recent(getApplication()) }
+            val r = withContext(Dispatchers.IO) { Library.recent(getApplication(), store.state.value.recentCount) }
             _state.update { it.copy(recents = r) }
         }
     }
@@ -116,7 +116,11 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
 
     fun closeVirtual() = _state.update { it.copy(virtual = null, virtualItems = null, home = true, selection = emptySet()) }
 
-    fun updateSettings(t: (Settings) -> Settings) = store.update(t)
+    fun updateSettings(t: (Settings) -> Settings) {
+        val before = store.state.value.recentCount
+        store.update(t)
+        if (store.state.value.recentCount != before) refreshRecents()
+    }
 
     private var purged = false
 
@@ -396,6 +400,13 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         val p = dir.absolutePath
         s.copy(bookmarks = if (p in s.bookmarks) s.bookmarks - p else s.bookmarks + p)
     }
+
+    fun setFavorites(dirs: List<File>, add: Boolean) = updateSettings { s ->
+        val paths = dirs.map { it.absolutePath }
+        s.copy(bookmarks = if (add) s.bookmarks + paths.filter { it !in s.bookmarks } else s.bookmarks - paths.toSet())
+    }
+
+    fun setSelection(paths: Set<String>) = _state.update { it.copy(selection = paths) }
 
     fun setFolderColor(dir: File, color: Long?) = updateSettings { s ->
         val p = dir.absolutePath

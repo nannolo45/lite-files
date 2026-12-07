@@ -28,6 +28,23 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.litefiles.R
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material.icons.filled.DragHandle
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.text.style.TextOverflow
+import dev.litefiles.data.ButtonStyle
+import dev.litefiles.data.SelAction
 import dev.litefiles.data.FileKind
 import dev.litefiles.data.IconStyle
 import dev.litefiles.data.HomeSection
@@ -55,127 +72,198 @@ fun SettingsScreen(
         Gap(16.dp)
         Rule()
 
-        Section(stringResource(R.string.sec_appearance))
-        Choice(
-            stringResource(R.string.theme),
-            listOf(ThemeMode.SYSTEM to R.string.theme_system, ThemeMode.LIGHT to R.string.theme_light, ThemeMode.DARK to R.string.theme_dark),
-            s.themeMode,
-        ) { m -> update { it.copy(themeMode = m) } }
-        Hairline()
-        Toggle(stringResource(R.string.amoled), stringResource(R.string.amoled_sub), s.amoled) { v -> update { it.copy(amoled = v) } }
-        if (!s.dynamicColor || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-            Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
-                Text(stringResource(R.string.accent), style = MaterialTheme.typography.bodyLarge)
-                FlowRow(
-                    Modifier.padding(top = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    AccentChoices.forEach { c ->
-                        val selected = s.accent == c
-                        Box(
-                            Modifier.size(44.dp)
-                                .border(if (selected) 3.dp else 0.dp, MaterialTheme.colorScheme.onBackground)
-                                .padding(if (selected) 6.dp else 0.dp)
-                                .background(Color(c).let { if (it == Color.Black) MaterialTheme.colorScheme.onBackground else it })
-                                .clickable { update { it.copy(accent = c) } },
-                        )
+        val open = rememberSaveable { mutableStateOf<Int?>(null) }
+        Group(0, stringResource(R.string.sec_appearance), stringResource(R.string.sum_appearance), open) {
+            Choice(
+                stringResource(R.string.theme),
+                listOf(ThemeMode.SYSTEM to R.string.theme_system, ThemeMode.LIGHT to R.string.theme_light, ThemeMode.DARK to R.string.theme_dark),
+                s.themeMode,
+            ) { m -> update { it.copy(themeMode = m) } }
+            Hairline()
+            Toggle(stringResource(R.string.amoled), stringResource(R.string.amoled_sub), s.amoled) { v -> update { it.copy(amoled = v) } }
+            if (!s.dynamicColor || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+                Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
+                    Text(stringResource(R.string.accent), style = MaterialTheme.typography.bodyLarge)
+                    FlowRow(
+                        Modifier.padding(top = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        AccentChoices.forEach { c ->
+                            val selected = s.accent == c
+                            Box(
+                                Modifier.size(44.dp)
+                                    .border(if (selected) 3.dp else 0.dp, MaterialTheme.colorScheme.onBackground)
+                                    .padding(if (selected) 6.dp else 0.dp)
+                                    .background(Color(c).let { if (it == Color.Black) MaterialTheme.colorScheme.onBackground else it })
+                                    .clickable { update { it.copy(accent = c) } },
+                            )
+                        }
+                    }
+                }
+                Hairline()
+            }
+            Toggle(stringResource(R.string.icon_accent), stringResource(R.string.icon_accent_sub), s.iconFollowsAccent) { v -> update { it.copy(iconFollowsAccent = v) } }
+            Choice(
+                stringResource(R.string.animations),
+                MotionLevel.entries.map { it to it.label },
+                s.motion,
+            ) { v -> update { it.copy(motion = v) } }
+            Text(
+                stringResource(R.string.animations_sub), Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Hairline()
+            Toggle(stringResource(R.string.compact), stringResource(R.string.compact_sub), s.compactRows) { v -> update { it.copy(compactRows = v) } }
+            Toggle(stringResource(R.string.grid_view), stringResource(R.string.grid_view_sub), s.gridView) { v -> update { it.copy(gridView = v) } }
+            Toggle(stringResource(R.string.thumbs), stringResource(R.string.thumbs_sub), s.thumbnails) { v -> update { it.copy(thumbnails = v) } }
+        }
+        Group(1, stringResource(R.string.sec_icons), stringResource(R.string.sum_icons), open) {
+            Choice(
+                stringResource(R.string.file_icons),
+                IconStyle.entries.map { it to it.label },
+                s.iconStyle,
+            ) { v -> update { it.copy(iconStyle = v) } }
+            Row(Modifier.padding(start = 20.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(FileKind.FOLDER, FileKind.IMAGE, FileKind.VIDEO, FileKind.AUDIO, FileKind.PDF, FileKind.ARCHIVE, FileKind.APK, FileKind.DOC)
+                    .forEach { k -> KindIcon(k, kindColor(k), 32.dp, s.iconStyle) }
+            }
+            Hairline()
+            Choice(
+                stringResource(R.string.buttons),
+                ButtonStyle.entries.map { it to it.label },
+                s.buttonStyle,
+            ) { v -> update { it.copy(buttonStyle = v) } }
+            Hairline()
+        }
+        Group(2, stringResource(R.string.sec_home), stringResource(R.string.sum_home), open) {
+            Text(
+                stringResource(R.string.home_show_hint), Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Toggle(stringResource(R.string.lp_edit), stringResource(R.string.lp_edit_sub), s.longPressEdit) { v -> update { it.copy(longPressEdit = v) } }
+            Choice(
+                stringResource(R.string.lp_time),
+                listOf(300 to null, 500 to null, 800 to null, 1200 to null),
+                s.longPressMs,
+                labelFor = { ms -> stringResource(R.string.seconds_n, ms / 1000f) },
+            ) { v -> update { it.copy(longPressMs = v) } }
+            Hairline()
+            HomeSection.entries.forEach { section ->
+                val shown = section !in s.homeHidden
+                Toggle(stringResource(section.label), null, shown) { v ->
+                    update { it.copy(homeHidden = if (v) it.homeHidden - section else it.homeHidden + section) }
+                }
+            }
+            Caption(stringResource(R.string.section_recent), Modifier.padding(start = 20.dp, top = 20.dp, bottom = 4.dp))
+            Toggle(stringResource(R.string.recent_thumbs), stringResource(R.string.recent_thumbs_sub), s.recentThumbs) { v -> update { it.copy(recentThumbs = v) } }
+            Choice(
+                stringResource(R.string.recent_size),
+                listOf(84 to R.string.size_small, 112 to R.string.size_medium, 148 to R.string.size_large),
+                s.recentSize,
+            ) { v -> update { it.copy(recentSize = v) } }
+            Choice(
+                stringResource(R.string.recent_count),
+                listOf(6 to null, 12 to null, 24 to null, 48 to null),
+                s.recentCount,
+            ) { v -> update { it.copy(recentCount = v) } }
+            Hairline()
+        }
+        Group(3, stringResource(R.string.sec_selection), stringResource(R.string.sum_selection), open) {
+            Text(
+                stringResource(R.string.sel_hint), Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Caption(stringResource(R.string.sel_bar), Modifier.padding(start = 20.dp, top = 8.dp, bottom = 4.dp), color = MaterialTheme.colorScheme.primary)
+            ReorderList(s.selActions, key = { it.name }, onMove = { o -> update { it.copy(selActions = o) } }) { a, handle ->
+                if (a == SelAction.DIVIDER) {
+                    Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.onBackground).padding(start = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.sel_menu).uppercase(), Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.background)
+                        Box(handle.size(56.dp), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Filled.DragHandle, null, tint = MaterialTheme.colorScheme.background)
+                        }
+                    }
+                } else {
+                    Row(Modifier.fillMaxSize().padding(start = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(a.icon(), null, Modifier.size(22.dp))
+                        HSpace(14.dp)
+                        Text(a.label(), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                        Box(handle.size(56.dp), contentAlignment = Alignment.Center) { Icon(Icons.Filled.DragHandle, null) }
                     }
                 }
             }
-            Hairline()
+            TextAction(stringResource(R.string.reset), Modifier.padding(horizontal = 18.dp, vertical = 4.dp)) { update { it.copy(selActions = SelAction.entries) } }
         }
-        Toggle(stringResource(R.string.icon_accent), stringResource(R.string.icon_accent_sub), s.iconFollowsAccent) { v -> update { it.copy(iconFollowsAccent = v) } }
-        Choice(
-            stringResource(R.string.icons),
-            IconStyle.entries.map { it to it.label },
-            s.iconStyle,
-        ) { v -> update { it.copy(iconStyle = v) } }
-        Row(Modifier.padding(start = 20.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(FileKind.FOLDER, FileKind.IMAGE, FileKind.VIDEO, FileKind.AUDIO, FileKind.PDF, FileKind.ARCHIVE, FileKind.APK, FileKind.DOC)
-                .forEach { k -> KindIcon(k, kindColor(k), 32.dp, s.iconStyle) }
-        }
-        Hairline()
-        Choice(
-            stringResource(R.string.animations),
-            MotionLevel.entries.map { it to it.label },
-            s.motion,
-        ) { v -> update { it.copy(motion = v) } }
-        Text(
-            stringResource(R.string.animations_sub), Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Hairline()
-        Toggle(stringResource(R.string.compact), stringResource(R.string.compact_sub), s.compactRows) { v -> update { it.copy(compactRows = v) } }
-        Toggle(stringResource(R.string.grid_view), stringResource(R.string.grid_view_sub), s.gridView) { v -> update { it.copy(gridView = v) } }
-        Toggle(stringResource(R.string.thumbs), stringResource(R.string.thumbs_sub), s.thumbnails) { v -> update { it.copy(thumbnails = v) } }
-
-        Section(stringResource(R.string.sec_home))
-        Text(
-            stringResource(R.string.home_show_hint), Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Toggle(stringResource(R.string.lp_edit), stringResource(R.string.lp_edit_sub), s.longPressEdit) { v -> update { it.copy(longPressEdit = v) } }
-        Choice(
-            stringResource(R.string.lp_time),
-            listOf(300 to null, 500 to null, 800 to null, 1200 to null),
-            s.longPressMs,
-            labelFor = { ms -> stringResource(R.string.seconds_n, ms / 1000f) },
-        ) { v -> update { it.copy(longPressMs = v) } }
-        Hairline()
-        HomeSection.entries.forEach { section ->
-            val shown = section !in s.homeHidden
-            Toggle(stringResource(section.label), null, shown) { v ->
-                update { it.copy(homeHidden = if (v) it.homeHidden - section else it.homeHidden + section) }
+        Group(4, stringResource(R.string.sec_files), stringResource(R.string.sum_files), open) {
+            Toggle(stringResource(R.string.show_hidden), stringResource(R.string.show_hidden_sub), s.showHidden) { v -> update { it.copy(showHidden = v) } }
+            Toggle(stringResource(R.string.folders_first), null, s.foldersFirst) { v -> update { it.copy(foldersFirst = v) } }
+            Toggle(stringResource(R.string.confirm_delete), null, s.confirmDelete) { v -> update { it.copy(confirmDelete = v) } }
+            Toggle(stringResource(R.string.use_trash), stringResource(R.string.use_trash_sub), s.trashEnabled) { v -> update { it.copy(trashEnabled = v) } }
+            if (s.trashEnabled) {
+                Choice(
+                    stringResource(R.string.trash_after),
+                    listOf(7 to null, 14 to null, 30 to null, 90 to null, 0 to null),
+                    s.trashDays,
+                    labelFor = { d -> if (d == 0) stringResource(R.string.never) else stringResource(R.string.days_n, d) },
+                ) { d -> update { it.copy(trashDays = d) } }
+                Hairline()
             }
         }
-
-        Section(stringResource(R.string.sec_language))
-        Choice(
-            stringResource(R.string.sec_language),
-            listOf("" to null, "en" to null, "it" to null),
-            s.language,
-            labelFor = { tag -> when (tag) { "en" -> "English"; "it" -> "Italiano"; else -> stringResource(R.string.lang_system) } },
-        ) { tag ->
-            update { it.copy(language = tag) }
-            onLanguage(tag)
-        }
-        Hairline()
-
-        Section(stringResource(R.string.sec_files))
-        Toggle(stringResource(R.string.show_hidden), stringResource(R.string.show_hidden_sub), s.showHidden) { v -> update { it.copy(showHidden = v) } }
-        Toggle(stringResource(R.string.folders_first), null, s.foldersFirst) { v -> update { it.copy(foldersFirst = v) } }
-        Toggle(stringResource(R.string.confirm_delete), null, s.confirmDelete) { v -> update { it.copy(confirmDelete = v) } }
-        Toggle(stringResource(R.string.use_trash), stringResource(R.string.use_trash_sub), s.trashEnabled) { v -> update { it.copy(trashEnabled = v) } }
-        if (s.trashEnabled) {
+        Group(5, stringResource(R.string.sec_language), stringResource(R.string.sum_language), open) {
             Choice(
-                stringResource(R.string.trash_after),
-                listOf(7 to null, 14 to null, 30 to null, 90 to null, 0 to null),
-                s.trashDays,
-                labelFor = { d -> if (d == 0) stringResource(R.string.never) else stringResource(R.string.days_n, d) },
-            ) { d -> update { it.copy(trashDays = d) } }
+                stringResource(R.string.sec_language),
+                listOf("" to null, "en" to null, "it" to null),
+                s.language,
+                labelFor = { tag -> when (tag) { "en" -> "English"; "it" -> "Italiano"; else -> stringResource(R.string.lang_system) } },
+            ) { tag ->
+                update { it.copy(language = tag) }
+                onLanguage(tag)
+            }
             Hairline()
         }
-
-        Section(stringResource(R.string.sec_default))
-        ListRow(stringResource(R.string.make_default), stringResource(R.string.make_default_sub), onClick = onSetDefault) {
-            Text("→", style = MaterialTheme.typography.titleLarge)
+        Group(6, stringResource(R.string.sec_default), stringResource(R.string.sum_default), open) {
+            ListRow(stringResource(R.string.make_default), stringResource(R.string.make_default_sub), onClick = onSetDefault) {
+                Text("→", style = MaterialTheme.typography.titleLarge)
+            }
+            Hairline()
         }
-        Hairline()
-
-        Section(stringResource(R.string.sec_about))
-        Text(
-            "Lite Files $version\n" + stringResource(R.string.about_body),
-            Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Group(7, stringResource(R.string.sec_about), "Lite Files $version", open) {
+            Text(
+                "Lite Files $version\n" + stringResource(R.string.about_body),
+                Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         Gap(32.dp)
     }
 }
 
+/** A collapsible settings group. Only one is open at a time, so the list stays short. */
 @Composable
-private fun Section(title: String) {
-    Caption(title, Modifier.padding(start = 20.dp, top = 28.dp, bottom = 4.dp), color = MaterialTheme.colorScheme.primary)
+private fun Group(id: Int, title: String, summary: String, open: MutableState<Int?>, content: @Composable () -> Unit) {
+    val expanded = open.value == id
+    val motion = LocalMotion.current
+    val ms = motionMs()
+    Column {
+        Row(
+            Modifier.fillMaxWidth().clickable { open.value = if (expanded) null else id }.padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleLarge, color = if (expanded) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground)
+                Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Text(if (expanded) "−" else "+", style = MaterialTheme.typography.headlineMedium)
+        }
+        AnimatedVisibility(
+            expanded,
+            enter = if (motion) expandVertically(tween(ms)) + fadeIn(tween(ms)) else EnterTransition.None,
+            exit = if (motion) shrinkVertically(tween(ms)) + fadeOut(tween(ms / 2)) else ExitTransition.None,
+        ) {
+            Column(Modifier.fillMaxWidth()) { content() }
+        }
+        Rule()
+    }
 }
 
 @Composable
