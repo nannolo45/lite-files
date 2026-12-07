@@ -1,0 +1,199 @@
+package dev.litefiles.data
+
+import android.content.Context
+import android.media.MediaScannerConnection
+import android.os.Environment
+import android.os.StatFs
+import android.webkit.MimeTypeMap
+import java.io.File
+import java.io.IOException
+import java.util.Locale
+
+data class FileItem(
+    val file: File,
+    val name: String,
+    val isDir: Boolean,
+    val size: Long,
+    val lastModified: Long,
+    val childCount: Int,
+    val hidden: Boolean,
+) {
+    val path: String get() = file.absolutePath
+    val extension: String get() = if (isDir) "" else name.substringAfterLast('.', "").lowercase(Locale.ROOT)
+}
+
+data class StorageRoot(val label: String, val dir: File, val total: Long, val free: Long)
+
+enum class FileKind { FOLDER, IMAGE, VIDEO, AUDIO, PDF, ARCHIVE, APK, TEXT, DOC, OTHER }
+
+object FileOps {
+
+    fun list(dir: File, s: Settings): List<FileItem> {
+        val files = dir.listFiles() ?: return emptyList()
+        return files.asSequence()
+            .filter { s.showHidden || !it.name.startsWith(".") }
+            .map { toItem(it) }
+            .toList()
+            .sortedWith(comparator(s))
+    }
+
+    fun toItem(f: File): FileItem {
+        val dir = f.isDirectory
+        return FileItem(
+            file = f,
+            name = f.name,
+            isDir = dir,
+            size = if (dir) 0L else f.length(),
+            lastModified = f.lastModified(),
+            childCount = if (dir) (f.list()?.size ?: 0) else 0,
+            hidden = f.name.startsWith("."),
+        )
+    }
+
+    fun comparator(s: Settings): Comparator<FileItem> {
+        val nameCmp = compareBy<FileItem, String>(String.CASE_INSENSITIVE_ORDER) { it.name }
+        val base: Comparator<FileItem> = when (s.sortBy) {
+            SortBy.NAME -> nameCmp
+            SortBy.DATE -> compareBy<FileItem> { it.lastModified }.then(nameCmp)
+            SortBy.SIZE -> compareBy<FileItem> { if (it.isDir) it.childCount.toLong() else it.size }.then(nameCmp)
+            SortBy.TYPE -> compareBy<FileItem> { it.extension }.then(nameCmp)
+        }
+        val directed = if (s.sortAsc) base else base.reversed()
+        return if (s.foldersFirst) compareBy<FileItem> { !it.isDir }.then(directed) else directed
+    }
+
+    fun search(root: File, query: String, showHidden: Boolean, limit: Int = 1000, isActive: () -> Boolean): List<FileItem> {
+        val q = query.trim().lowercase(Locale.ROOT)
+        if (q.isEmpty()) return emptyList()
+        val out = ArrayList<FileItem>()
+        root.walkTopDown()
+            .onEnter { d -> d == root || (isActive() && (showHidden || !d.name.startsWith("."))) }
+            .forEach { f ->
+                if (!isActive() || out.size >= limit) return out
+                if (f != root && (showHidden || !f.name.startsWith(".")) &&
+                    f.name.lowercase(Locale.ROOT).contains(q)
+                ) out += toItem(f)
+            }
+        return out
+    }
+
+    /** Returns a non-clashing destination like "name (1).ext". */
+    fun uniqueTarget(destDir: File, name: String): File {
+        var target = File(destDir, name)
+        if (!target.exists()) return target
+        val dot = name.lastIndexOf('.')
+        val (base, ext) = if (dot > 0) name.substring(0, dot) to name.substring(dot) else name to ""
+        var i = 1
+        while (target.exists()) target = File(destDir, "$base ($i)$ext").also { i++ }
+        return target
+    }
+
+    fun isInside(child: File, parent: File): Boolean {
+        val c = child.canonicalPath
+        val p = parent.canonicalPath
+        return c == p || c.startsWith("$p/")
+    }
+
+    /** Copy or move [sources] into [destDir]. Returns the list of created files. */
+    fun transfer(sources: List<File>, destDir: File, move: Boolean, onProgress: (String) -> Unit): List<File> {
+        val created = ArrayList<File>()
+        for (src in sources) {
+            if (!src.exists()) continue
+            if (src.isDirectory && isInside(destDir, src)) throw IOException("Can't put \"${src.name}\" inside itself")
+            if (move && src.parentFile?.canonicalPath == destDir.canonicalPath) continue
+            onProgress(src.name)
+            val target = uniqueTarget(destDir, src.name)
+            if (move && src.renameTo(target)) {
+                created += target; continue
+            }
+            if (src.isDirectory) {
+                if (!src.copyRecursively(target, overwrite = false)) throw IOException("Copy failed: ${src.name}")
+            } else {
+                src.copyTo(target, overwrite = false)
+                target.setLastModified(src.lastModified())
+            }
+            if (move && !src.deleteRecursively()) throw IOException("Copied, but couldn't remove ${src.name}")
+            created += target
+        }
+        return created
+    }
+
+    fun delete(files: List<File>): Int = files.count { it.deleteRecursively() }
+
+    fun rename(file: File, newName: String): File {
+        require(newName.isNotBlank() && !newName.contains('/')) { "Invalid name" }
+        val target = File(file.parentFile, newName)
+        if (target.exists()) throw IOException("\"$newName\" already exists")
+        if (!file.renameTo(target)) throw IOException("Rename failed")
+        return target
+    }
+
+    fun mkdir(parent: File, name: String): File {
+        require(name.isNotBlank() && !name.contains('/')) { "Invalid name" }
+        val f = File(parent, name)
+        if (f.exists()) throw IOException("\"$name\" already exists")
+        if (!f.mkdirs()) throw IOException("Couldn't create folder")
+        return f
+    }
+
+    fun newFile(parent: File, name: String): File {
+        require(name.isNotBlank() && !name.contains('/')) { "Invalid name" }
+        val f = File(parent, name)
+        if (f.exists()) throw IOException("\"$name\" already exists")
+        if (!f.createNewFile()) throw IOException("Couldn't create file")
+        return f
+    }
+
+    fun folderSize(dir: File): Pair<Long, Int> {
+        var size = 0L
+        var count = 0
+        dir.walkTopDown().forEach { if (it.isFile) { size += it.length(); count++ } }
+        return size to count
+    }
+
+    fun scan(context: Context, files: Collection<File>) {
+        val paths = files.flatMap { f -> if (f.isDirectory) f.walkTopDown().filter { it.isFile }.take(2000).map { it.absolutePath }.toList() else listOf(f.absolutePath) }
+        if (paths.isNotEmpty()) MediaScannerConnection.scanFile(context, paths.toTypedArray(), null, null)
+    }
+
+    fun mimeOf(file: File): String {
+        val ext = file.name.substringAfterLast('.', "").lowercase(Locale.ROOT)
+        return MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: when (ext) {
+            "apk" -> "application/vnd.android.package-archive"
+            "md", "log", "kt", "java", "json", "xml", "yml", "yaml", "ini", "conf", "sh", "py", "js", "ts", "csv" -> "text/plain"
+            else -> "*/*"
+        }
+    }
+
+    fun kindOf(item: FileItem): FileKind {
+        if (item.isDir) return FileKind.FOLDER
+        return when (item.extension) {
+            "jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "heif", "avif", "svg" -> FileKind.IMAGE
+            "mp4", "mkv", "webm", "avi", "mov", "3gp", "m4v", "ts" -> FileKind.VIDEO
+            "mp3", "m4a", "aac", "flac", "ogg", "opus", "wav", "amr", "mid" -> FileKind.AUDIO
+            "pdf" -> FileKind.PDF
+            "zip", "rar", "7z", "tar", "gz", "bz2", "xz", "zst" -> FileKind.ARCHIVE
+            "apk", "apks", "xapk" -> FileKind.APK
+            "txt", "md", "log", "json", "xml", "csv", "kt", "java", "py", "js", "html", "css", "sh", "yml", "yaml", "ini", "conf" -> FileKind.TEXT
+            "doc", "docx", "odt", "xls", "xlsx", "ods", "ppt", "pptx", "odp", "rtf", "epub" -> FileKind.DOC
+            else -> FileKind.OTHER
+        }
+    }
+
+    fun storageRoots(context: Context): List<StorageRoot> {
+        val roots = LinkedHashMap<String, File>()
+        roots[Environment.getExternalStorageDirectory().absolutePath] = Environment.getExternalStorageDirectory()
+        context.getExternalFilesDirs(null).filterNotNull().forEach { appDir ->
+            val p = appDir.absolutePath
+            val idx = p.indexOf("/Android/")
+            if (idx > 0) {
+                val root = File(p.substring(0, idx))
+                roots.putIfAbsent(root.absolutePath, root)
+            }
+        }
+        return roots.values.mapIndexed { i, dir ->
+            val (total, free) = runCatching { StatFs(dir.absolutePath).let { it.totalBytes to it.availableBytes } }.getOrDefault(0L to 0L)
+            StorageRoot(if (i == 0) "Internal storage" else "SD card" + if (roots.size > 2) " $i" else "", dir, total, free)
+        }
+    }
+}
