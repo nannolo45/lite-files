@@ -55,13 +55,13 @@ import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.MusicNote
-import androidx.compose.material.icons.outlined.NoteAdd
+import androidx.compose.material.icons.automirrored.outlined.NoteAdd
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.SdCard
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.ViewList
+import androidx.compose.material.icons.automirrored.outlined.ViewList
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Button
@@ -342,14 +342,14 @@ private fun MainBar(
         actions = {
             IconButton(onClick = onSearch) { Icon(Icons.Filled.Search, "Search") }
             IconButton(onClick = onToggleView) {
-                Icon(if (settings.gridView) Icons.Outlined.ViewList else Icons.Outlined.GridView, "Change view")
+                Icon(if (settings.gridView) Icons.AutoMirrored.Outlined.ViewList else Icons.Outlined.GridView, "Change view")
             }
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "More") }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     MenuItem("Sort by…", Icons.AutoMirrored.Filled.Sort) { menu = false; onSort() }
                     MenuItem("New folder", Icons.Outlined.CreateNewFolder) { menu = false; onNewFolder() }
-                    MenuItem("New file", Icons.Outlined.NoteAdd) { menu = false; onNewFile() }
+                    MenuItem("New file", Icons.AutoMirrored.Outlined.NoteAdd) { menu = false; onNewFile() }
                     MenuItem(
                         if (settings.showHidden) "Hide hidden files" else "Show hidden files",
                         if (settings.showHidden) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,

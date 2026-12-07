@@ -22,11 +22,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.outlined.Android
-import androidx.compose.material.icons.outlined.Article
+import androidx.compose.material.icons.automirrored.outlined.Article
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.FolderZip
 import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.InsertDriveFile
+import androidx.compose.material.icons.automirrored.outlined.InsertDriveFile
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.PictureAsPdf
@@ -65,8 +65,8 @@ private fun iconFor(kind: FileKind): ImageVector = when (kind) {
     FileKind.ARCHIVE -> Icons.Outlined.FolderZip
     FileKind.APK -> Icons.Outlined.Android
     FileKind.TEXT -> Icons.Outlined.Description
-    FileKind.DOC -> Icons.Outlined.Article
-    FileKind.OTHER -> Icons.Outlined.InsertDriveFile
+    FileKind.DOC -> Icons.AutoMirrored.Outlined.Article
+    FileKind.OTHER -> Icons.AutoMirrored.Outlined.InsertDriveFile
 }
 
 private fun tintFor(kind: FileKind): Color? = when (kind) {
