@@ -84,6 +84,27 @@ import dev.litefiles.data.FileItem
 import dev.litefiles.data.FileKind
 import dev.litefiles.data.IconStyle
 import dev.litefiles.data.SelAction
+import dev.litefiles.data.ButtonStyle
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.PhoneAndroid
+import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.SdCard
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Movie
+import androidx.compose.material.icons.outlined.MusicNote
+import androidx.compose.material.icons.outlined.PhoneAndroid
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.SdCard
 import dev.litefiles.data.GestureAction
 import dev.litefiles.data.GestureTrigger
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -562,13 +583,11 @@ private fun FileList(vm: BrowserViewModel, state: UiState, items: List<FileItem>
       val currentItems by rememberUpdatedState(items)
       val scope = rememberCoroutineScope()
       // Always read the live selection: row lambdas can outlive a recomposition.
+      // A long-press selects the item (never unselects it) and starts a drag-select from it that adds to the selection.
       fun startDragSelect(item: FileItem) {
-          val wasSelected = item.path in vm.state.value.selection
-          vm.toggleSelect(item)
-          if (!wasSelected) {
-              anchor.value = currentItems.indexOfFirst { it.path == item.path }.takeIf { it >= 0 }
-              base.value = vm.state.value.selection + item.path
-          }
+          if (item.path !in vm.state.value.selection) vm.toggleSelect(item)
+          anchor.value = currentItems.indexOfFirst { it.path == item.path }.takeIf { it >= 0 }
+          base.value = vm.state.value.selection + item.path
       }
       /*
        * Drag-select, watched before the list and rows see the touch:
@@ -592,7 +611,11 @@ private fun FileList(vm: BrowserViewModel, state: UiState, items: List<FileItem>
                       if (active == null && undecided) {
                           val d = ch.position - down.position
                           val slop = viewConfiguration.touchSlop
-                          if (abs(d.x) > slop && abs(d.x) > abs(d.y) * 1.5f && startIdx != null && vm.state.value.selection.isNotEmpty()) {
+                          // While selecting: a sideways drag anywhere, or any drag that starts on the icon column, selects.
+                          val onIcons = !settings.gridView && down.position.x < 76.dp.toPx()
+                          val sideways = abs(d.x) > slop && abs(d.x) > abs(d.y) * 1.5f
+                          val moved = abs(d.x) > slop || abs(d.y) > slop
+                          if ((sideways || (onIcons && moved)) && startIdx != null && vm.state.value.selection.isNotEmpty()) {
                               val list = currentItems
                               if (startIdx in list.indices) {
                                   base.value = vm.state.value.selection + list[startIdx].path
@@ -870,12 +893,12 @@ private fun DrawerContent(
 ) {
     val ext = Environment.getExternalStorageDirectory()
     val quick = listOf(
-        R.string.cat_downloads to File(ext, Environment.DIRECTORY_DOWNLOADS),
-        R.string.quick_camera to File(ext, "DCIM/Camera"),
-        R.string.quick_pictures to File(ext, Environment.DIRECTORY_PICTURES),
-        R.string.quick_documents to File(ext, Environment.DIRECTORY_DOCUMENTS),
-        R.string.quick_music to File(ext, Environment.DIRECTORY_MUSIC),
-        R.string.quick_movies to File(ext, Environment.DIRECTORY_MOVIES),
+        Triple(R.string.cat_downloads, File(ext, Environment.DIRECTORY_DOWNLOADS), Icons.Outlined.Download to Icons.Filled.Download),
+        Triple(R.string.quick_camera, File(ext, "DCIM/Camera"), Icons.Outlined.PhotoCamera to Icons.Filled.PhotoCamera),
+        Triple(R.string.quick_pictures, File(ext, Environment.DIRECTORY_PICTURES), Icons.Outlined.Image to Icons.Filled.Image),
+        Triple(R.string.quick_documents, File(ext, Environment.DIRECTORY_DOCUMENTS), Icons.Outlined.Description to Icons.Filled.Description),
+        Triple(R.string.quick_music, File(ext, Environment.DIRECTORY_MUSIC), Icons.Outlined.MusicNote to Icons.Filled.MusicNote),
+        Triple(R.string.quick_movies, File(ext, Environment.DIRECTORY_MOVIES), Icons.Outlined.Movie to Icons.Filled.Movie),
     ).filter { it.second.isDirectory }
     ModalDrawerSheet(drawerShape = RectangleShape, drawerContainerColor = MaterialTheme.colorScheme.background) {
         Column(Modifier.statusBarsPadding().verticalScroll(rememberScrollState())) {
@@ -883,10 +906,13 @@ private fun DrawerContent(
             Rule()
             Caption(stringResource(R.string.section_storage), Modifier.padding(start = 20.dp, top = 16.dp, bottom = 4.dp))
             state.roots.forEach { r ->
-                DrawerRow(r.label, if (r.total > 0) stringResource(R.string.storage_free, formatSize(r.free)) else null, state.dir == r.dir) { onOpen(r.dir) }
+                DrawerRow(
+                    r.label, if (r.total > 0) stringResource(R.string.storage_free, formatSize(r.free)) else null, state.dir == r.dir,
+                    icon = if (r.dir == ext) Icons.Outlined.PhoneAndroid to Icons.Filled.PhoneAndroid else Icons.Outlined.SdCard to Icons.Filled.SdCard,
+                ) { onOpen(r.dir) }
             }
             Caption(stringResource(R.string.section_places), Modifier.padding(start = 20.dp, top = 16.dp, bottom = 4.dp))
-            quick.forEach { (label, dir) -> DrawerRow(stringResource(label), null, state.dir == dir && state.virtual == null) { onOpen(dir) } }
+            quick.forEach { (label, dir, icon) -> DrawerRow(stringResource(label), null, state.dir == dir && state.virtual == null, icon = icon) { onOpen(dir) } }
             if (settings.bookmarks.isNotEmpty()) {
                 Caption(stringResource(R.string.section_bookmarks), Modifier.padding(start = 20.dp, top = 16.dp, bottom = 4.dp))
                 settings.bookmarks.forEach { p ->
@@ -901,21 +927,34 @@ private fun DrawerContent(
             }
             Gap(12.dp)
             Rule()
-            if (settings.trashEnabled) DrawerRow(stringResource(R.string.trash), null, state.virtual == Virtual.TrashBin) { vm.openTrash(); onClose() }
-            DrawerRow(stringResource(R.string.nav_settings), null, false) { onSettings() }
+            if (settings.trashEnabled) DrawerRow(
+                stringResource(R.string.trash), null, state.virtual == Virtual.TrashBin, icon = Icons.Outlined.Delete to Icons.Filled.Delete,
+            ) { vm.openTrash(); onClose() }
+            DrawerRow(stringResource(R.string.nav_settings), null, false, icon = Icons.Outlined.Settings to Icons.Filled.Settings) { onSettings() }
             Gap(16.dp)
         }
     }
 }
 
 @Composable
-private fun DrawerRow(label: String, sub: String?, selected: Boolean, folderColor: Color? = null, onClick: () -> Unit) {
+private fun DrawerRow(
+    label: String, sub: String?, selected: Boolean, folderColor: Color? = null,
+    icon: Pair<ImageVector, ImageVector>? = null, onClick: () -> Unit,
+) {
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 48.dp).padding(horizontal = 20.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (folderColor != null && LocalIconStyle.current != IconStyle.MINIMAL) KindIcon(FileKind.FOLDER, folderColor, 28.dp)
-        else Box(Modifier.size(10.dp).background(folderColor ?: if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground))
+        // Icons follow the icon style and size; with "Labels" bottom-bar buttons they fall back to a plain square.
+        val tint = folderColor ?: if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground
+        val box = 28.dp * LocalIconScale.current
+        when {
+            LocalButtonStyle.current == ButtonStyle.LABELS || LocalIconStyle.current == IconStyle.MINIMAL ->
+                Box(Modifier.size(10.dp).background(tint))
+            folderColor != null -> KindIcon(FileKind.FOLDER, folderColor, box)
+            icon != null -> GlyphIcon(icon.first, icon.second, tint, box)
+            else -> KindIcon(FileKind.FOLDER, tint, box)
+        }
         HSpace(14.dp)
         Column {
             Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
