@@ -205,6 +205,11 @@
     <string name="menu_color">Folder color…</string>
     <string name="color_title">Color for “%1$s”</string>
     <string name="color_none">No color</string>
+    <string name="home_arrange">Arrange home</string>
+    <string name="arrange_sections">Sections</string>
+    <string name="arrange_hint">Drag ≡ to reorder. Untick to hide.</string>
+    <string name="arrange_pins">Favorites order</string>
+    <string name="arrange_no_pins">Add folders to favorites from their ⋮ menu to pin them here.</string>
     <plurals name="items">
         <item quantity="one">%d item</item>
         <item quantity="other">%d items</item>

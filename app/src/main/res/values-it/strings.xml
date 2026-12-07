@@ -204,6 +204,11 @@
     <string name="menu_color">Colore cartella…</string>
     <string name="color_title">Colore per “%1$s”</string>
     <string name="color_none">Nessun colore</string>
+    <string name="home_arrange">Organizza la home</string>
+    <string name="arrange_sections">Sezioni</string>
+    <string name="arrange_hint">Trascina ≡ per riordinare. Togli la spunta per nascondere.</string>
+    <string name="arrange_pins">Ordine dei preferiti</string>
+    <string name="arrange_no_pins">Aggiungi cartelle ai preferiti dal loro menu ⋮ per fissarle qui.</string>
     <plurals name="items">
         <item quantity="one">%d elemento</item>
         <item quantity="other">%d elementi</item>

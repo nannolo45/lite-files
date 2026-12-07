@@ -17,6 +17,21 @@ enum class IconStyle(@StringRes val label: Int) {
     SOLID(R.string.icons_solid),
 }
 
+/** Blocks on the Home screen, in the user's order. */
+enum class HomeSection(@StringRes val label: Int) {
+    PINNED(R.string.section_bookmarks),
+    STORAGE(R.string.section_storage),
+    CATEGORIES(R.string.section_categories),
+    RECENT(R.string.section_recent),
+    TRASH(R.string.trash),
+}
+
+/** Parses "A,B,C", drops unknown names and appends sections that are missing. */
+fun decodeHome(s: String?): List<HomeSection> {
+    val known = s?.split(',')?.mapNotNull { n -> HomeSection.entries.firstOrNull { it.name == n } }?.distinct().orEmpty()
+    return known + HomeSection.entries.filter { it !in known }
+}
+
 /** Colours a folder can be tagged with (Swiss palette). */
 val FolderColorChoices: List<Long> = listOf(
     0xFFE0400A, 0xFFD7191C, 0xFFE6A100, 0xFF3C8A3C, 0xFF0E8C8C, 0xFF1046D8, 0xFF7A3DD8, 0xFFC2337A, 0xFF8A8A8A,
@@ -62,6 +77,8 @@ data class Settings(
     val iconStyle: IconStyle = IconStyle.DETAILED,
     /** Folder path -> ARGB colour tag. */
     val folderColors: Map<String, Long> = emptyMap(),
+    val homeOrder: List<HomeSection> = HomeSection.entries,
+    val homeHidden: Set<HomeSection> = emptySet(),
 ) {
     fun sortFor(path: String): List<SortRule> = folderSorts[path] ?: sortChain
 }
@@ -108,6 +125,9 @@ class SettingsStore private constructor(context: Context) {
                 val path = line.substringBefore('\t')
                 line.substringAfter('\t', "").toLongOrNull(16)?.let { path to it }
             }?.toMap() ?: d.folderColors,
+            homeOrder = decodeHome(prefs.getString("homeOrder", null)),
+            homeHidden = prefs.getString("homeHidden", null)?.split(',')
+                ?.mapNotNull { n -> HomeSection.entries.firstOrNull { it.name == n } }?.toSet() ?: d.homeHidden,
         )
     }
 
@@ -134,6 +154,8 @@ class SettingsStore private constructor(context: Context) {
             .putInt("trashDays", s.trashDays)
             .putString("language", s.language)
             .putString("iconStyle", s.iconStyle.name)
+            .putString("homeOrder", s.homeOrder.joinToString(",") { it.name })
+            .putString("homeHidden", s.homeHidden.joinToString(",") { it.name })
             .putString("folderColors", s.folderColors.entries.joinToString("\n") { "${it.key}\t${it.value.toString(16)}" })
             .remove("sortBy").remove("sortAsc")
             .commit()

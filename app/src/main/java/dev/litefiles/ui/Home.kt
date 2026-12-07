@@ -23,6 +23,23 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DragHandle
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.zIndex
+import dev.litefiles.data.HomeSection
+import dev.litefiles.data.Settings
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material3.Icon
@@ -79,93 +96,228 @@ private fun CategoryIcon(c: Category) {
 @Composable
 fun HomeContent(
     state: UiState,
-    thumbnails: Boolean,
-    bookmarks: List<String>,
+    settings: Settings,
+    update: ((Settings) -> Settings) -> Unit,
     onRoot: (File) -> Unit,
     onCategory: (Category) -> Unit,
     onRecent: (FileItem) -> Unit,
     onRecentLongPress: (FileItem) -> Unit,
     onBookmark: (String) -> Unit,
-    trashDays: Int?,
     onTrash: () -> Unit,
 ) {
+    var arranging by rememberSaveable { mutableStateOf(false) }
+    if (arranging) {
+        BackHandler { arranging = false }
+        ArrangeHome(settings, update) { arranging = false }
+        return
+    }
+    val scheme = MaterialTheme.colorScheme
+    val thumbnails = settings.thumbnails
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        settings.homeOrder.filter { it !in settings.homeHidden }.forEach { section ->
+            when (section) {
+                HomeSection.PINNED -> if (settings.bookmarks.isNotEmpty()) {
+                    settings.bookmarks.chunked(2).forEach { pair ->
+                        Row(Modifier.fillMaxWidth()) {
+                            pair.forEach { p ->
+                                Row(
+                                    Modifier.weight(1f).clickable { onBookmark(p) }.padding(horizontal = 20.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    KindIcon(FileKind.FOLDER, settings.folderColors[p]?.let { Color(it) } ?: scheme.onBackground, 32.dp)
+                                    HSpace(12.dp)
+                                    Text(
+                                        File(p).name.ifEmpty { "/" }, style = MaterialTheme.typography.titleSmall,
+                                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                            if (pair.size == 1) Spacer(Modifier.weight(1f))
+                        }
+                        Hairline()
+                    }
+                    Rule()
+                }
+
+                HomeSection.STORAGE -> state.roots.forEach { r ->
+                    Column(Modifier.fillMaxWidth().clickable { onRoot(r.dir) }.padding(horizontal = 20.dp, vertical = 14.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Caption(r.label, Modifier.weight(1f))
+                            if (r.total > 0) Caption(stringResource(R.string.storage_free, formatSize(r.free)))
+                        }
+                        if (r.total > 0) {
+                            Text(
+                                stringResource(R.string.storage_used, formatSize(r.total - r.free), formatSize(r.total)),
+                                style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 4.dp),
+                            )
+                            Gap(10.dp)
+                            val used = (1f - r.free.toFloat() / r.total).coerceIn(0f, 1f)
+                            Box(Modifier.fillMaxWidth().height(6.dp).background(scheme.outlineVariant)) {
+                                Box(Modifier.fillMaxWidth(used).fillMaxHeight().background(scheme.primary))
+                            }
+                        }
+                    }
+                    Rule()
+                }
+
+                HomeSection.CATEGORIES -> {
+                    Caption(stringResource(R.string.section_categories), Modifier.padding(start = 20.dp, top = 20.dp, bottom = 4.dp))
+                    Category.entries.chunked(2).forEach { pair ->
+                        Row(Modifier.fillMaxWidth()) {
+                            pair.forEach { c ->
+                                Row(
+                                    Modifier.weight(1f).clickable { onCategory(c) }.padding(horizontal = 20.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    CategoryIcon(c)
+                                    HSpace(12.dp)
+                                    Text(stringResource(c.label), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                        Hairline()
+                    }
+                }
+
+                HomeSection.RECENT -> if (state.recents.isNotEmpty()) {
+                    Caption(stringResource(R.string.section_recent), Modifier.padding(start = 20.dp, top = 24.dp, bottom = 10.dp))
+                    LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(state.recents, key = { it.path }) { item ->
+                            RecentTile(item, item.path in state.selection, thumbnails, { onRecent(item) }, { onRecentLongPress(item) })
+                        }
+                    }
+                    Gap(8.dp)
+                }
+
+                HomeSection.TRASH -> if (settings.trashEnabled) {
+                    Gap(16.dp)
+                    Rule()
+                    ListRow(
+                        stringResource(R.string.trash),
+                        if (settings.trashDays > 0) stringResource(R.string.trash_auto, settings.trashDays) else stringResource(R.string.trash_never),
+                        onClick = onTrash,
+                    ) { Text("→", style = MaterialTheme.typography.titleLarge) }
+                    Hairline()
+                }
+            }
+        }
+        Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp)) {
+            TextAction(stringResource(R.string.home_arrange)) { arranging = true }
+        }
+    }
+}
+
+/** Edit mode for Home: drag sections and favorites into order, hide sections. Saved on every drop. */
+@Composable
+private fun ArrangeHome(settings: Settings, update: ((Settings) -> Settings) -> Unit, onDone: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        state.roots.forEach { r ->
-            Column(Modifier.fillMaxWidth().clickable { onRoot(r.dir) }.padding(horizontal = 20.dp, vertical = 14.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Caption(r.label, Modifier.weight(1f))
-                    if (r.total > 0) Caption(stringResource(R.string.storage_free, formatSize(r.free)))
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Caption(stringResource(R.string.arrange_sections), Modifier.weight(1f), color = scheme.primary)
+            TextAction(stringResource(R.string.done), color = scheme.onBackground, onClick = onDone)
+        }
+        Text(
+            stringResource(R.string.arrange_hint), Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
+        )
+        ReorderList(settings.homeOrder, key = { it.name }, onMove = { order -> update { it.copy(homeOrder = order) } }) { section, handle ->
+            val shown = section !in settings.homeHidden
+            Row(
+                Modifier.fillMaxSize().clickable {
+                    update { it.copy(homeHidden = if (shown) it.homeHidden + section else it.homeHidden - section) }
+                }.padding(start = 20.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SquareCheck(shown)
+                HSpace(14.dp)
+                Text(stringResource(section.label), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                DragHandle(handle)
+            }
+        }
+        Rule()
+        Caption(stringResource(R.string.arrange_pins), Modifier.padding(start = 20.dp, top = 24.dp, bottom = 4.dp), color = scheme.primary)
+        if (settings.bookmarks.isEmpty()) Text(
+            stringResource(R.string.arrange_no_pins), Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+            style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
+        )
+        ReorderList(settings.bookmarks, key = { it }, onMove = { order -> update { it.copy(bookmarks = order) } }) { p, handle ->
+            Row(Modifier.fillMaxSize().padding(start = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                KindIcon(FileKind.FOLDER, settings.folderColors[p]?.let { Color(it) } ?: scheme.onBackground, 32.dp)
+                HSpace(12.dp)
+                Text(File(p).name.ifEmpty { "/" }, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                SquareIcon(Icons.Filled.Close, stringResource(R.string.menu_unbookmark), tint = scheme.onSurfaceVariant) {
+                    update { it.copy(bookmarks = it.bookmarks - p) }
                 }
-                if (r.total > 0) {
-                    Text(
-                        stringResource(R.string.storage_used, formatSize(r.total - r.free), formatSize(r.total)),
-                        style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 4.dp),
-                    )
-                    Gap(10.dp)
-                    val used = (1f - r.free.toFloat() / r.total).coerceIn(0f, 1f)
-                    Box(Modifier.fillMaxWidth().height(6.dp).background(scheme.outlineVariant)) {
-                        Box(Modifier.fillMaxWidth(used).fillMaxHeight().background(scheme.primary))
+                DragHandle(handle)
+            }
+        }
+        Gap(32.dp)
+    }
+}
+
+@Composable
+private fun DragHandle(handle: Modifier) {
+    Box(handle.size(56.dp), contentAlignment = Alignment.Center) {
+        Icon(Icons.Filled.DragHandle, null, tint = MaterialTheme.colorScheme.onBackground)
+    }
+}
+
+private val ReorderRowHeight = 56.dp
+
+/**
+ * A column of fixed-height rows that can be dragged into a new order by their handle.
+ * [row] gets the item and the Modifier to put on its drag handle. [onMove] runs once, on drop.
+ */
+@Composable
+fun <T> ReorderList(
+    items: List<T>,
+    key: (T) -> Any,
+    onMove: (List<T>) -> Unit,
+    row: @Composable (T, Modifier) -> Unit,
+) {
+    var list by remember(items) { mutableStateOf(items) }
+    var dragKey by remember { mutableStateOf<Any?>(null) }
+    var offset by remember { mutableFloatStateOf(0f) }
+    val rowPx = with(LocalDensity.current) { ReorderRowHeight.toPx() }
+    val move by rememberUpdatedState(onMove)
+    val scheme = MaterialTheme.colorScheme
+    Column {
+        list.forEach { item ->
+            val k = key(item)
+            androidx.compose.runtime.key(k) {
+                val dragging = dragKey == k
+                val handle = Modifier.pointerInput(k, items) {
+                    detectDragGestures(
+                        onDragStart = { dragKey = k; offset = 0f },
+                        onDragEnd = {
+                            dragKey = null; offset = 0f
+                            if (list != items) move(list)
+                        },
+                        onDragCancel = { dragKey = null; offset = 0f; list = items },
+                    ) { change, amount ->
+                        change.consume()
+                        offset += amount.y
+                        val i = list.indexOfFirst { key(it) == k }
+                        if (offset > rowPx / 2 && i in 0 until list.lastIndex) {
+                            list = list.toMutableList().apply { add(i + 1, removeAt(i)) }
+                            offset -= rowPx
+                        } else if (offset < -rowPx / 2 && i > 0) {
+                            list = list.toMutableList().apply { add(i - 1, removeAt(i)) }
+                            offset += rowPx
+                        }
                     }
                 }
-            }
-            Rule()
-        }
-
-        Caption(stringResource(R.string.section_categories), Modifier.padding(start = 20.dp, top = 20.dp, bottom = 4.dp))
-        Category.entries.chunked(2).forEach { pair ->
-            Row(Modifier.fillMaxWidth()) {
-                pair.forEach { c ->
-                    Row(
-                        Modifier.weight(1f).clickable { onCategory(c) }.padding(horizontal = 20.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        CategoryIcon(c)
-                        HSpace(12.dp)
-                        Text(stringResource(c.label), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
-            Hairline()
-        }
-
-        if (state.recents.isNotEmpty()) {
-            Caption(stringResource(R.string.section_recent), Modifier.padding(start = 20.dp, top = 24.dp, bottom = 10.dp))
-            LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(state.recents, key = { it.path }) { item ->
-                    RecentTile(item, item.path in state.selection, thumbnails, { onRecent(item) }, { onRecentLongPress(item) })
-                }
-            }
-        }
-
-        if (bookmarks.isNotEmpty()) {
-            Caption(stringResource(R.string.section_bookmarks), Modifier.padding(start = 20.dp, top = 24.dp, bottom = 4.dp))
-            bookmarks.forEach { p ->
-                Row(
-                    Modifier.fillMaxWidth().clickable { onBookmark(p) }.padding(horizontal = 20.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                Column(
+                    Modifier.fillMaxWidth()
+                        .zIndex(if (dragging) 1f else 0f)
+                        .graphicsLayer { translationY = if (dragging) offset else 0f }
+                        .background(if (dragging) scheme.surfaceContainer else scheme.background),
                 ) {
-                    KindIcon(FileKind.FOLDER, LocalFolderColors.current[p]?.let { Color(it) } ?: scheme.onBackground, 36.dp)
-                    HSpace(12.dp)
-                    Column(Modifier.weight(1f)) {
-                        Text(File(p).name.ifEmpty { "/" }, style = MaterialTheme.typography.titleSmall, maxLines = 1)
-                        Text(p, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.StartEllipsis)
-                    }
+                    Box(Modifier.fillMaxWidth().height(ReorderRowHeight - 1.dp)) { row(item, handle) }
+                    Hairline()
                 }
-                Hairline()
             }
         }
-
-        if (trashDays != null) {
-            Gap(24.dp)
-            Rule()
-            ListRow(
-                stringResource(R.string.trash),
-                if (trashDays > 0) stringResource(R.string.trash_auto, trashDays) else stringResource(R.string.trash_never),
-                onClick = onTrash,
-            ) { Text("→", style = MaterialTheme.typography.titleLarge) }
-        }
-        Gap(24.dp)
     }
 }
 

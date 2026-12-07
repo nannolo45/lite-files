@@ -271,14 +271,13 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                 when {
                     state.home && !state.searchActive -> HomeContent(
                         state = state,
-                        thumbnails = settings.thumbnails,
-                        bookmarks = settings.bookmarks,
+                        settings = settings,
+                        update = vm::updateSettings,
                         onRoot = { vm.open(it) },
                         onCategory = vm::openCategory,
                         onRecent = ::onItemClick,
                         onRecentLongPress = { vm.toggleSelect(it) },
                         onBookmark = { vm.open(File(it)) },
-                        trashDays = if (settings.trashEnabled) settings.trashDays else null,
                         onTrash = vm::openTrash,
                     )
                     inVirtual && state.virtualItems == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
