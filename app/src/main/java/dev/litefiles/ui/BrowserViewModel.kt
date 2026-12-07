@@ -346,8 +346,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     fun newFile(name: String) = runOp(null) { FileOps.newFile(_state.value.dir, name.trim()); null }
 
     /** Save a sort chain, either as the default for every folder or just for the current one. */
-    fun setSort(chain: List<SortRule>, onlyThisFolder: Boolean) {
-        val path = _state.value.dir.absolutePath
+    fun setSort(path: String, chain: List<SortRule>, onlyThisFolder: Boolean) {
         updateSettings { s ->
             if (onlyThisFolder) s.copy(folderSorts = s.folderSorts + (path to chain))
             else s.copy(sortChain = chain, folderSorts = s.folderSorts - path)

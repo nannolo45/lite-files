@@ -167,6 +167,13 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
         }
     }
     val browsing = !state.home && !inVirtual
+    // Sort settings key: the folder path, or "#cat:IMAGES" / "#trash" for the virtual lists.
+    val sortPath = when (val v = state.virtual) {
+        is Virtual.Cat -> "#cat:${v.category.name}"
+        Virtual.TrashBin -> "#trash"
+        null -> state.dir.absolutePath
+    }
+    val sortChain = settings.sortFor(sortPath)
 
     BackHandler(enabled = drawerState.isOpen || selecting || state.searchActive || !state.home) {
         when {
@@ -243,10 +250,10 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                     }
                     }
                     }
-                    if (browsing && !selecting && !state.searchActive) SortViewRow(
-                        chain = settings.sortFor(state.dir.absolutePath),
-                        folderOnly = state.dir.absolutePath in settings.folderSorts,
-                        count = state.items.size,
+                    if ((browsing || inVirtual) && !selecting && !state.searchActive) SortViewRow(
+                        chain = sortChain,
+                        folderOnly = sortPath in settings.folderSorts,
+                        count = (state.virtualItems ?: state.items).size,
                         grid = settings.gridView,
                         onSort = { dialog = DialogState.Sort },
                         onGrid = { g -> vm.updateSettings { it.copy(gridView = g) } },
@@ -323,7 +330,10 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
             },
             snackbarHost = { SnackbarHost(snackbar) },
         ) { pad ->
-            val items = state.searchResults ?: state.virtualItems ?: state.items
+            val virtualSorted = remember(state.virtualItems, sortChain, settings.foldersFirst) {
+                state.virtualItems?.sortedWith(FileOps.comparator(sortChain, settings.foldersFirst))
+            }
+            val items = state.searchResults ?: virtualSorted ?: state.items
             Box(Modifier.fillMaxSize().padding(pad)) {
                 when {
                     state.home && !state.searchActive -> HomeContent(
@@ -351,7 +361,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                         style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    else -> FileList(vm, state, items, settings, ::onItemClick)
+                    else -> FileList(vm, state, items, settings, sortChain, ::onItemClick)
                 }
             }
         }
@@ -373,12 +383,12 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
             dialog = null
         }
         DialogState.Sort -> SortSheet(
-            folderName = state.dir.name.ifEmpty { "/" },
-            initialChain = settings.sortFor(state.dir.absolutePath),
-            initiallyFolderOnly = state.dir.absolutePath in settings.folderSorts,
+            folderName = if (inVirtual) title else state.dir.name.ifEmpty { "/" },
+            initialChain = sortChain,
+            initiallyFolderOnly = sortPath in settings.folderSorts,
             foldersFirst = settings.foldersFirst,
             onFoldersFirst = { v -> vm.updateSettings { it.copy(foldersFirst = v) } },
-            onApply = vm::setSort,
+            onApply = { chain, only -> vm.setSort(sortPath, chain, only) },
             onDismiss = { dialog = null },
         )
         is DialogState.Transfer -> FolderPickerDialog(
@@ -402,7 +412,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
 }
 
 @Composable
-private fun FileList(vm: BrowserViewModel, state: UiState, items: List<FileItem>, settings: Settings, onClick: (FileItem) -> Unit) {
+private fun FileList(vm: BrowserViewModel, state: UiState, items: List<FileItem>, settings: Settings, sortChain: List<SortRule>, onClick: (FileItem) -> Unit) {
     val path = when (val v = state.virtual) {
         is Virtual.Cat -> "#cat:${v.category}"
         Virtual.TrashBin -> "#trash"
@@ -410,7 +420,7 @@ private fun FileList(vm: BrowserViewModel, state: UiState, items: List<FileItem>
     }
     val saved = vm.scrollPositions[path] ?: (0 to 0)
     val showParent = state.searchResults != null || state.virtualItems != null
-    val sortKey = settings.sortFor(state.dir.absolutePath) to settings.foldersFirst
+    val sortKey = sortChain to settings.foldersFirst
     val motion = LocalMotion.current
     val ms = motionMs()
     key(path, settings.gridView) {
