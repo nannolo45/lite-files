@@ -17,6 +17,13 @@ enum class IconStyle(@StringRes val label: Int) {
     SOLID(R.string.icons_solid),
 }
 
+/** How much motion the app uses. */
+enum class MotionLevel(@StringRes val label: Int) {
+    NORMAL(R.string.motion_normal),
+    SUBTLE(R.string.motion_subtle),
+    OFF(R.string.motion_off),
+}
+
 /** Blocks on the Home screen, in the user's order. */
 enum class HomeSection(@StringRes val label: Int) {
     PINNED(R.string.section_bookmarks),
@@ -80,7 +87,9 @@ data class Settings(
     val homeOrder: List<HomeSection> = HomeSection.entries,
     val homeHidden: Set<HomeSection> = emptySet(),
     val categoryOrder: List<Category> = Category.entries,
-    val animations: Boolean = true,
+    val motion: MotionLevel = MotionLevel.NORMAL,
+    /** Switch the launcher icon to the accent colour. */
+    val iconFollowsAccent: Boolean = true,
 ) {
     fun sortFor(path: String): List<SortRule> = folderSorts[path] ?: sortChain
 }
@@ -134,7 +143,9 @@ class SettingsStore private constructor(context: Context) {
                 val known = str?.split(',')?.mapNotNull { n -> Category.entries.firstOrNull { it.name == n } }?.distinct().orEmpty()
                 known + Category.entries.filter { it !in known }
             },
-            animations = prefs.getBoolean("animations", d.animations),
+            motion = prefs.getString("motion", null)?.let { enumOr(it, d.motion) }
+                ?: if (prefs.getBoolean("animations", true)) d.motion else MotionLevel.OFF,
+            iconFollowsAccent = prefs.getBoolean("iconFollowsAccent", d.iconFollowsAccent),
         )
     }
 
@@ -164,7 +175,8 @@ class SettingsStore private constructor(context: Context) {
             .putString("homeOrder", s.homeOrder.joinToString(",") { it.name })
             .putString("homeHidden", s.homeHidden.joinToString(",") { it.name })
             .putString("categoryOrder", s.categoryOrder.joinToString(",") { it.name })
-            .putBoolean("animations", s.animations)
+            .putString("motion", s.motion.name)
+            .putBoolean("iconFollowsAccent", s.iconFollowsAccent)
             .putString("folderColors", s.folderColors.entries.joinToString("\n") { "${it.key}\t${it.value.toString(16)}" })
             .remove("sortBy").remove("sortAsc")
             .commit()

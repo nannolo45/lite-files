@@ -38,6 +38,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.zIndex
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.draw.alpha
+import dev.litefiles.data.MotionLevel
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.lazy.LazyColumn
@@ -103,6 +114,7 @@ private fun CategoryIcon(c: Category) {
     else KindIcon(categoryKind(c), categoryColor(c), 32.dp)
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HomeContent(
     state: UiState,
@@ -115,17 +127,21 @@ fun HomeContent(
     onBookmark: (String) -> Unit,
     onTrash: () -> Unit,
 ) {
-    var arranging by rememberSaveable { mutableStateOf(false) }
-    if (arranging) {
-        BackHandler { arranging = false }
-        ArrangeHome(settings, update) { arranging = false }
-        return
-    }
+    // Launcher-style edit mode: entered by a long-press, left with Done or Back.
+    var editing by rememberSaveable { mutableStateOf(false) }
+    if (editing) BackHandler { editing = false }
+    val isEditing by rememberUpdatedState(editing)
     val scheme = MaterialTheme.colorScheme
-    val motion = LocalMotion.current
+    val level = LocalMotionLevel.current
+    val motion = level != MotionLevel.OFF
     val thumbnails = settings.thumbnails
+    val haptics = LocalHapticFeedback.current
+    val enterEdit = {
+        if (!editing) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        editing = true
+    }
     val visible = settings.homeOrder.filter { section ->
-        section !in settings.homeHidden && when (section) {
+        (editing || section !in settings.homeHidden) && when (section) {
             HomeSection.PINNED -> settings.bookmarks.isNotEmpty()
             HomeSection.RECENT -> state.recents.isNotEmpty()
             HomeSection.TRASH -> settings.trashEnabled
@@ -136,254 +152,189 @@ fun HomeContent(
     var dragging by remember { mutableStateOf<HomeSection?>(null) }
     var drag by remember { mutableFloatStateOf(0f) }
     val listState = rememberLazyListState()
-    val haptics = LocalHapticFeedback.current
+    val ms = motionMs()
 
-    LazyColumn(Modifier.fillMaxSize().enterOnChange(Unit), listState) {
-        items(order, key = { it.name }) { section ->
-            val isDragged = dragging == section
-            val lift by animateFloatAsState(if (isDragged) 1f else 0f, motionSpec(120), label = "lift")
-            // Long-press a section's title bar and drag to move the whole section.
-            val handle = Modifier.pointerInput(section, visible) {
-                detectDragGesturesAfterLongPress(
-                    onDragStart = {
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        dragging = section; drag = 0f
-                    },
-                    onDragEnd = {
-                        dragging = null; drag = 0f
-                        if (order != visible) {
-                            val newOrder = order
-                            update { s -> s.copy(homeOrder = newOrder + s.homeOrder.filter { it !in newOrder }) }
-                        }
-                    },
-                    onDragCancel = { dragging = null; drag = 0f; order = visible },
-                ) { change, amount ->
-                    change.consume()
-                    drag += amount.y
-                    val i = order.indexOf(section)
-                    val infos = listState.layoutInfo.visibleItemsInfo
-                    if (drag > 0 && i in 0 until order.lastIndex) {
-                        val next = infos.firstOrNull { it.key == order[i + 1].name }
-                        if (next != null && drag > next.size / 2f) {
-                            order = order.toMutableList().apply { add(i + 1, removeAt(i)) }
-                            drag -= next.size
-                        }
-                    } else if (drag < 0 && i > 0) {
-                        val prev = infos.firstOrNull { it.key == order[i - 1].name }
-                        if (prev != null && -drag > prev.size / 2f) {
-                            order = order.toMutableList().apply { add(i - 1, removeAt(i)) }
-                            drag += prev.size
-                        }
-                    }
+    Column(Modifier.fillMaxSize()) {
+        AnimatedVisibility(
+            editing,
+            enter = if (motion) expandVertically(tween(ms)) + fadeIn(tween(ms)) else EnterTransition.None,
+            exit = if (motion) shrinkVertically(tween(ms)) + fadeOut(tween(ms)) else ExitTransition.None,
+        ) {
+            Row(Modifier.fillMaxWidth().background(scheme.onBackground).padding(start = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
+                    Text(stringResource(R.string.home_editing), color = scheme.background, style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(R.string.home_editing_hint), color = scheme.background.copy(alpha = 0.7f), style = MaterialTheme.typography.bodySmall)
                 }
+                BlockButton(stringResource(R.string.done), accent = true) { editing = false }
             }
-            Column(
-                Modifier
-                    .then(if (motion && !isDragged) Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = tween(MotionMs)) else Modifier)
-                    .zIndex(if (isDragged) 1f else 0f)
-                    .graphicsLayer { translationY = if (isDragged) drag else 0f; shadowElevation = 16f * lift }
-                    .background(if (isDragged) scheme.surfaceContainer else scheme.background),
-            ) {
-                SectionHeader(stringResource(section.label), handle)
-                when (section) {
-                    HomeSection.PINNED -> ReorderGrid(
-                        settings.bookmarks, key = { it },
-                        onMove = { o -> update { it.copy(bookmarks = o) } },
-                        onClick = onBookmark,
-                    ) { p ->
-                        Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                            KindIcon(FileKind.FOLDER, settings.folderColors[p]?.let { Color(it) } ?: scheme.onBackground, 32.dp)
-                            HSpace(12.dp)
-                            Text(
-                                File(p).name.ifEmpty { "/" }, style = MaterialTheme.typography.titleSmall,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
+        }
 
-                    HomeSection.STORAGE -> state.roots.forEachIndexed { n, r ->
-                        if (n > 0) Hairline()
-                        Column(Modifier.fillMaxWidth().clickable { onRoot(r.dir) }.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 16.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(r.label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                                if (r.total > 0) Caption(stringResource(R.string.storage_free, formatSize(r.free)))
+        LazyColumn(Modifier.weight(1f).enterOnChange(Unit), listState) {
+            items(order, key = { it.name }) { section ->
+                val isDragged = dragging == section
+                val hidden = section in settings.homeHidden
+                val lift by animateFloatAsState(if (isDragged) 1f else 0f, motionSpec(120), label = "lift")
+                val edit by animateFloatAsState(if (editing) 1f else 0f, motionSpec(), label = "edit")
+                val liftScale = if (level == MotionLevel.NORMAL) 0.05f else 0.02f
+                // Long-press a section's title to enter edit mode and move it; in edit mode just drag the title.
+                val handle = Modifier.pointerInput(section, visible) {
+                    editDrag(
+                        editing = { isEditing },
+                        onEnterEdit = enterEdit,
+                        onStart = { dragging = section; drag = 0f },
+                        onMove = { amount ->
+                            drag += amount.y
+                            val i = order.indexOf(section)
+                            val infos = listState.layoutInfo.visibleItemsInfo
+                            if (drag > 0 && i in 0 until order.lastIndex) {
+                                val next = infos.firstOrNull { it.key == order[i + 1].name }
+                                if (next != null && drag > next.size / 2f) {
+                                    order = order.toMutableList().apply { add(i + 1, removeAt(i)) }
+                                    drag -= next.size
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                            } else if (drag < 0 && i > 0) {
+                                val prev = infos.firstOrNull { it.key == order[i - 1].name }
+                                if (prev != null && -drag > prev.size / 2f) {
+                                    order = order.toMutableList().apply { add(i - 1, removeAt(i)) }
+                                    drag += prev.size
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
                             }
-                            if (r.total > 0) {
-                                Text(
-                                    stringResource(R.string.storage_used, formatSize(r.total - r.free), formatSize(r.total)),
-                                    style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 4.dp),
-                                )
-                                Gap(10.dp)
-                                val target = (1f - r.free.toFloat() / r.total).coerceIn(0f, 1f)
-                                val fill = remember { Animatable(if (motion) 0f else target) }
-                                LaunchedEffect(target, motion) { if (motion) fill.animateTo(target, tween(600, easing = FastOutSlowInEasing)) else fill.snapTo(target) }
-                                Box(Modifier.fillMaxWidth().height(6.dp).background(scheme.outlineVariant)) {
-                                    Box(Modifier.fillMaxWidth(fill.value).fillMaxHeight().background(scheme.primary))
+                        },
+                        onEnd = {
+                            dragging = null; drag = 0f
+                            if (order != visible) {
+                                val newOrder = order
+                                update { s -> s.copy(homeOrder = newOrder + s.homeOrder.filter { it !in newOrder }) }
+                            }
+                        },
+                    )
+                }
+                Column(
+                    Modifier
+                        .then(if (motion && !isDragged) Modifier.animateItem(fadeInSpec = tween(ms), fadeOutSpec = tween(ms / 2), placementSpec = moveSpec()) else Modifier)
+                        .zIndex(if (isDragged) 1f else 0f)
+                        .graphicsLayer {
+                            val sc = 1f - 0.03f * edit * (1f - lift) + liftScale * lift
+                            scaleX = sc; scaleY = sc
+                            translationY = if (isDragged) drag else 0f
+                            shadowElevation = (if (level == MotionLevel.NORMAL) 32f else 12f) * lift
+                        }
+                        .padding(vertical = (4f * edit).dp)
+                        .background(if (isDragged) scheme.surfaceContainerHigh else scheme.background)
+                        .then(if (editing) Modifier.border(if (isDragged) 2.dp else 1.dp, if (isDragged) scheme.primary else scheme.outline) else Modifier),
+                ) {
+                    SectionHeader(
+                        stringResource(section.label), handle, editing, hidden,
+                    ) { update { it.copy(homeHidden = if (hidden) it.homeHidden - section else it.homeHidden + section) } }
+                    if (!hidden) Box(Modifier.alpha(1f)) {
+                        Column {
+                            when (section) {
+                                HomeSection.PINNED -> ReorderGrid(
+                                    settings.bookmarks, key = { it }, editing = editing, onEnterEdit = enterEdit,
+                                    onMove = { o -> update { it.copy(bookmarks = o) } },
+                                    onClick = onBookmark,
+                                ) { p ->
+                                    Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        KindIcon(FileKind.FOLDER, settings.folderColors[p]?.let { Color(it) } ?: scheme.onBackground, 32.dp)
+                                        HSpace(12.dp)
+                                        Text(
+                                            File(p).name.ifEmpty { "/" }, style = MaterialTheme.typography.titleSmall,
+                                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+
+                                HomeSection.STORAGE -> state.roots.forEachIndexed { n, r ->
+                                    if (n > 0) Hairline()
+                                    Column(
+                                        Modifier.fillMaxWidth()
+                                            .combinedClickable(onClick = { if (!editing) onRoot(r.dir) }, onLongClick = enterEdit)
+                                            .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 16.dp),
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(r.label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                                            if (r.total > 0) Caption(stringResource(R.string.storage_free, formatSize(r.free)))
+                                        }
+                                        if (r.total > 0) {
+                                            Text(
+                                                stringResource(R.string.storage_used, formatSize(r.total - r.free), formatSize(r.total)),
+                                                style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 4.dp),
+                                            )
+                                            Gap(10.dp)
+                                            val target = (1f - r.free.toFloat() / r.total).coerceIn(0f, 1f)
+                                            val fill = remember { Animatable(if (motion) 0f else target) }
+                                            LaunchedEffect(target, motion) {
+                                                if (motion) fill.animateTo(target, tween(if (level == MotionLevel.NORMAL) 900 else 500, easing = FastOutSlowInEasing))
+                                                else fill.snapTo(target)
+                                            }
+                                            Box(Modifier.fillMaxWidth().height(6.dp).background(scheme.outlineVariant)) {
+                                                Box(Modifier.fillMaxWidth(fill.value).fillMaxHeight().background(scheme.primary))
+                                            }
+                                        }
+                                    }
+                                }
+
+                                HomeSection.CATEGORIES -> ReorderGrid(
+                                    settings.categoryOrder, key = { it.name }, editing = editing, onEnterEdit = enterEdit,
+                                    onMove = { o -> update { it.copy(categoryOrder = o) } },
+                                    onClick = onCategory,
+                                ) { c ->
+                                    Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        CategoryIcon(c)
+                                        HSpace(12.dp)
+                                        Text(stringResource(c.label), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+
+                                HomeSection.RECENT -> {
+                                    LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        items(state.recents, key = { it.path }) { item ->
+                                            RecentTile(item, item.path in state.selection, thumbnails, { if (!editing) onRecent(item) }, { onRecentLongPress(item) })
+                                        }
+                                    }
+                                    Gap(16.dp)
+                                }
+
+                                HomeSection.TRASH -> Row(
+                                    Modifier.fillMaxWidth()
+                                        .combinedClickable(onClick = { if (!editing) onTrash() }, onLongClick = enterEdit)
+                                        .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        if (settings.trashDays > 0) stringResource(R.string.trash_auto, settings.trashDays) else stringResource(R.string.trash_never),
+                                        Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant,
+                                    )
+                                    Text("→", style = MaterialTheme.typography.titleLarge)
                                 }
                             }
                         }
                     }
-
-                    HomeSection.CATEGORIES -> ReorderGrid(
-                        settings.categoryOrder, key = { it.name },
-                        onMove = { o -> update { it.copy(categoryOrder = o) } },
-                        onClick = onCategory,
-                    ) { c ->
-                        Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                            CategoryIcon(c)
-                            HSpace(12.dp)
-                            Text(stringResource(c.label), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-
-                    HomeSection.RECENT -> {
-                        LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(state.recents, key = { it.path }) { item ->
-                                RecentTile(item, item.path in state.selection, thumbnails, { onRecent(item) }, { onRecentLongPress(item) })
-                            }
-                        }
-                        Gap(16.dp)
-                    }
-
-                    HomeSection.TRASH -> ListRow(
-                        stringResource(R.string.trash),
-                        if (settings.trashDays > 0) stringResource(R.string.trash_auto, settings.trashDays) else stringResource(R.string.trash_never),
-                        onClick = onTrash,
-                    ) { Text("→", style = MaterialTheme.typography.titleLarge) }
+                    if (!editing) Rule()
                 }
-                Rule()
             }
-        }
-        item(key = "#arrange") {
-            Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp)) {
-                TextAction(stringResource(R.string.home_arrange)) { arranging = true }
-            }
+            item(key = "#end") { Gap(24.dp) }
         }
     }
 }
-
-/** Section title bar: caption plus a grip. Long-press anywhere on it to drag the section. */
-@Composable
-private fun SectionHeader(title: String, handle: Modifier) {
-    Row(
-        handle.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Caption(title, Modifier.weight(1f))
-        Icon(Icons.Filled.DragHandle, null, Modifier.size(36.dp).padding(8.dp), tint = MaterialTheme.colorScheme.outline)
-    }
-}
-
-/** Edit mode for Home: drag sections and favorites into order, hide sections. Saved on every drop. */
-@Composable
-private fun ArrangeHome(settings: Settings, update: ((Settings) -> Settings) -> Unit, onDone: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Caption(stringResource(R.string.arrange_sections), Modifier.weight(1f), color = scheme.primary)
-            TextAction(stringResource(R.string.done), color = scheme.onBackground, onClick = onDone)
-        }
-        Text(
-            stringResource(R.string.arrange_hint), Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
-            style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
-        )
-        ReorderList(settings.homeOrder, key = { it.name }, onMove = { order -> update { it.copy(homeOrder = order) } }) { section, handle ->
-            val shown = section !in settings.homeHidden
-            Row(
-                Modifier.fillMaxSize().clickable {
-                    update { it.copy(homeHidden = if (shown) it.homeHidden + section else it.homeHidden - section) }
-                }.padding(start = 20.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                SquareCheck(shown)
-                HSpace(14.dp)
-                Text(stringResource(section.label), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                DragHandle(handle)
-            }
-        }
-        Rule()
-        Caption(stringResource(R.string.arrange_pins), Modifier.padding(start = 20.dp, top = 24.dp, bottom = 4.dp), color = scheme.primary)
-        if (settings.bookmarks.isEmpty()) Text(
-            stringResource(R.string.arrange_no_pins), Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-            style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
-        )
-        ReorderList(settings.bookmarks, key = { it }, onMove = { order -> update { it.copy(bookmarks = order) } }) { p, handle ->
-            Row(Modifier.fillMaxSize().padding(start = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                KindIcon(FileKind.FOLDER, settings.folderColors[p]?.let { Color(it) } ?: scheme.onBackground, 32.dp)
-                HSpace(12.dp)
-                Text(File(p).name.ifEmpty { "/" }, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                SquareIcon(Icons.Filled.Close, stringResource(R.string.menu_unbookmark), tint = scheme.onSurfaceVariant) {
-                    update { it.copy(bookmarks = it.bookmarks - p) }
-                }
-                DragHandle(handle)
-            }
-        }
-        Gap(32.dp)
-    }
-}
-
-@Composable
-private fun DragHandle(handle: Modifier) {
-    Box(handle.size(56.dp), contentAlignment = Alignment.Center) {
-        Icon(Icons.Filled.DragHandle, null, tint = MaterialTheme.colorScheme.onBackground)
-    }
-}
-
-private val ReorderRowHeight = 56.dp
 
 /**
- * A column of fixed-height rows that can be dragged into a new order by their handle.
- * [row] gets the item and the Modifier to put on its drag handle. [onMove] runs once, on drop.
+ * Section title bar. Outside edit mode it is just the caption (long-press it to start rearranging).
+ * In edit mode it shows a grip to drag the section and a Hide / Show switch.
  */
 @Composable
-fun <T> ReorderList(
-    items: List<T>,
-    key: (T) -> Any,
-    onMove: (List<T>) -> Unit,
-    row: @Composable (T, Modifier) -> Unit,
-) {
-    var list by remember(items) { mutableStateOf(items) }
-    var dragKey by remember { mutableStateOf<Any?>(null) }
-    var offset by remember { mutableFloatStateOf(0f) }
-    val rowPx = with(LocalDensity.current) { ReorderRowHeight.toPx() }
-    val move by rememberUpdatedState(onMove)
+private fun SectionHeader(title: String, handle: Modifier, editing: Boolean, hidden: Boolean, onToggleHidden: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Column {
-        list.forEach { item ->
-            val k = key(item)
-            androidx.compose.runtime.key(k) {
-                val dragging = dragKey == k
-                val handle = Modifier.pointerInput(k, items) {
-                    detectDragGestures(
-                        onDragStart = { dragKey = k; offset = 0f },
-                        onDragEnd = {
-                            dragKey = null; offset = 0f
-                            if (list != items) move(list)
-                        },
-                        onDragCancel = { dragKey = null; offset = 0f; list = items },
-                    ) { change, amount ->
-                        change.consume()
-                        offset += amount.y
-                        val i = list.indexOfFirst { key(it) == k }
-                        if (offset > rowPx / 2 && i in 0 until list.lastIndex) {
-                            list = list.toMutableList().apply { add(i + 1, removeAt(i)) }
-                            offset -= rowPx
-                        } else if (offset < -rowPx / 2 && i > 0) {
-                            list = list.toMutableList().apply { add(i - 1, removeAt(i)) }
-                            offset += rowPx
-                        }
-                    }
-                }
-                Column(
-                    Modifier.fillMaxWidth()
-                        .zIndex(if (dragging) 1f else 0f)
-                        .graphicsLayer { translationY = if (dragging) offset else 0f }
-                        .background(if (dragging) scheme.surfaceContainer else scheme.background),
-                ) {
-                    Box(Modifier.fillMaxWidth().height(ReorderRowHeight - 1.dp)) { row(item, handle) }
-                    Hairline()
-                }
-            }
+    Row(
+        handle.fillMaxWidth().heightIn(min = 40.dp).padding(start = 20.dp, end = 4.dp, top = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Caption(title, Modifier.weight(1f), color = if (editing && !hidden) scheme.onBackground else scheme.onSurfaceVariant)
+        if (editing) {
+            TextAction(stringResource(if (hidden) R.string.show else R.string.hide), color = scheme.primary, onClick = onToggleHidden)
+            Icon(Icons.Filled.DragHandle, null, Modifier.size(44.dp).padding(10.dp), tint = scheme.onBackground)
         }
     }
 }

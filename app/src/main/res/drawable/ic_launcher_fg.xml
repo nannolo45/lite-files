@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Swiss mark: folder tab, folder body and a rule, all square-cornered. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FFFFFF"
-        android:pathData="M32,38c0,-2.2 1.8,-4 4,-4h12l5,5h19c2.2,0 4,1.8 4,4v26c0,2.2 -1.8,4 -4,4H36c-2.2,0 -4,-1.8 -4,-4z" />
-    <path android:fillColor="#1E5BD8"
-        android:pathData="M58,50l8,8 -8,8 -2.8,-2.8 5.2,-5.2 -5.2,-5.2z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M30,31h22v8h-22z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M30,41h48v32h-48z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M30,77h48v5h-48z" />
 </vector>

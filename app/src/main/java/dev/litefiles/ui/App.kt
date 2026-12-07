@@ -40,6 +40,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.litefiles.MainActivity
+import dev.litefiles.data.MotionLevel
 import dev.litefiles.ui.theme.LiteFilesTheme
 
 @Composable
@@ -62,8 +63,11 @@ fun App(vm: BrowserViewModel, activity: MainActivity) {
 
     LiteFilesTheme(settings) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-          val motion = settings.animations && !remember(granted, showSettings) { systemReducedMotion(activity) }
-          CompositionLocalProvider(LocalIconStyle provides settings.iconStyle, LocalFolderColors provides settings.folderColors, LocalMotion provides motion) {
+          val motion = if (remember(granted, showSettings) { systemReducedMotion(activity) }) MotionLevel.OFF else settings.motion
+          CompositionLocalProvider(
+            LocalIconStyle provides settings.iconStyle, LocalFolderColors provides settings.folderColors,
+            LocalMotionLevel provides motion, LocalMotion provides (motion != MotionLevel.OFF),
+          ) {
             when {
                 !granted -> PermissionScreen(activity) { granted = activity.hasStoragePermission() }
                 showSettings -> {

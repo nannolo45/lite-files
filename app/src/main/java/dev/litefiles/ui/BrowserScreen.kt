@@ -120,6 +120,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
     val inVirtual = state.virtual != null
     val isTrash = state.virtual == Virtual.TrashBin
     val motion = LocalMotion.current
+    val motionLevel = LocalMotionLevel.current
     val browsing = !state.home && !inVirtual
 
     BackHandler(enabled = drawerState.isOpen || selecting || state.searchActive || !state.home) {
@@ -162,7 +163,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
             topBar = {
                 Column(Modifier.background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
                     val headerMode = when { selecting -> 1; state.searchActive -> 2; else -> 0 }
-                    AnimatedContent(headerMode, transitionSpec = { fadeSwap(motion) }, label = "header") { mode ->
+                    AnimatedContent(headerMode, transitionSpec = { fadeSwap(motionLevel) }, label = "header") { mode ->
                     Column {
                     when {
                         mode == 1 -> SelectionHeader(
@@ -239,7 +240,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
             },
             bottomBar = {
                 val barMode = when { selecting && isTrash -> 2; selecting -> 1; else -> 0 }
-                AnimatedContent(barMode, transitionSpec = { fadeSwap(motion) }, label = "bar") { mode ->
+                AnimatedContent(barMode, transitionSpec = { fadeSwap(motionLevel) }, label = "bar") { mode ->
                 when {
                     mode == 2 -> BlackBar {
                         BarCell(stringResource(R.string.restore)) { vm.restore(vm.selectedFiles()) }
@@ -259,7 +260,8 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                     }
                     else -> Column {
                         val clip = state.clipboard
-                        AnimatedVisibility(browsing && clip != null, enter = if (motion) expandVertically(tween(MotionMs)) + fadeIn(tween(MotionMs)) else EnterTransition.None, exit = if (motion) shrinkVertically(tween(MotionMs)) + fadeOut(tween(MotionMs)) else ExitTransition.None) {
+                        val ms = motionMs()
+                        AnimatedVisibility(browsing && clip != null, enter = if (motion) expandVertically(tween(ms)) + fadeIn(tween(ms)) else EnterTransition.None, exit = if (motion) shrinkVertically(tween(ms)) + fadeOut(tween(ms)) else ExitTransition.None) {
                             if (clip != null) {
                             Row(
                                 Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.onBackground).padding(start = 20.dp),
@@ -375,6 +377,7 @@ private fun FileList(vm: BrowserViewModel, state: UiState, items: List<FileItem>
     val showParent = state.searchResults != null || state.virtualItems != null
     val sortKey = settings.sortFor(state.dir.absolutePath) to settings.foldersFirst
     val motion = LocalMotion.current
+    val ms = motionMs()
     key(path, settings.gridView) {
       Box(Modifier.fillMaxSize().enterOnChange(Unit)) {
         if (settings.gridView) {
@@ -383,7 +386,7 @@ private fun FileList(vm: BrowserViewModel, state: UiState, items: List<FileItem>
             RevealNewItems(items, sortKey) { i -> grid.animateScrollToItem(i) }
             LazyVerticalGrid(GridCells.Adaptive(108.dp), Modifier.fillMaxSize(), grid, contentPadding = PaddingValues(12.dp, 8.dp, 12.dp, 24.dp)) {
                 items(items, key = { it.path }) { item ->
-                    Box(if (motion) Modifier.animateItem(fadeInSpec = tween(MotionMs), placementSpec = tween(MotionMs), fadeOutSpec = tween(MotionMs / 2)) else Modifier) {
+                    Box(if (motion) Modifier.animateItem(fadeInSpec = tween(ms), placementSpec = tween(ms), fadeOutSpec = tween(ms / 2)) else Modifier) {
                         FileCell(item, item.path in state.selection, settings.thumbnails, { onClick(item) }, { vm.toggleSelect(item) })
                     }
                 }
@@ -398,7 +401,7 @@ private fun FileList(vm: BrowserViewModel, state: UiState, items: List<FileItem>
             }
             LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = 24.dp)) {
                 items(items, key = { it.path }) { item ->
-                  Box(if (motion) Modifier.animateItem(fadeInSpec = tween(MotionMs), placementSpec = tween(MotionMs), fadeOutSpec = tween(MotionMs / 2)) else Modifier) {
+                  Box(if (motion) Modifier.animateItem(fadeInSpec = tween(ms), placementSpec = tween(ms), fadeOutSpec = tween(ms / 2)) else Modifier) {
                     FileRow(
                         item = item,
                         selected = item.path in state.selection,

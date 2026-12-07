@@ -31,6 +31,7 @@ import dev.litefiles.R
 import dev.litefiles.data.FileKind
 import dev.litefiles.data.IconStyle
 import dev.litefiles.data.HomeSection
+import dev.litefiles.data.MotionLevel
 import dev.litefiles.data.Settings
 import dev.litefiles.data.ThemeMode
 import dev.litefiles.ui.theme.AccentChoices
@@ -84,6 +85,7 @@ fun SettingsScreen(
             }
             Hairline()
         }
+        Toggle(stringResource(R.string.icon_accent), stringResource(R.string.icon_accent_sub), s.iconFollowsAccent) { v -> update { it.copy(iconFollowsAccent = v) } }
         Choice(
             stringResource(R.string.icons),
             IconStyle.entries.map { it to it.label },
@@ -94,7 +96,16 @@ fun SettingsScreen(
                 .forEach { k -> KindIcon(k, kindColor(k), 32.dp, s.iconStyle) }
         }
         Hairline()
-        Toggle(stringResource(R.string.animations), stringResource(R.string.animations_sub), s.animations) { v -> update { it.copy(animations = v) } }
+        Choice(
+            stringResource(R.string.animations),
+            MotionLevel.entries.map { it to it.label },
+            s.motion,
+        ) { v -> update { it.copy(motion = v) } }
+        Text(
+            stringResource(R.string.animations_sub), Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Hairline()
         Toggle(stringResource(R.string.compact), stringResource(R.string.compact_sub), s.compactRows) { v -> update { it.copy(compactRows = v) } }
         Toggle(stringResource(R.string.grid_view), stringResource(R.string.grid_view_sub), s.gridView) { v -> update { it.copy(gridView = v) } }
         Toggle(stringResource(R.string.thumbs), stringResource(R.string.thumbs_sub), s.thumbnails) { v -> update { it.copy(thumbnails = v) } }
