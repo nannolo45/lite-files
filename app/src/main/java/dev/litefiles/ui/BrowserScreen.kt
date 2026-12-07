@@ -344,10 +344,12 @@ private fun FileList(vm: BrowserViewModel, state: UiState, items: List<FileItem>
     }
     val saved = vm.scrollPositions[path] ?: (0 to 0)
     val showParent = state.searchResults != null || state.virtualItems != null
+    val sortKey = settings.sortFor(state.dir.absolutePath) to settings.foldersFirst
     key(path, settings.gridView) {
         if (settings.gridView) {
             val grid = rememberLazyGridState(saved.first, saved.second)
             DisposableEffect(Unit) { onDispose { vm.scrollPositions[path] = grid.firstVisibleItemIndex to grid.firstVisibleItemScrollOffset } }
+            RevealNewItems(items, sortKey) { i -> grid.animateScrollToItem(i) }
             LazyVerticalGrid(GridCells.Adaptive(108.dp), Modifier.fillMaxSize(), grid, contentPadding = PaddingValues(12.dp, 8.dp, 12.dp, 24.dp)) {
                 items(items, key = { it.path }) { item ->
                     FileCell(item, item.path in state.selection, settings.thumbnails, { onClick(item) }, { vm.toggleSelect(item) })
@@ -356,6 +358,11 @@ private fun FileList(vm: BrowserViewModel, state: UiState, items: List<FileItem>
         } else {
             val list = rememberLazyListState(saved.first, saved.second)
             DisposableEffect(Unit) { onDispose { vm.scrollPositions[path] = list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset } }
+            RevealNewItems(items, sortKey) { i ->
+                // Only move if the new item is above what's on screen or below it.
+                val visible = list.layoutInfo.visibleItemsInfo
+                if (visible.isEmpty() || i < visible.first().index || i > visible.last().index) list.animateScrollToItem(i)
+            }
             LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = 24.dp)) {
                 items(items, key = { it.path }) { item ->
                     FileRow(
@@ -370,6 +377,29 @@ private fun FileList(vm: BrowserViewModel, state: UiState, items: List<FileItem>
                 }
             }
         }
+    }
+}
+
+/**
+ * Keeps new arrivals in view: when the sort order changes, jump to the top; when files appear in the
+ * folder (a download, a paste, a new folder), scroll to the first one.
+ */
+@Composable
+private fun RevealNewItems(items: List<FileItem>, sortKey: Any, scrollTo: suspend (Int) -> Unit) {
+    val known = remember { mutableStateOf<Set<String>?>(null) }
+    val lastSort = remember { mutableStateOf(sortKey) }
+    LaunchedEffect(items, sortKey) {
+        val paths = items.mapTo(HashSet()) { it.path }
+        val before = known.value
+        known.value = paths
+        if (lastSort.value != sortKey) {
+            lastSort.value = sortKey
+            if (items.isNotEmpty()) scrollTo(0)
+            return@LaunchedEffect
+        }
+        if (before == null || before.isEmpty()) return@LaunchedEffect
+        val firstNew = items.indexOfFirst { it.path !in before }
+        if (firstNew >= 0) scrollTo(firstNew)
     }
 }
 

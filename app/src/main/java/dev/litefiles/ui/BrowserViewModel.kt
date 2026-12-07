@@ -185,8 +185,39 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         refresh()
     }
 
+    // ---- watch the open folder so downloads and other apps' changes show up live ----
+    private var observer: android.os.FileObserver? = null
+    private var observedPath: String? = null
+    private var refreshDebounce: Job? = null
+
+    private fun watch(dir: File) {
+        if (observedPath == dir.absolutePath) return
+        observer?.stopWatching()
+        observedPath = dir.absolutePath
+        val mask = android.os.FileObserver.CREATE or android.os.FileObserver.DELETE or
+            android.os.FileObserver.MOVED_TO or android.os.FileObserver.MOVED_FROM or android.os.FileObserver.CLOSE_WRITE
+        val onEvent: () -> Unit = {
+            refreshDebounce?.cancel()
+            refreshDebounce = viewModelScope.launch {
+                delay(400)
+                if (_state.value.dir.absolutePath == dir.absolutePath && _state.value.busy == null) refresh()
+            }
+        }
+        observer = (if (android.os.Build.VERSION.SDK_INT >= 29) {
+            object : android.os.FileObserver(dir, mask) { override fun onEvent(event: Int, path: String?) = onEvent() }
+        } else {
+            @Suppress("DEPRECATION")
+            object : android.os.FileObserver(dir.absolutePath, mask) { override fun onEvent(event: Int, path: String?) = onEvent() }
+        }).also { it.startWatching() }
+    }
+
+    override fun onCleared() {
+        observer?.stopWatching()
+    }
+
     fun refresh() {
         val dir = _state.value.dir
+        watch(dir)
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             _state.update { it.copy(loading = true) }
