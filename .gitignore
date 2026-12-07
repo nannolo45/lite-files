@@ -6,4 +6,3 @@ local.properties
 *.jks
 *.keystore
 .kotlin/
-!signing/release.jks

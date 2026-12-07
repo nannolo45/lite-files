@@ -21,7 +21,16 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Decrypt signing key
+        env:
+          LF_PASS: ${{ secrets.SIGNING_PASSPHRASE }}
+        run: |
+          if [ -z "$LF_PASS" ]; then echo "::error::Add the SIGNING_PASSPHRASE repository secret"; exit 1; fi
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 300000 -in signing/release.jks.enc -out signing/release.jks -pass env:LF_PASS
+
       - name: Build release APK
+        env:
+          LF_PASS: ${{ secrets.SIGNING_PASSPHRASE }}
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon assembleRelease

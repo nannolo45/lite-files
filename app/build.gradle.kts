@@ -1,15 +1,12 @@
-import java.util.Properties
-
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-// Permanent release key, kept in this private repo so every build can update the installed app.
-val ksProps = Properties().apply {
-    rootProject.file("signing/keystore.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
-}
+// Release key: CI decrypts signing/release.jks.enc with the SIGNING_PASSPHRASE secret
+// (which is also the keystore password). Without it, builds fall back to the debug key.
+val ksPass: String? = System.getenv("LF_PASS")?.takeIf { it.isNotEmpty() }
 val ksFile = rootProject.file("signing/release.jks")
 
 android {
@@ -25,12 +22,12 @@ android {
     }
 
     signingConfigs {
-        if (ksFile.exists() && !ksProps.isEmpty) {
+        if (ksFile.exists() && ksPass != null) {
             create("release") {
                 storeFile = ksFile
-                storePassword = ksProps.getProperty("storePassword")
-                keyAlias = ksProps.getProperty("keyAlias")
-                keyPassword = ksProps.getProperty("keyPassword")
+                storePassword = ksPass
+                keyAlias = "litefiles"
+                keyPassword = ksPass
             }
         }
     }
