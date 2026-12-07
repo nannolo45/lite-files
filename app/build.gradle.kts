@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -5,7 +7,7 @@ plugins {
 }
 
 // Permanent release key, kept in this private repo so every build can update the installed app.
-val ksProps = java.util.Properties().apply {
+val ksProps = Properties().apply {
     rootProject.file("signing/keystore.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }
 val ksFile = rootProject.file("signing/release.jks")
