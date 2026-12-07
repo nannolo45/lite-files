@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Lite Files</string>
+    <string name="app_name">PFM</string>
     <string name="cancel">Cancel</string>
     <string name="create">Create</string>
     <string name="rename">Rename</string>
@@ -14,7 +14,7 @@
     <string name="new_item">New</string>
     <string name="menu">Menu</string>
     <string name="perm_title">Allow access to your files</string>
-    <string name="perm_body">Lite Files needs “All files access” to browse, copy, move and delete files anywhere on your phone. Nothing leaves your device: the app has no internet permission.</string>
+    <string name="perm_body">PFM needs “All files access” to browse, copy, move and delete files anywhere on your phone. Nothing leaves your device: the app has no internet permission.</string>
     <string name="perm_grant">Grant access</string>
     <string name="nav_home">Home</string>
     <string name="nav_browse">Browse</string>
@@ -152,8 +152,8 @@
     <string name="trash_after">Empty trash automatically after</string>
     <string name="days_n">%1$d days</string>
     <string name="never">Never</string>
-    <string name="make_default">Make Lite Files the default</string>
-    <string name="make_default_sub">Opens a folder so you can pick Lite Files and tap “Always”. It then handles folder links, “View downloads” and zip files. ColorOS keeps its own Files app; you can hide or disable it in its app info.</string>
+    <string name="make_default">Make PFM the default</string>
+    <string name="make_default_sub">Opens a folder so you can pick PFM and tap “Always”. It then handles folder links, “View downloads” and zip files. ColorOS keeps its own Files app; you can hide or disable it in its app info.</string>
     <string name="about_body">No ads, no trackers, no internet permission.</string>
     <string name="lang_system">System</string>
     <string name="msg_copied">%1$s copied</string>
@@ -184,8 +184,8 @@
     <string name="folders_not_shared">Folders can\'t be shared</string>
     <string name="open_with">Open with</string>
     <string name="share">Share</string>
-    <string name="already_default">Lite Files is already the default for folders</string>
-    <string name="pick_always">Pick Lite Files, then tap “Always”</string>
+    <string name="already_default">PFM is already the default for folders</string>
+    <string name="pick_always">Pick PFM, then tap “Always”</string>
     <string name="err_exists">“%1$s” already exists</string>
     <string name="err_invalid_name">Invalid name</string>
     <string name="err_create_folder">Couldn\'t create the folder</string>
@@ -250,7 +250,7 @@
     <string name="sum_selection">Bottom bar and ⋮ menu actions</string>
     <string name="sum_files">Hidden files, sorting, trash</string>
     <string name="sum_language">App language</string>
-    <string name="sum_default">Open folders and downloads with Lite Files</string>
+    <string name="sum_default">Open folders and downloads with PFM</string>
     <string name="recent_thumbs">Picture previews</string>
     <string name="recent_thumbs_sub">Show photos and videos as thumbnails, not icons</string>
     <string name="recent_size">Tile size</string>

@@ -87,7 +87,7 @@ fun App(vm: BrowserViewModel, activity: MainActivity) {
 private fun PermissionScreen(activity: MainActivity, onResult: () -> Unit) {
     val legacyLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { onResult() }
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp), verticalArrangement = Arrangement.Bottom) {
-        Text("Lite Files", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
         Spacer(Modifier.height(8.dp))
         Text(stringResource(R.string.perm_title), style = MaterialTheme.typography.displaySmall)
         Spacer(Modifier.height(16.dp))

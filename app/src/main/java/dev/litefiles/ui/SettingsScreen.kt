@@ -192,7 +192,7 @@ fun SettingsScreen(
                     }
                 }
             }
-            TextAction(stringResource(R.string.reset), Modifier.padding(horizontal = 18.dp, vertical = 4.dp)) { update { it.copy(selActions = SelAction.entries) } }
+            TextAction(stringResource(R.string.reset), modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp)) { update { it.copy(selActions = SelAction.entries) } }
         }
         Group(4, stringResource(R.string.sec_files), stringResource(R.string.sum_files), open) {
             Toggle(stringResource(R.string.show_hidden), stringResource(R.string.show_hidden_sub), s.showHidden) { v -> update { it.copy(showHidden = v) } }
@@ -227,9 +227,9 @@ fun SettingsScreen(
             }
             Hairline()
         }
-        Group(7, stringResource(R.string.sec_about), "Lite Files $version", open) {
+        Group(7, stringResource(R.string.sec_about), "PFM $version", open) {
             Text(
-                "Lite Files $version\n" + stringResource(R.string.about_body),
+                "PFM $version · Plain Files Manager\n" + stringResource(R.string.about_body),
                 Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

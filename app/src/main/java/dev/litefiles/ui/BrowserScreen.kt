@@ -710,7 +710,7 @@ private fun DrawerContent(
     ).filter { it.second.isDirectory }
     ModalDrawerSheet(drawerShape = RectangleShape, drawerContainerColor = MaterialTheme.colorScheme.background) {
         Column(Modifier.statusBarsPadding().verticalScroll(rememberScrollState())) {
-            Text("Lite Files", Modifier.padding(20.dp), style = MaterialTheme.typography.headlineMedium)
+            Text(stringResource(R.string.app_name), Modifier.padding(20.dp), style = MaterialTheme.typography.headlineMedium)
             Rule()
             Caption(stringResource(R.string.section_storage), Modifier.padding(start = 20.dp, top = 16.dp, bottom = 4.dp))
             state.roots.forEach { r ->
