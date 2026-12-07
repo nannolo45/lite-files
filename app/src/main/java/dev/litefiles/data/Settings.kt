@@ -90,6 +90,10 @@ data class Settings(
     val motion: MotionLevel = MotionLevel.NORMAL,
     /** Switch the launcher icon to the accent colour. */
     val iconFollowsAccent: Boolean = true,
+    /** Long-press on Home enters rearrange mode. */
+    val longPressEdit: Boolean = true,
+    /** How long a long-press on Home takes, in ms. */
+    val longPressMs: Int = 500,
 ) {
     fun sortFor(path: String): List<SortRule> = folderSorts[path] ?: sortChain
 }
@@ -146,6 +150,8 @@ class SettingsStore private constructor(context: Context) {
             motion = prefs.getString("motion", null)?.let { enumOr(it, d.motion) }
                 ?: if (prefs.getBoolean("animations", true)) d.motion else MotionLevel.OFF,
             iconFollowsAccent = prefs.getBoolean("iconFollowsAccent", d.iconFollowsAccent),
+            longPressEdit = prefs.getBoolean("longPressEdit", d.longPressEdit),
+            longPressMs = prefs.getInt("longPressMs", d.longPressMs),
         )
     }
 
@@ -177,6 +183,8 @@ class SettingsStore private constructor(context: Context) {
             .putString("categoryOrder", s.categoryOrder.joinToString(",") { it.name })
             .putString("motion", s.motion.name)
             .putBoolean("iconFollowsAccent", s.iconFollowsAccent)
+            .putBoolean("longPressEdit", s.longPressEdit)
+            .putInt("longPressMs", s.longPressMs)
             .putString("folderColors", s.folderColors.entries.joinToString("\n") { "${it.key}\t${it.value.toString(16)}" })
             .remove("sortBy").remove("sortAsc")
             .commit()

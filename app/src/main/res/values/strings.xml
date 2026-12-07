@@ -223,6 +223,11 @@
     <string name="hide">Hide</string>
     <string name="icon_accent">App icon follows accent</string>
     <string name="icon_accent_sub">The icon changes when you leave the app. Some launchers, ColorOS included, take the old icon off the home screen, so you may need to add it back once.</string>
+    <string name="home_edit">Edit home</string>
+    <string name="lp_edit">Long-press to rearrange</string>
+    <string name="lp_edit_sub">When off, use “Edit home” at the bottom of Home.</string>
+    <string name="lp_time">Long-press duration</string>
+    <string name="seconds_n">%1$.1f s</string>
     <plurals name="items">
         <item quantity="one">%d item</item>
         <item quantity="other">%d items</item>

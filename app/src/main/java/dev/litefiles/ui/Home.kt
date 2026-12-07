@@ -38,6 +38,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.zIndex
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -136,9 +139,13 @@ fun HomeContent(
     val motion = level != MotionLevel.OFF
     val thumbnails = settings.thumbnails
     val haptics = LocalHapticFeedback.current
-    val enterEdit = {
-        if (!editing) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-        editing = true
+    val canLongPress = settings.longPressEdit
+    val enterEdit: () -> Boolean = {
+        if (canLongPress) {
+            if (!editing) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            editing = true
+        }
+        canLongPress
     }
     val visible = settings.homeOrder.filter { section ->
         (editing || section !in settings.homeHidden) && when (section) {
@@ -154,6 +161,13 @@ fun HomeContent(
     val listState = rememberLazyListState()
     val ms = motionMs()
 
+    val baseConfig = LocalViewConfiguration.current
+    val homeConfig = remember(baseConfig, settings.longPressMs) {
+        object : ViewConfiguration by baseConfig {
+            override val longPressTimeoutMillis: Long = settings.longPressMs.toLong()
+        }
+    }
+    CompositionLocalProvider(LocalViewConfiguration provides homeConfig) {
     Column(Modifier.fillMaxSize()) {
         AnimatedVisibility(
             editing,
@@ -177,7 +191,7 @@ fun HomeContent(
                 val edit by animateFloatAsState(if (editing) 1f else 0f, motionSpec(), label = "edit")
                 val liftScale = if (level == MotionLevel.NORMAL) 0.05f else 0.02f
                 // Long-press a section's title to enter edit mode and move it; in edit mode just drag the title.
-                val handle = Modifier.pointerInput(section, visible) {
+                val handle = Modifier.pointerInput(section, visible, canLongPress) {
                     editDrag(
                         editing = { isEditing },
                         onEnterEdit = enterEdit,
@@ -250,7 +264,7 @@ fun HomeContent(
                                     if (n > 0) Hairline()
                                     Column(
                                         Modifier.fillMaxWidth()
-                                            .combinedClickable(onClick = { if (!editing) onRoot(r.dir) }, onLongClick = enterEdit)
+                                            .combinedClickable(onClick = { if (!editing) onRoot(r.dir) }, onLongClick = { enterEdit() })
                                             .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 16.dp),
                                     ) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -299,7 +313,7 @@ fun HomeContent(
 
                                 HomeSection.TRASH -> Row(
                                     Modifier.fillMaxWidth()
-                                        .combinedClickable(onClick = { if (!editing) onTrash() }, onLongClick = enterEdit)
+                                        .combinedClickable(onClick = { if (!editing) onTrash() }, onLongClick = { enterEdit() })
                                         .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 14.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
@@ -315,8 +329,14 @@ fun HomeContent(
                     if (!editing) Rule()
                 }
             }
-            item(key = "#end") { Gap(24.dp) }
+            item(key = "#end") {
+                if (!canLongPress && !editing) Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp)) {
+                    TextAction(stringResource(R.string.home_edit)) { editing = true }
+                }
+                Gap(24.dp)
+            }
         }
+    }
     }
 }
 

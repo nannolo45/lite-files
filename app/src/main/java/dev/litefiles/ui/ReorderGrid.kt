@@ -59,7 +59,8 @@ import kotlin.math.sin
  */
 suspend fun PointerInputScope.editDrag(
     editing: () -> Boolean,
-    onEnterEdit: () -> Unit,
+    /** Called on a long-press outside edit mode; return false to refuse (long-press editing is off). */
+    onEnterEdit: () -> Boolean,
     onStart: () -> Unit,
     onMove: (Offset) -> Unit,
     onEnd: () -> Unit,
@@ -70,7 +71,7 @@ suspend fun PointerInputScope.editDrag(
         awaitTouchSlopOrCancellation(down.id) { change, _ -> change.consume(); moved = change }
             ?.let { moved ?: it }
     } else {
-        awaitLongPressOrCancellation(down.id)?.also { onEnterEdit() }
+        awaitLongPressOrCancellation(down.id)?.takeIf { onEnterEdit() }
     }
     if (start == null) return@awaitEachGesture
     onStart()
@@ -102,7 +103,7 @@ fun <T> ReorderGrid(
     items: List<T>,
     key: (T) -> Any,
     editing: Boolean,
-    onEnterEdit: () -> Unit,
+    onEnterEdit: () -> Boolean,
     onMove: (List<T>) -> Unit,
     onClick: (T) -> Unit,
     columns: Int = 2,
@@ -154,10 +155,7 @@ fun <T> ReorderGrid(
                         .pointerInput(k, items) {
                             editDrag(
                                 editing = { isEditing },
-                                onEnterEdit = {
-                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    enterEdit()
-                                },
+                                onEnterEdit = { enterEdit() },
                                 onStart = { dragKey = k; drag = Offset.Zero },
                                 onMove = { amount ->
                                     drag += amount

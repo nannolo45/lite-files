@@ -115,6 +115,14 @@ fun SettingsScreen(
             stringResource(R.string.home_show_hint), Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        Toggle(stringResource(R.string.lp_edit), stringResource(R.string.lp_edit_sub), s.longPressEdit) { v -> update { it.copy(longPressEdit = v) } }
+        Choice(
+            stringResource(R.string.lp_time),
+            listOf(300 to null, 500 to null, 800 to null, 1200 to null),
+            s.longPressMs,
+            labelFor = { ms -> stringResource(R.string.seconds_n, ms / 1000f) },
+        ) { v -> update { it.copy(longPressMs = v) } }
+        Hairline()
         HomeSection.entries.forEach { section ->
             val shown = section !in s.homeHidden
             Toggle(stringResource(section.label), null, shown) { v ->

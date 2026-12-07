@@ -222,6 +222,11 @@
     <string name="hide">Nascondi</string>
     <string name="icon_accent">L\'icona dell\'app segue il colore</string>
     <string name="icon_accent_sub">L\'icona cambia quando esci dall\'app. Alcuni launcher, ColorOS compreso, tolgono la vecchia icona dalla schermata home: potresti doverla riaggiungere una volta.</string>
+    <string name="home_edit">Modifica la home</string>
+    <string name="lp_edit">Tieni premuto per riorganizzare</string>
+    <string name="lp_edit_sub">Se disattivato, usa “Modifica la home” in fondo alla home.</string>
+    <string name="lp_time">Durata della pressione prolungata</string>
+    <string name="seconds_n">%1$.1f s</string>
     <plurals name="items">
         <item quantity="one">%d elemento</item>
         <item quantity="other">%d elementi</item>
