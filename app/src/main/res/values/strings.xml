@@ -37,7 +37,7 @@
     <string name="quick_documents">Documents</string>
     <string name="quick_music">Music</string>
     <string name="quick_movies">Movies</string>
-    <string name="section_recent">Recent</string>
+    <string name="section_recent">Recent files</string>
     <string name="section_bookmarks">Favorites</string>
     <string name="section_storage">Storage</string>
     <string name="section_places">Places</string>
@@ -212,6 +212,8 @@
     <string name="arrange_no_pins">Add folders to favorites from their ⋮ menu to pin them here.</string>
     <string name="animations">Animations</string>
     <string name="animations_sub">Short, subtle motion. Always off when the phone\'s animations are off.</string>
+    <string name="sec_home">Home</string>
+    <string name="home_show_hint">Sections shown on Home. On Home, long-press a section\'s title to move it, or a tile to move the tile.</string>
     <plurals name="items">
         <item quantity="one">%d item</item>
         <item quantity="other">%d items</item>

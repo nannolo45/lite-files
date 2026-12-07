@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import dev.litefiles.R
 import dev.litefiles.data.FileKind
 import dev.litefiles.data.IconStyle
+import dev.litefiles.data.HomeSection
 import dev.litefiles.data.Settings
 import dev.litefiles.data.ThemeMode
 import dev.litefiles.ui.theme.AccentChoices
@@ -97,6 +98,18 @@ fun SettingsScreen(
         Toggle(stringResource(R.string.compact), stringResource(R.string.compact_sub), s.compactRows) { v -> update { it.copy(compactRows = v) } }
         Toggle(stringResource(R.string.grid_view), stringResource(R.string.grid_view_sub), s.gridView) { v -> update { it.copy(gridView = v) } }
         Toggle(stringResource(R.string.thumbs), stringResource(R.string.thumbs_sub), s.thumbnails) { v -> update { it.copy(thumbnails = v) } }
+
+        Section(stringResource(R.string.sec_home))
+        Text(
+            stringResource(R.string.home_show_hint), Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        HomeSection.entries.forEach { section ->
+            val shown = section !in s.homeHidden
+            Toggle(stringResource(section.label), null, shown) { v ->
+                update { it.copy(homeHidden = if (v) it.homeHidden - section else it.homeHidden + section) }
+            }
+        }
 
         Section(stringResource(R.string.sec_language))
         Choice(

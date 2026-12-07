@@ -38,6 +38,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.zIndex
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -118,13 +124,71 @@ fun HomeContent(
     val scheme = MaterialTheme.colorScheme
     val motion = LocalMotion.current
     val thumbnails = settings.thumbnails
-    Column(Modifier.fillMaxSize().enterOnChange(Unit).verticalScroll(rememberScrollState())) {
-        settings.homeOrder.filter { it !in settings.homeHidden }.forEach { section ->
-            when (section) {
-                HomeSection.PINNED -> if (settings.bookmarks.isNotEmpty()) {
-                    ReorderGrid(
+    val visible = settings.homeOrder.filter { section ->
+        section !in settings.homeHidden && when (section) {
+            HomeSection.PINNED -> settings.bookmarks.isNotEmpty()
+            HomeSection.RECENT -> state.recents.isNotEmpty()
+            HomeSection.TRASH -> settings.trashEnabled
+            else -> true
+        }
+    }
+    var order by remember(visible) { mutableStateOf(visible) }
+    var dragging by remember { mutableStateOf<HomeSection?>(null) }
+    var drag by remember { mutableFloatStateOf(0f) }
+    val listState = rememberLazyListState()
+    val haptics = LocalHapticFeedback.current
+
+    LazyColumn(Modifier.fillMaxSize().enterOnChange(Unit), listState) {
+        items(order, key = { it.name }) { section ->
+            val isDragged = dragging == section
+            val lift by animateFloatAsState(if (isDragged) 1f else 0f, motionSpec(120), label = "lift")
+            // Long-press a section's title bar and drag to move the whole section.
+            val handle = Modifier.pointerInput(section, visible) {
+                detectDragGesturesAfterLongPress(
+                    onDragStart = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        dragging = section; drag = 0f
+                    },
+                    onDragEnd = {
+                        dragging = null; drag = 0f
+                        if (order != visible) {
+                            val newOrder = order
+                            update { s -> s.copy(homeOrder = newOrder + s.homeOrder.filter { it !in newOrder }) }
+                        }
+                    },
+                    onDragCancel = { dragging = null; drag = 0f; order = visible },
+                ) { change, amount ->
+                    change.consume()
+                    drag += amount.y
+                    val i = order.indexOf(section)
+                    val infos = listState.layoutInfo.visibleItemsInfo
+                    if (drag > 0 && i in 0 until order.lastIndex) {
+                        val next = infos.firstOrNull { it.key == order[i + 1].name }
+                        if (next != null && drag > next.size / 2f) {
+                            order = order.toMutableList().apply { add(i + 1, removeAt(i)) }
+                            drag -= next.size
+                        }
+                    } else if (drag < 0 && i > 0) {
+                        val prev = infos.firstOrNull { it.key == order[i - 1].name }
+                        if (prev != null && -drag > prev.size / 2f) {
+                            order = order.toMutableList().apply { add(i - 1, removeAt(i)) }
+                            drag += prev.size
+                        }
+                    }
+                }
+            }
+            Column(
+                Modifier
+                    .then(if (motion && !isDragged) Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = tween(MotionMs)) else Modifier)
+                    .zIndex(if (isDragged) 1f else 0f)
+                    .graphicsLayer { translationY = if (isDragged) drag else 0f; shadowElevation = 16f * lift }
+                    .background(if (isDragged) scheme.surfaceContainer else scheme.background),
+            ) {
+                SectionHeader(stringResource(section.label), handle)
+                when (section) {
+                    HomeSection.PINNED -> ReorderGrid(
                         settings.bookmarks, key = { it },
-                        onMove = { order -> update { it.copy(bookmarks = order) } },
+                        onMove = { o -> update { it.copy(bookmarks = o) } },
                         onClick = onBookmark,
                     ) { p ->
                         Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -136,38 +200,33 @@ fun HomeContent(
                             )
                         }
                     }
-                    Rule()
-                }
 
-                HomeSection.STORAGE -> state.roots.forEach { r ->
-                    Column(Modifier.fillMaxWidth().clickable { onRoot(r.dir) }.padding(horizontal = 20.dp, vertical = 14.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Caption(r.label, Modifier.weight(1f))
-                            if (r.total > 0) Caption(stringResource(R.string.storage_free, formatSize(r.free)))
-                        }
-                        if (r.total > 0) {
-                            Text(
-                                stringResource(R.string.storage_used, formatSize(r.total - r.free), formatSize(r.total)),
-                                style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 4.dp),
-                            )
-                            Gap(10.dp)
-                            val target = (1f - r.free.toFloat() / r.total).coerceIn(0f, 1f)
-                            val fill = remember { Animatable(if (motion) 0f else target) }
-                            LaunchedEffect(target, motion) { if (motion) fill.animateTo(target, tween(600, easing = FastOutSlowInEasing)) else fill.snapTo(target) }
-                            val used = fill.value
-                            Box(Modifier.fillMaxWidth().height(6.dp).background(scheme.outlineVariant)) {
-                                Box(Modifier.fillMaxWidth(used).fillMaxHeight().background(scheme.primary))
+                    HomeSection.STORAGE -> state.roots.forEachIndexed { n, r ->
+                        if (n > 0) Hairline()
+                        Column(Modifier.fillMaxWidth().clickable { onRoot(r.dir) }.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 16.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(r.label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                                if (r.total > 0) Caption(stringResource(R.string.storage_free, formatSize(r.free)))
+                            }
+                            if (r.total > 0) {
+                                Text(
+                                    stringResource(R.string.storage_used, formatSize(r.total - r.free), formatSize(r.total)),
+                                    style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 4.dp),
+                                )
+                                Gap(10.dp)
+                                val target = (1f - r.free.toFloat() / r.total).coerceIn(0f, 1f)
+                                val fill = remember { Animatable(if (motion) 0f else target) }
+                                LaunchedEffect(target, motion) { if (motion) fill.animateTo(target, tween(600, easing = FastOutSlowInEasing)) else fill.snapTo(target) }
+                                Box(Modifier.fillMaxWidth().height(6.dp).background(scheme.outlineVariant)) {
+                                    Box(Modifier.fillMaxWidth(fill.value).fillMaxHeight().background(scheme.primary))
+                                }
                             }
                         }
                     }
-                    Rule()
-                }
 
-                HomeSection.CATEGORIES -> {
-                    Caption(stringResource(R.string.section_categories), Modifier.padding(start = 20.dp, top = 20.dp, bottom = 4.dp))
-                    ReorderGrid(
+                    HomeSection.CATEGORIES -> ReorderGrid(
                         settings.categoryOrder, key = { it.name },
-                        onMove = { order -> update { it.copy(categoryOrder = order) } },
+                        onMove = { o -> update { it.copy(categoryOrder = o) } },
                         onClick = onCategory,
                     ) { c ->
                         Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -176,34 +235,44 @@ fun HomeContent(
                             Text(stringResource(c.label), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
-                }
 
-                HomeSection.RECENT -> if (state.recents.isNotEmpty()) {
-                    Caption(stringResource(R.string.section_recent), Modifier.padding(start = 20.dp, top = 24.dp, bottom = 10.dp))
-                    LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(state.recents, key = { it.path }) { item ->
-                            RecentTile(item, item.path in state.selection, thumbnails, { onRecent(item) }, { onRecentLongPress(item) })
+                    HomeSection.RECENT -> {
+                        LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(state.recents, key = { it.path }) { item ->
+                                RecentTile(item, item.path in state.selection, thumbnails, { onRecent(item) }, { onRecentLongPress(item) })
+                            }
                         }
+                        Gap(16.dp)
                     }
-                    Gap(8.dp)
-                }
 
-                HomeSection.TRASH -> if (settings.trashEnabled) {
-                    Gap(16.dp)
-                    Rule()
-                    ListRow(
+                    HomeSection.TRASH -> ListRow(
                         stringResource(R.string.trash),
                         if (settings.trashDays > 0) stringResource(R.string.trash_auto, settings.trashDays) else stringResource(R.string.trash_never),
                         onClick = onTrash,
                     ) { Text("→", style = MaterialTheme.typography.titleLarge) }
-                    Hairline()
                 }
+                Rule()
             }
         }
-        Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp)) {
-            TextAction(stringResource(R.string.home_arrange)) { arranging = true }
+        item(key = "#arrange") {
+            Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp)) {
+                TextAction(stringResource(R.string.home_arrange)) { arranging = true }
+            }
         }
     }
+}
+
+/** Section title bar: caption plus a grip. Long-press anywhere on it to drag the section. */
+@Composable
+private fun SectionHeader(title: String, handle: Modifier) {
+    Row(
+        handle.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Caption(title, Modifier.weight(1f))
+        Icon(Icons.Filled.DragHandle, null, Modifier.size(36.dp).padding(8.dp), tint = MaterialTheme.colorScheme.outline)
+    }
+}
 }
 
 /** Edit mode for Home: drag sections and favorites into order, hide sections. Saved on every drop. */

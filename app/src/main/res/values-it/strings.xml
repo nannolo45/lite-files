@@ -36,7 +36,7 @@
     <string name="quick_documents">Documenti</string>
     <string name="quick_music">Musica</string>
     <string name="quick_movies">Film</string>
-    <string name="section_recent">Recenti</string>
+    <string name="section_recent">File recenti</string>
     <string name="section_bookmarks">Preferiti</string>
     <string name="section_storage">Archiviazione</string>
     <string name="section_places">Posizioni</string>
@@ -211,6 +211,8 @@
     <string name="arrange_no_pins">Aggiungi cartelle ai preferiti dal loro menu ⋮ per fissarle qui.</string>
     <string name="animations">Animazioni</string>
     <string name="animations_sub">Movimenti brevi e discreti. Sempre spente se il telefono ha le animazioni disattivate.</string>
+    <string name="sec_home">Home</string>
+    <string name="home_show_hint">Sezioni mostrate nella home. Nella home, tieni premuto il titolo di una sezione per spostarla, o un riquadro per spostare il riquadro.</string>
     <plurals name="items">
         <item quantity="one">%d elemento</item>
         <item quantity="other">%d elementi</item>
