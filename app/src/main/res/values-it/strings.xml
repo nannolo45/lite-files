@@ -197,6 +197,13 @@
     <string name="err_restore">Impossibile ripristinare %1$s</string>
     <string name="err_unsafe_zip">Percorso non sicuro nell\'archivio: %1$s</string>
     <string name="err_read_archive">Impossibile leggere l\'archivio</string>
+    <string name="icons">Icone</string>
+    <string name="icons_minimal">Minimali</string>
+    <string name="icons_detailed">Dettagliate</string>
+    <string name="icons_solid">Piene</string>
+    <string name="menu_color">Colore cartella…</string>
+    <string name="color_title">Colore per “%1$s”</string>
+    <string name="color_none">Nessun colore</string>
     <plurals name="items">
         <item quantity="one">%d elemento</item>
         <item quantity="other">%d elementi</item>

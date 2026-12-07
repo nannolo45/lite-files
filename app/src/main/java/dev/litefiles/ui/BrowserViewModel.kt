@@ -397,6 +397,11 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         s.copy(bookmarks = if (p in s.bookmarks) s.bookmarks - p else s.bookmarks + p)
     }
 
+    fun setFolderColor(dir: File, color: Long?) = updateSettings { s ->
+        val p = dir.absolutePath
+        s.copy(folderColors = if (color == null) s.folderColors - p else s.folderColors + (p to color))
+    }
+
     private fun runOp(labelRes: Int?, block: suspend ((String) -> Unit) -> String?) {
         val label = labelRes?.let { str(it) }
         viewModelScope.launch {

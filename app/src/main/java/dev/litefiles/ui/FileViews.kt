@@ -16,7 +16,29 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Android
+import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.FolderZip
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.InsertDriveFile
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.TextSnippet
+import androidx.compose.material.icons.outlined.AudioFile
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.InsertDriveFile
+import androidx.compose.material.icons.outlined.Movie
+import androidx.compose.material.icons.outlined.PictureAsPdf
+import androidx.compose.material.icons.outlined.TextSnippet
+import androidx.compose.material.icons.outlined.FolderZip
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.graphics.vector.ImageVector
+import dev.litefiles.data.IconStyle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -60,6 +82,70 @@ fun kindColor(kind: FileKind): Color = when (kind) {
     FileKind.OTHER -> Color(0xFF8A8A8A)
 }
 
+/** Icon style and folder colour tags, provided once at the top of the app. */
+val LocalIconStyle = staticCompositionLocalOf { IconStyle.DETAILED }
+val LocalFolderColors = compositionLocalOf { emptyMap<String, Long>() }
+
+@Suppress("DEPRECATION")
+fun kindIcon(kind: FileKind, filled: Boolean): ImageVector = when (kind) {
+    FileKind.FOLDER -> Icons.Filled.Folder
+    FileKind.IMAGE -> if (filled) Icons.Filled.Image else Icons.Outlined.Image
+    FileKind.VIDEO -> if (filled) Icons.Filled.Movie else Icons.Outlined.Movie
+    FileKind.AUDIO -> if (filled) Icons.Filled.AudioFile else Icons.Outlined.AudioFile
+    FileKind.PDF -> if (filled) Icons.Filled.PictureAsPdf else Icons.Outlined.PictureAsPdf
+    FileKind.ARCHIVE -> if (filled) Icons.Filled.FolderZip else Icons.Outlined.FolderZip
+    FileKind.APK -> Icons.Filled.Android
+    FileKind.TEXT -> if (filled) Icons.Filled.TextSnippet else Icons.Outlined.TextSnippet
+    FileKind.DOC -> if (filled) Icons.Filled.Description else Icons.Outlined.Description
+    FileKind.OTHER -> if (filled) Icons.Filled.InsertDriveFile else Icons.Outlined.InsertDriveFile
+}
+
+/** The colour of an item: its folder tag if it has one, otherwise its kind colour. */
+@Composable
+fun itemColor(item: FileItem): Color {
+    if (item.isDir) LocalFolderColors.current[item.path]?.let { return Color(it) }
+    return kindColor(FileOps.kindOf(item))
+}
+
+/**
+ * Icon for a file or folder in a [box]-sized square, drawn in the user's [IconStyle].
+ * [color] overrides the item colour (used for places that are not real items).
+ */
+@Composable
+fun KindIcon(kind: FileKind, color: Color, box: Dp, style: IconStyle = LocalIconStyle.current) =
+    GlyphIcon(kindIcon(kind, filled = kind == FileKind.FOLDER), kindIcon(kind, filled = true), color, box, style)
+
+/** A glyph in the user's [IconStyle]: a flat square, a tinted tile, or a solid tile. */
+@Composable
+fun GlyphIcon(outlined: ImageVector, filled: ImageVector, color: Color, box: Dp, style: IconStyle = LocalIconStyle.current) {
+    val scheme = MaterialTheme.colorScheme
+    when (style) {
+        IconStyle.MINIMAL -> Box(Modifier.size(box), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(minOf(10.dp, box * 0.4f)).background(color))
+        }
+        IconStyle.DETAILED -> Box(Modifier.size(box).background(color.copy(alpha = 0.13f)), contentAlignment = Alignment.Center) {
+            Icon(outlined, null, Modifier.size(box * 0.62f), tint = color)
+        }
+        IconStyle.SOLID -> Box(Modifier.size(box).background(color), contentAlignment = Alignment.Center) {
+            val onColor = if (color == scheme.onBackground) scheme.background else Color.White
+            Icon(filled, null, Modifier.size(box * 0.58f), tint = onColor)
+        }
+    }
+}
+
+/** Large placeholder for grid cells and recent tiles when there is no thumbnail. */
+@Composable
+fun BigKindIcon(item: FileItem) {
+    val kind = FileOps.kindOf(item)
+    val color = itemColor(item)
+    if (LocalIconStyle.current == IconStyle.MINIMAL) {
+        Text(typeTag(item), color = color, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
+    } else Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(kindIcon(kind, filled = kind == FileKind.FOLDER || LocalIconStyle.current == IconStyle.SOLID), null, Modifier.size(48.dp), tint = color)
+        if (!item.isDir) Text(typeTag(item), color = color, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+    }
+}
+
 @Composable
 fun rememberThumbnail(item: FileItem, px: Int, enabled: Boolean): Bitmap? {
     val kind = FileOps.kindOf(item)
@@ -84,7 +170,7 @@ fun FileMarker(item: FileItem, box: Dp, thumbnails: Boolean) {
     val thumb = rememberThumbnail(item, px, thumbnails)
     Box(Modifier.size(box), contentAlignment = Alignment.Center) {
         if (thumb != null) Image(thumb.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        else Box(Modifier.size(10.dp).background(kindColor(FileOps.kindOf(item))))
+        else KindIcon(FileOps.kindOf(item), itemColor(item), box)
     }
 }
 
@@ -165,10 +251,7 @@ fun FileCell(
             contentAlignment = Alignment.Center,
         ) {
             if (thumb != null) Image(thumb.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            else Text(
-                typeTag(item), color = kindColor(FileOps.kindOf(item)),
-                style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold,
-            )
+            else BigKindIcon(item)
             if (selected) Box(Modifier.fillMaxSize().background(scheme.primary.copy(alpha = 0.6f)), contentAlignment = Alignment.Center) {
                 Icon(Icons.Filled.Check, null, Modifier.size(32.dp), tint = scheme.onPrimary)
             }

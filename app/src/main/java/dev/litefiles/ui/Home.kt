@@ -23,6 +23,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -54,6 +56,24 @@ private fun categoryColor(c: Category): Color = when (c) {
     Category.ARCHIVES -> kindColor(FileKind.ARCHIVE)
     Category.APKS -> kindColor(FileKind.APK)
     Category.LARGE -> kindColor(FileKind.PDF)
+}
+
+@Suppress("DEPRECATION")
+private fun categoryKind(c: Category): FileKind = when (c) {
+    Category.IMAGES -> FileKind.IMAGE
+    Category.VIDEOS -> FileKind.VIDEO
+    Category.AUDIO -> FileKind.AUDIO
+    Category.DOCS -> FileKind.DOC
+    Category.DOWNLOADS -> FileKind.FOLDER
+    Category.ARCHIVES -> FileKind.ARCHIVE
+    Category.APKS -> FileKind.APK
+    Category.LARGE -> FileKind.OTHER
+}
+
+@Composable
+private fun CategoryIcon(c: Category) {
+    if (c == Category.DOWNLOADS) GlyphIcon(Icons.Outlined.Download, Icons.Filled.Download, categoryColor(c), 32.dp)
+    else KindIcon(categoryKind(c), categoryColor(c), 32.dp)
 }
 
 @Composable
@@ -97,10 +117,10 @@ fun HomeContent(
             Row(Modifier.fillMaxWidth()) {
                 pair.forEach { c ->
                     Row(
-                        Modifier.weight(1f).clickable { onCategory(c) }.padding(horizontal = 20.dp, vertical = 16.dp),
+                        Modifier.weight(1f).clickable { onCategory(c) }.padding(horizontal = 20.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(Modifier.size(10.dp).background(categoryColor(c)))
+                        CategoryIcon(c)
                         HSpace(12.dp)
                         Text(stringResource(c.label), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
@@ -122,10 +142,10 @@ fun HomeContent(
             Caption(stringResource(R.string.section_bookmarks), Modifier.padding(start = 20.dp, top = 24.dp, bottom = 4.dp))
             bookmarks.forEach { p ->
                 Row(
-                    Modifier.fillMaxWidth().clickable { onBookmark(p) }.padding(horizontal = 20.dp, vertical = 14.dp),
+                    Modifier.fillMaxWidth().clickable { onBookmark(p) }.padding(horizontal = 20.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(Modifier.size(10.dp).background(scheme.onBackground))
+                    KindIcon(FileKind.FOLDER, LocalFolderColors.current[p]?.let { Color(it) } ?: scheme.onBackground, 36.dp)
                     HSpace(12.dp)
                     Column(Modifier.weight(1f)) {
                         Text(File(p).name.ifEmpty { "/" }, style = MaterialTheme.typography.titleSmall, maxLines = 1)
@@ -158,10 +178,7 @@ private fun RecentTile(item: FileItem, selected: Boolean, thumbnails: Boolean, o
     Column(Modifier.width(112.dp).combinedClickable(onClick = onClick, onLongClick = onLongClick)) {
         Box(Modifier.size(112.dp).background(scheme.surfaceContainer), contentAlignment = Alignment.Center) {
             if (thumb != null) Image(thumb.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            else Text(
-                typeTag(item), color = kindColor(FileOps.kindOf(item)),
-                style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold,
-            )
+            else BigKindIcon(item)
             if (selected) Box(Modifier.fillMaxSize().background(scheme.primary.copy(alpha = 0.6f)), contentAlignment = Alignment.Center) {
                 Icon(Icons.Filled.Check, null, Modifier.size(32.dp), tint = scheme.onPrimary)
             }

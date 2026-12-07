@@ -72,6 +72,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.litefiles.MainActivity
 import dev.litefiles.R
 import dev.litefiles.data.FileItem
+import dev.litefiles.data.FileKind
+import dev.litefiles.data.IconStyle
 import dev.litefiles.data.FileOps
 import dev.litefiles.data.Settings
 import dev.litefiles.data.SortRule
@@ -89,6 +91,7 @@ private sealed interface DialogState {
     data class Archive(val file: File) : DialogState
     data class Zip(val files: List<File>) : DialogState
     data object EmptyTrash : DialogState
+    data class FolderColor(val dir: File) : DialogState
 }
 
 @Composable
@@ -161,6 +164,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                             onCopy = { vm.copySelection(cut = false) },
                             onOpenWith = { activity.openFile(it, chooser = true) },
                             onBookmark = { vm.toggleBookmark(it); vm.clearSelection() },
+                            onColor = { dialog = DialogState.FolderColor(it) },
                             onProperties = { dialog = DialogState.Properties(vm.selectedFiles()) },
                         )
                         state.searchActive -> SearchHeader(state.query, state.dir.name.ifEmpty { "/" }, vm::setQuery) { vm.setSearchActive(false) }
@@ -180,6 +184,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                             onNewFile = { dialog = DialogState.NewFile },
                             onToggleHidden = { vm.updateSettings { it.copy(showHidden = !it.showHidden) } },
                             onBookmark = { vm.toggleBookmark(state.dir) },
+                            onColor = { dialog = DialogState.FolderColor(state.dir) },
                             onRefresh = vm::refresh,
                             breadcrumbs = {
                                 if (browsing) Breadcrumbs(state.dir, root, rootLabel) { vm.open(it) }
@@ -306,6 +311,11 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
             vm.emptyTrash(); dialog = null
         }
         is DialogState.Properties -> PropertiesDialog(d.files) { dialog = null }
+        is DialogState.FolderColor -> FolderColorDialog(d.dir.name.ifEmpty { "/" }, settings.folderColors[d.dir.absolutePath], { dialog = null }) {
+            vm.setFolderColor(d.dir, it)
+            vm.clearSelection()
+            dialog = null
+        }
         DialogState.Sort -> SortSheet(
             folderName = state.dir.name.ifEmpty { "/" },
             initialChain = settings.sortFor(state.dir.absolutePath),
@@ -417,6 +427,7 @@ private fun MainHeader(
     onNewFile: () -> Unit,
     onToggleHidden: () -> Unit,
     onBookmark: () -> Unit,
+    onColor: () -> Unit,
     onRefresh: () -> Unit,
     breadcrumbs: @Composable () -> Unit,
 ) {
@@ -438,6 +449,7 @@ private fun MainHeader(
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = RectangleShape) {
                 MenuText(stringResource(if (settings.showHidden) R.string.menu_hide_hidden else R.string.menu_show_hidden)) { menu = false; onToggleHidden() }
                 MenuText(stringResource(if (bookmarked) R.string.menu_unbookmark else R.string.menu_bookmark)) { menu = false; onBookmark() }
+                MenuText(stringResource(R.string.menu_color)) { menu = false; onColor() }
                 MenuText(stringResource(R.string.menu_refresh)) { menu = false; onRefresh() }
             }
         }
@@ -471,6 +483,7 @@ private fun SelectionHeader(
     onCopy: () -> Unit,
     onOpenWith: (File) -> Unit,
     onBookmark: (File) -> Unit,
+    onColor: (File) -> Unit,
     onProperties: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
@@ -489,6 +502,7 @@ private fun SelectionHeader(
                     if (single != null && single.isDirectory) MenuText(
                         stringResource(if (bookmarked(single)) R.string.menu_unbookmark else R.string.menu_bookmark),
                     ) { menu = false; onBookmark(single) }
+                    if (single != null && single.isDirectory) MenuText(stringResource(R.string.menu_color)) { menu = false; onColor(single) }
                     MenuText(stringResource(R.string.menu_properties)) { menu = false; onProperties() }
                 }
             }
@@ -619,7 +633,9 @@ private fun DrawerContent(
                 settings.bookmarks.forEach { p ->
                     val dir = File(p)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.weight(1f)) { DrawerRow(dir.name.ifEmpty { "/" }, null, state.dir == dir) { onOpen(dir) } }
+                        Box(Modifier.weight(1f)) {
+                            DrawerRow(dir.name.ifEmpty { "/" }, null, state.dir == dir, folderColor = settings.folderColors[p]?.let { Color(it) } ?: MaterialTheme.colorScheme.onBackground) { onOpen(dir) }
+                        }
                         SquareIcon(Icons.Filled.Close, stringResource(R.string.menu_unbookmark), tint = MaterialTheme.colorScheme.onSurfaceVariant) { vm.toggleBookmark(dir) }
                     }
                 }
@@ -634,12 +650,13 @@ private fun DrawerContent(
 }
 
 @Composable
-private fun DrawerRow(label: String, sub: String?, selected: Boolean, onClick: () -> Unit) {
+private fun DrawerRow(label: String, sub: String?, selected: Boolean, folderColor: Color? = null, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 48.dp).padding(horizontal = 20.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(10.dp).background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground))
+        if (folderColor != null && LocalIconStyle.current != IconStyle.MINIMAL) KindIcon(FileKind.FOLDER, folderColor, 28.dp)
+        else Box(Modifier.size(10.dp).background(folderColor ?: if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground))
         HSpace(14.dp)
         Column {
             Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)

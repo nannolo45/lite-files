@@ -10,6 +10,18 @@ import kotlinx.coroutines.flow.asStateFlow
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
+/** How file and folder icons are drawn. */
+enum class IconStyle(@StringRes val label: Int) {
+    MINIMAL(R.string.icons_minimal),
+    DETAILED(R.string.icons_detailed),
+    SOLID(R.string.icons_solid),
+}
+
+/** Colours a folder can be tagged with (Swiss palette). */
+val FolderColorChoices: List<Long> = listOf(
+    0xFFE0400A, 0xFFD7191C, 0xFFE6A100, 0xFF3C8A3C, 0xFF0E8C8C, 0xFF1046D8, 0xFF7A3DD8, 0xFFC2337A, 0xFF8A8A8A,
+)
+
 enum class SortBy(@StringRes val label: Int, @StringRes val ascLabel: Int, @StringRes val descLabel: Int) {
     NAME(R.string.sort_name, R.string.asc_name, R.string.desc_name),
     DATE(R.string.sort_date, R.string.asc_date, R.string.desc_date),
@@ -47,6 +59,9 @@ data class Settings(
     val trashDays: Int = 30,
     /** "" = follow the phone, otherwise a language tag like "it". */
     val language: String = "",
+    val iconStyle: IconStyle = IconStyle.DETAILED,
+    /** Folder path -> ARGB colour tag. */
+    val folderColors: Map<String, Long> = emptyMap(),
 ) {
     fun sortFor(path: String): List<SortRule> = folderSorts[path] ?: sortChain
 }
@@ -88,6 +103,11 @@ class SettingsStore private constructor(context: Context) {
             trashEnabled = prefs.getBoolean("trashEnabled", d.trashEnabled),
             trashDays = prefs.getInt("trashDays", d.trashDays),
             language = prefs.getString("language", d.language) ?: "",
+            iconStyle = enumOr(prefs.getString("iconStyle", null), d.iconStyle),
+            folderColors = prefs.getString("folderColors", null)?.split('\n')?.mapNotNull { line ->
+                val path = line.substringBefore('\t')
+                line.substringAfter('\t', "").toLongOrNull(16)?.let { path to it }
+            }?.toMap() ?: d.folderColors,
         )
     }
 
@@ -113,6 +133,8 @@ class SettingsStore private constructor(context: Context) {
             .putBoolean("trashEnabled", s.trashEnabled)
             .putInt("trashDays", s.trashDays)
             .putString("language", s.language)
+            .putString("iconStyle", s.iconStyle.name)
+            .putString("folderColors", s.folderColors.entries.joinToString("\n") { "${it.key}\t${it.value.toString(16)}" })
             .remove("sortBy").remove("sortAsc")
             .commit()
     }

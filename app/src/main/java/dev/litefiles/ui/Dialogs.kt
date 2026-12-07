@@ -1,7 +1,9 @@
 package dev.litefiles.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +46,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -347,3 +350,38 @@ private fun ArchiveOption(label: String, onClick: () -> Unit) {
 
 @Suppress("unused")
 private val unusedShape = RoundedCornerShape(0)
+
+/** Pick a colour tag for a folder, or none. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun FolderColorDialog(name: String, current: Long?, onDismiss: () -> Unit, onPick: (Long?) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    SwissDialog(stringResource(R.string.color_title, name), onDismiss, confirm = null) {
+        Column {
+            androidx.compose.foundation.layout.FlowRow(
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
+            ) {
+                dev.litefiles.data.FolderColorChoices.forEach { c ->
+                    val selected = current == c
+                    Box(
+                        Modifier.size(48.dp)
+                            .border(if (selected) 3.dp else 0.dp, scheme.onBackground)
+                            .padding(if (selected) 6.dp else 0.dp)
+                            .background(Color(c))
+                            .clickable { onPick(c) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        androidx.compose.material3.Icon(
+                            androidx.compose.material.icons.Icons.Filled.Folder, null,
+                            Modifier.size(22.dp), tint = Color.White,
+                        )
+                    }
+                }
+            }
+            Box(Modifier.padding(top = 16.dp)) {
+                TextAction(stringResource(R.string.color_none), selected = current == null) { onPick(null) }
+            }
+        }
+    }
+}

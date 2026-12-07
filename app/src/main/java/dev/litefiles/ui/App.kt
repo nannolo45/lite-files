@@ -24,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,6 +61,7 @@ fun App(vm: BrowserViewModel, activity: MainActivity) {
 
     LiteFilesTheme(settings) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+          CompositionLocalProvider(LocalIconStyle provides settings.iconStyle, LocalFolderColors provides settings.folderColors) {
             when {
                 !granted -> PermissionScreen(activity) { granted = activity.hasStoragePermission() }
                 showSettings -> {
@@ -68,6 +70,7 @@ fun App(vm: BrowserViewModel, activity: MainActivity) {
                 }
                 else -> BrowserScreen(vm, activity, settings, onOpenSettings = { showSettings = true })
             }
+          }
         }
     }
 }

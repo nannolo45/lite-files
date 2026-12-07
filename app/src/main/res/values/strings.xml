@@ -38,7 +38,7 @@
     <string name="quick_music">Music</string>
     <string name="quick_movies">Movies</string>
     <string name="section_recent">Recent</string>
-    <string name="section_bookmarks">Bookmarks</string>
+    <string name="section_bookmarks">Favorites</string>
     <string name="section_storage">Storage</string>
     <string name="section_places">Places</string>
     <string name="section_categories">Categories</string>
@@ -66,8 +66,8 @@
     <string name="menu_new_file">New file</string>
     <string name="menu_show_hidden">Show hidden files</string>
     <string name="menu_hide_hidden">Hide hidden files</string>
-    <string name="menu_bookmark">Bookmark this folder</string>
-    <string name="menu_unbookmark">Remove bookmark</string>
+    <string name="menu_bookmark">Add to favorites</string>
+    <string name="menu_unbookmark">Remove from favorites</string>
     <string name="menu_refresh">Refresh</string>
     <string name="menu_cut">Cut (paste later)</string>
     <string name="menu_copy">Copy (paste later)</string>
@@ -198,6 +198,13 @@
     <string name="err_restore">Couldn\'t restore %1$s</string>
     <string name="err_unsafe_zip">Unsafe path in archive: %1$s</string>
     <string name="err_read_archive">Can\'t read the archive</string>
+    <string name="icons">Icons</string>
+    <string name="icons_minimal">Minimal</string>
+    <string name="icons_detailed">Detailed</string>
+    <string name="icons_solid">Solid</string>
+    <string name="menu_color">Folder color…</string>
+    <string name="color_title">Color for “%1$s”</string>
+    <string name="color_none">No color</string>
     <plurals name="items">
         <item quantity="one">%d item</item>
         <item quantity="other">%d items</item>

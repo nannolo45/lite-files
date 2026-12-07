@@ -28,6 +28,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.litefiles.R
+import dev.litefiles.data.FileKind
+import dev.litefiles.data.IconStyle
 import dev.litefiles.data.Settings
 import dev.litefiles.data.ThemeMode
 import dev.litefiles.ui.theme.AccentChoices
@@ -81,6 +83,16 @@ fun SettingsScreen(
             }
             Hairline()
         }
+        Choice(
+            stringResource(R.string.icons),
+            IconStyle.entries.map { it to it.label },
+            s.iconStyle,
+        ) { v -> update { it.copy(iconStyle = v) } }
+        Row(Modifier.padding(start = 20.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(FileKind.FOLDER, FileKind.IMAGE, FileKind.VIDEO, FileKind.AUDIO, FileKind.PDF, FileKind.ARCHIVE, FileKind.APK, FileKind.DOC)
+                .forEach { k -> KindIcon(k, kindColor(k), 32.dp, s.iconStyle) }
+        }
+        Hairline()
         Toggle(stringResource(R.string.compact), stringResource(R.string.compact_sub), s.compactRows) { v -> update { it.copy(compactRows = v) } }
         Toggle(stringResource(R.string.grid_view), stringResource(R.string.grid_view_sub), s.gridView) { v -> update { it.copy(gridView = v) } }
         Toggle(stringResource(R.string.thumbs), stringResource(R.string.thumbs_sub), s.thumbnails) { v -> update { it.copy(thumbnails = v) } }
