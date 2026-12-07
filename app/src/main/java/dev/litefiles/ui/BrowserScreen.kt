@@ -150,7 +150,10 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
     val motionLevel = LocalMotionLevel.current
     // ---- gestures ----
     val haptics = LocalHapticFeedback.current
+    // Gestures are off while selecting (including right after a long-press) and while rearranging Home.
+    val homeEditing = remember { mutableStateOf(false) }
     fun runGesture(t: GestureTrigger) {
+        if (vm.state.value.selection.isNotEmpty() || homeEditing.value) return
         val a = settings.gestures[t] ?: GestureAction.NONE
         if (a == GestureAction.NONE) return
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -453,6 +456,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                         onRoot = { vm.open(it) },
                         onCategory = vm::openCategory,
                         onAllRecent = vm::openRecent,
+                        onEditingChange = { homeEditing.value = it },
                         onRecent = ::onItemClick,
                         onRecentLongPress = { vm.toggleSelect(it) },
                         onBookmark = { vm.open(File(it)) },

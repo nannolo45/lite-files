@@ -62,6 +62,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import dev.litefiles.data.HomeSection
 import dev.litefiles.data.Settings
 import androidx.compose.material.icons.filled.Download
@@ -131,10 +132,13 @@ fun HomeContent(
     onBookmark: (String) -> Unit,
     onTrash: () -> Unit,
     onAllRecent: () -> Unit,
+    onEditingChange: (Boolean) -> Unit = {},
 ) {
     // Launcher-style edit mode: entered by a long-press, left with Done or Back.
     var editing by rememberSaveable { mutableStateOf(false) }
     if (editing) BackHandler { editing = false }
+    LaunchedEffect(editing) { onEditingChange(editing) }
+    DisposableEffect(Unit) { onDispose { onEditingChange(false) } }
     val isEditing by rememberUpdatedState(editing)
     val scheme = MaterialTheme.colorScheme
     val level = LocalMotionLevel.current
