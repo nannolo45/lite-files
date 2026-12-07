@@ -50,6 +50,7 @@ fun App(vm: BrowserViewModel, activity: MainActivity) {
         if (now) {
             vm.refreshRoots()
             vm.refresh()
+            if (vm.state.value.home) vm.refreshRecents()
         }
     }
     LaunchedEffect(granted) { if (granted) vm.refresh() }
@@ -60,7 +61,7 @@ fun App(vm: BrowserViewModel, activity: MainActivity) {
                 !granted -> PermissionScreen(activity) { granted = activity.hasStoragePermission() }
                 showSettings -> {
                     BackHandler { showSettings = false }
-                    SettingsScreen(settings, vm::updateSettings) { showSettings = false }
+                    SettingsScreen(settings, vm::updateSettings, activity::requestDefault) { showSettings = false }
                 }
                 else -> BrowserScreen(vm, activity, settings, onOpenSettings = { showSettings = true })
             }

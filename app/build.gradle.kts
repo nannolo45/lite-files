@@ -4,7 +4,11 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-val ksFile = System.getenv("LF_KEYSTORE")?.let { file(it) }
+// Permanent release key, kept in this private repo so every build can update the installed app.
+val ksProps = java.util.Properties().apply {
+    rootProject.file("signing/keystore.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}
+val ksFile = rootProject.file("signing/release.jks")
 
 android {
     namespace = "dev.litefiles"
@@ -19,12 +23,12 @@ android {
     }
 
     signingConfigs {
-        if (ksFile != null && ksFile.exists()) {
+        if (ksFile.exists() && !ksProps.isEmpty) {
             create("release") {
                 storeFile = ksFile
-                storePassword = System.getenv("LF_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("LF_KEY_ALIAS")
-                keyPassword = System.getenv("LF_KEY_PASSWORD")
+                storePassword = ksProps.getProperty("storePassword")
+                keyAlias = ksProps.getProperty("keyAlias")
+                keyPassword = ksProps.getProperty("keyPassword")
             }
         }
     }

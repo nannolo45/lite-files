@@ -5,9 +5,16 @@ import android.media.MediaScannerConnection
 import android.os.Environment
 import android.os.StatFs
 import android.webkit.MimeTypeMap
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.util.Locale
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
 
 data class FileItem(
     val file: File,
@@ -34,7 +41,7 @@ object FileOps {
             .filter { s.showHidden || !it.name.startsWith(".") }
             .map { toItem(it) }
             .toList()
-            .sortedWith(comparator(s))
+            .sortedWith(comparator(s.sortFor(dir.absolutePath), s.foldersFirst))
     }
 
     fun toItem(f: File): FileItem {
@@ -50,16 +57,21 @@ object FileOps {
         )
     }
 
-    fun comparator(s: Settings): Comparator<FileItem> {
+    /** Chained comparator: rule 1, ties broken by rule 2, and so on; name is the final tie-breaker. */
+    fun comparator(chain: List<SortRule>, foldersFirst: Boolean): Comparator<FileItem> {
         val nameCmp = compareBy<FileItem, String>(String.CASE_INSENSITIVE_ORDER) { it.name }
-        val base: Comparator<FileItem> = when (s.sortBy) {
-            SortBy.NAME -> nameCmp
-            SortBy.DATE -> compareBy<FileItem> { it.lastModified }.then(nameCmp)
-            SortBy.SIZE -> compareBy<FileItem> { if (it.isDir) it.childCount.toLong() else it.size }.then(nameCmp)
-            SortBy.TYPE -> compareBy<FileItem> { it.extension }.then(nameCmp)
+        var cmp: Comparator<FileItem> = if (foldersFirst) compareBy { !it.isDir } else Comparator { _, _ -> 0 }
+        for (rule in chain) {
+            val base: Comparator<FileItem> = when (rule.by) {
+                SortBy.NAME -> nameCmp
+                SortBy.DATE -> compareBy { it.lastModified }
+                SortBy.SIZE -> compareBy { if (it.isDir) it.childCount.toLong() else it.size }
+                SortBy.TYPE -> compareBy { it.extension }
+            }
+            cmp = cmp.then(if (rule.asc) base else base.reversed())
         }
-        val directed = if (s.sortAsc) base else base.reversed()
-        return if (s.foldersFirst) compareBy<FileItem> { !it.isDir }.then(directed) else directed
+        if (chain.none { it.by == SortBy.NAME }) cmp = cmp.then(nameCmp)
+        return cmp
     }
 
     fun search(root: File, query: String, showHidden: Boolean, limit: Int = 1000, isActive: () -> Boolean): List<FileItem> {
@@ -195,5 +207,62 @@ object FileOps {
             val (total, free) = runCatching { StatFs(dir.absolutePath).let { it.totalBytes to it.availableBytes } }.getOrDefault(0L to 0L)
             StorageRoot(if (i == 0) "Internal storage" else "SD card" + if (roots.size > 2) " $i" else "", dir, total, free)
         }
+    }
+
+    // ---- zip ----
+
+    fun isZip(f: File) = f.isFile && f.extension.lowercase(Locale.ROOT) in setOf("zip", "apks", "xapk", "jar", "epub", "cbz")
+
+    /**
+     * Extract a zip stream into [dest] (created if needed). Guards against "zip slip" paths.
+     * Returns the number of files written.
+     */
+    fun unzip(input: InputStream, dest: File, onProgress: (String) -> Unit): Int {
+        if (!dest.exists() && !dest.mkdirs()) throw IOException("Couldn't create ${dest.name}")
+        val destPath = dest.canonicalPath + File.separator
+        var count = 0
+        ZipInputStream(BufferedInputStream(input)).use { zin ->
+            while (true) {
+                val e: ZipEntry = zin.nextEntry ?: break
+                val out = File(dest, e.name)
+                if (!(out.canonicalPath + if (e.isDirectory) File.separator else "").startsWith(destPath)) {
+                    throw IOException("Unsafe path in archive: ${e.name}")
+                }
+                if (e.isDirectory) {
+                    out.mkdirs()
+                } else {
+                    out.parentFile?.mkdirs()
+                    onProgress(out.name)
+                    BufferedOutputStream(FileOutputStream(out)).use { zin.copyTo(it) }
+                    if (e.time > 0) out.setLastModified(e.time)
+                    count++
+                }
+                zin.closeEntry()
+            }
+        }
+        return count
+    }
+
+    /** Zip [sources] into a new archive inside [destDir]. */
+    fun zip(sources: List<File>, destDir: File, name: String, onProgress: (String) -> Unit): File {
+        val target = uniqueTarget(destDir, if (name.endsWith(".zip", true)) name else "$name.zip")
+        ZipOutputStream(BufferedOutputStream(FileOutputStream(target))).use { zout ->
+            for (src in sources) {
+                val base = src.parentFile ?: continue
+                src.walkTopDown().forEach { f ->
+                    if (f == target) return@forEach
+                    val rel = f.relativeTo(base).invariantSeparatorsPath
+                    if (f.isDirectory) {
+                        zout.putNextEntry(ZipEntry("$rel/").apply { time = f.lastModified() }); zout.closeEntry()
+                    } else {
+                        onProgress(f.name)
+                        zout.putNextEntry(ZipEntry(rel).apply { time = f.lastModified() })
+                        f.inputStream().buffered().use { it.copyTo(zout) }
+                        zout.closeEntry()
+                    }
+                }
+            }
+        }
+        return target
     }
 }

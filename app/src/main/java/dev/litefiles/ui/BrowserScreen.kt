@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -45,12 +46,15 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.CameraAlt
+import androidx.compose.material.icons.outlined.FolderZip
+import androidx.compose.material.icons.outlined.DriveFileMove
 import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.DriveFileRenameOutline
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Movie
@@ -69,13 +73,19 @@ import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.Scaffold
@@ -110,7 +120,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.litefiles.MainActivity
 import dev.litefiles.data.FileItem
+import dev.litefiles.data.FileOps
 import dev.litefiles.data.Settings
+import dev.litefiles.data.SortRule
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -121,6 +133,9 @@ private sealed interface DialogState {
     data class Delete(val files: List<File>) : DialogState
     data class Properties(val files: List<File>) : DialogState
     data object Sort : DialogState
+    data class Transfer(val files: List<File>, val move: Boolean) : DialogState
+    data class Archive(val file: File) : DialogState
+    data class Zip(val files: List<File>) : DialogState
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -138,12 +153,15 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
     val atTop = root != null && state.dir.absolutePath == root.absolutePath
     val selecting = state.selection.isNotEmpty()
 
-    BackHandler(enabled = drawerState.isOpen || selecting || state.searchActive || !atTop) {
+    val inVirtual = state.virtualTitle != null
+    val browsing = !state.home && !inVirtual
+    BackHandler(enabled = drawerState.isOpen || selecting || state.searchActive || !state.home) {
         when {
             drawerState.isOpen -> scope.launch { drawerState.close() }
             selecting -> vm.clearSelection()
             state.searchActive -> vm.setSearchActive(false)
-            else -> if (!vm.up()) activity.finish()
+            inVirtual -> vm.closeVirtual()
+            else -> if (!vm.up()) vm.goHome()
         }
     }
 
@@ -152,6 +170,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
             selecting -> vm.toggleSelect(item)
             item.isDir -> vm.open(item.file)
             vm.pickMode -> activity.deliverPick(item.file)
+            FileOps.isZip(item.file) -> dialog = DialogState.Archive(item.file)
             else -> activity.openFile(item.file)
         }
     }
@@ -175,21 +194,23 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                             onSelectAll = vm::selectAll,
                             onCopy = { vm.copySelection(cut = false) },
                             onCut = { vm.copySelection(cut = true) },
-                            onDelete = {
-                                val files = vm.selectedFiles()
-                                if (settings.confirmDelete) dialog = DialogState.Delete(files) else vm.delete(files)
-                            },
                             single = vm.selectedFiles().singleOrNull(),
                             isBookmarked = { it.absolutePath in settings.bookmarks },
                             onRename = { dialog = DialogState.Rename(it) },
-                            onShare = { activity.share(vm.selectedFiles()) },
                             onOpenWith = { activity.openFile(it, chooser = true) },
                             onProperties = { dialog = DialogState.Properties(vm.selectedFiles()) },
                             onBookmark = { vm.toggleBookmark(it); vm.clearSelection() },
                         )
                         state.searchActive -> SearchBar(state.query, vm::setQuery) { vm.setSearchActive(false) }
+                        state.home -> HomeBar(
+                            onMenu = { scope.launch { drawerState.open() } },
+                            onSearch = {
+                                vm.open(state.roots.firstOrNull()?.dir ?: Environment.getExternalStorageDirectory())
+                                vm.setSearchActive(true)
+                            },
+                        )
                         else -> MainBar(
-                            title = if (atTop) state.roots.firstOrNull { it.dir == root }?.label ?: "Storage" else state.dir.name.ifEmpty { "/" },
+                            title = if (inVirtual) state.virtualTitle!! else if (atTop) state.roots.firstOrNull { it.dir == root }?.label ?: "Storage" else state.dir.name.ifEmpty { "/" },
                             pickMode = vm.pickMode,
                             settings = settings,
                             onMenu = { scope.launch { drawerState.open() } },
@@ -205,7 +226,17 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                             onSettings = onOpenSettings,
                         )
                     }
-                    if (!state.searchActive) Breadcrumbs(state.dir, root, state.roots.firstOrNull { it.dir == root }?.label) { vm.open(it) }
+                    if (!state.searchActive && browsing) {
+                        Breadcrumbs(state.dir, root, state.roots.firstOrNull { it.dir == root }?.label) { vm.open(it) }
+                        if (!selecting) ViewRow(
+                            chain = settings.sortFor(state.dir.absolutePath),
+                            folderOnly = state.dir.absolutePath in settings.folderSorts,
+                            count = state.items.size,
+                            grid = settings.gridView,
+                            onSort = { dialog = DialogState.Sort },
+                            onGrid = { g -> vm.updateSettings { it.copy(gridView = g) } },
+                        )
+                    }
                     val busy = state.busy
                     if (busy != null || state.searching || (state.loading && state.items.isEmpty())) {
                         LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -217,10 +248,20 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                 }
             },
             bottomBar = {
-                state.clipboard?.let { clip ->
+                if (selecting) SelectionActions(
+                    onCopyTo = { dialog = DialogState.Transfer(vm.selectedFiles(), move = false) },
+                    onMoveTo = { dialog = DialogState.Transfer(vm.selectedFiles(), move = true) },
+                    onZip = { dialog = DialogState.Zip(vm.selectedFiles()) },
+                    onShare = { activity.share(vm.selectedFiles()) },
+                    onDelete = {
+                        val files = vm.selectedFiles()
+                        if (settings.confirmDelete) dialog = DialogState.Delete(files) else vm.delete(files)
+                    },
+                ) else Column {
+                  if (browsing) state.clipboard?.let { clip ->
                     Surface(tonalElevation = 3.dp, color = MaterialTheme.colorScheme.surfaceContainer) {
                         Row(
-                            Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
+                            Modifier.fillMaxWidth().then(if (vm.pickMode) Modifier.navigationBarsPadding() else Modifier).padding(horizontal = 16.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
@@ -232,24 +273,61 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                             Button(onClick = vm::paste, enabled = state.busy == null) { Text("Paste") }
                         }
                     }
+                  }
+                  if (!vm.pickMode) NavigationBar {
+                      NavigationBarItem(
+                          selected = state.home, onClick = vm::goHome,
+                          icon = { Icon(Icons.Outlined.Home, null) }, label = { Text("Home") },
+                      )
+                      NavigationBarItem(
+                          selected = !state.home, onClick = { if (inVirtual || state.home) vm.browse() },
+                          icon = { Icon(Icons.Outlined.Folder, null) }, label = { Text("Browse") },
+                      )
+                      NavigationBarItem(
+                          selected = false, onClick = onOpenSettings,
+                          icon = { Icon(Icons.Outlined.Settings, null) }, label = { Text("Settings") },
+                      )
+                  }
                 }
             },
             floatingActionButton = {
-                if (!selecting && !state.searchActive && state.clipboard == null && !vm.pickMode) {
-                    FloatingActionButton(onClick = { dialog = DialogState.NewFolder }) {
-                        Icon(Icons.Outlined.CreateNewFolder, "New folder")
+                if (browsing && !selecting && !state.searchActive && state.clipboard == null && !vm.pickMode) {
+                    var newMenu by remember { mutableStateOf(false) }
+                    Box {
+                        ExtendedFloatingActionButton(
+                            onClick = { newMenu = true },
+                            icon = { Icon(Icons.Filled.Add, null) },
+                            text = { Text("New") },
+                        )
+                        DropdownMenu(expanded = newMenu, onDismissRequest = { newMenu = false }) {
+                            MenuItem("Folder", Icons.Outlined.CreateNewFolder) { newMenu = false; dialog = DialogState.NewFolder }
+                            MenuItem("Empty file", Icons.AutoMirrored.Outlined.NoteAdd) { newMenu = false; dialog = DialogState.NewFile }
+                        }
                     }
                 }
             },
             snackbarHost = { SnackbarHost(snackbar) },
         ) { pad ->
-            val items = state.searchResults ?: state.items
+            val items = state.searchResults ?: state.virtualItems ?: state.items
             Box(Modifier.fillMaxSize().padding(pad)) {
-                if (items.isEmpty() && !state.loading && !state.searching) {
+                if (state.home && !state.searchActive) {
+                    HomeContent(
+                        state = state,
+                        thumbnails = settings.thumbnails,
+                        bookmarks = settings.bookmarks,
+                        onRoot = { vm.open(it) },
+                        onCategory = vm::openCategory,
+                        onRecent = ::onItemClick,
+                        onBookmark = { vm.open(File(it)) },
+                    )
+                } else if (inVirtual && state.virtualItems == null) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                } else if (items.isEmpty() && !state.loading && !state.searching) {
                     Text(
                         when {
                             state.searchActive && state.query.isBlank() -> "Type to search in ${state.dir.name.ifEmpty { "/" }}"
                             state.searchActive -> "No matches"
+                            inVirtual -> "Nothing here yet"
                             !state.dir.canRead() -> "This folder can't be opened"
                             else -> "This folder is empty"
                         },
@@ -270,13 +348,38 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
         is DialogState.Rename -> NameDialog("Rename", d.file.name, "Rename", { dialog = null }) { vm.rename(d.file, it); dialog = null }
         is DialogState.Delete -> DeleteDialog(d.files, { dialog = null }) { vm.delete(d.files); dialog = null }
         is DialogState.Properties -> PropertiesDialog(d.files) { dialog = null }
-        DialogState.Sort -> SortDialog(settings, vm::updateSettings) { dialog = null }
+        DialogState.Sort -> SortSheet(
+            folderName = state.dir.name.ifEmpty { "/" },
+            initialChain = settings.sortFor(state.dir.absolutePath),
+            initiallyFolderOnly = state.dir.absolutePath in settings.folderSorts,
+            foldersFirst = settings.foldersFirst,
+            onFoldersFirst = { v -> vm.updateSettings { it.copy(foldersFirst = v) } },
+            onApply = vm::setSort,
+            onDismiss = { dialog = null },
+        )
+        is DialogState.Transfer -> FolderPickerDialog(
+            title = if (d.move) "Move ${plural(d.files.size, "item")} to" else "Copy ${plural(d.files.size, "item")} to",
+            start = state.dir,
+            roots = state.roots.map { it.dir },
+            confirmLabel = if (d.move) "Move here" else "Copy here",
+            onDismiss = { dialog = null },
+        ) { dest -> vm.transferTo(d.files, dest, d.move); dialog = null }
+        is DialogState.Archive -> ArchiveDialog(
+            d.file, { dialog = null },
+            onExtract = { own -> vm.extract(d.file, own); dialog = null },
+            onOpenWith = { activity.openFile(d.file, chooser = true); dialog = null },
+        )
+        is DialogState.Zip -> NameDialog(
+            "Compress to zip",
+            (d.files.singleOrNull()?.nameWithoutExtension ?: state.dir.name.ifEmpty { "Archive" }) + ".zip",
+            "Create", { dialog = null }, allowUnchanged = true,
+        ) { vm.zip(d.files, it); dialog = null }
     }
 }
 
 @Composable
 private fun FileList(vm: BrowserViewModel, state: UiState, items: List<FileItem>, settings: Settings, onClick: (FileItem) -> Unit) {
-    val path = state.dir.absolutePath + if (state.searchResults != null) "#search" else ""
+    val path = state.virtualTitle?.let { "#cat:$it" } ?: (state.dir.absolutePath + if (state.searchResults != null) "#search" else "")
     val saved = vm.scrollPositions[path] ?: (0 to 0)
     val bottomPad = PaddingValues(bottom = 88.dp)
     key(path, settings.gridView) {
@@ -302,7 +405,7 @@ private fun FileList(vm: BrowserViewModel, state: UiState, items: List<FileItem>
                         selected = item.path in state.selection,
                         compact = settings.compactRows,
                         thumbnails = settings.thumbnails,
-                        extraLine = if (state.searchResults != null) item.file.parent else null,
+                        extraLine = if (state.searchResults != null || state.virtualItems != null) item.file.parent else null,
                         onClick = { onClick(item) },
                         onLongClick = { vm.toggleSelect(item) },
                     )
@@ -341,9 +444,6 @@ private fun MainBar(
         },
         actions = {
             IconButton(onClick = onSearch) { Icon(Icons.Filled.Search, "Search") }
-            IconButton(onClick = onToggleView) {
-                Icon(if (settings.gridView) Icons.AutoMirrored.Outlined.ViewList else Icons.Outlined.GridView, "Change view")
-            }
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "More") }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -367,6 +467,16 @@ private fun MainBar(
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HomeBar(onMenu: () -> Unit, onSearch: () -> Unit) {
+    TopAppBar(
+        navigationIcon = { IconButton(onClick = onMenu) { Icon(Icons.Filled.Menu, "Menu") } },
+        title = { Text("Files", fontWeight = FontWeight.Bold) },
+        actions = { IconButton(onClick = onSearch) { Icon(Icons.Filled.Search, "Search") } },
+    )
+}
+
 @Composable
 private fun MenuItem(text: String, icon: ImageVector, onClick: () -> Unit) {
     DropdownMenuItem(text = { Text(text) }, leadingIcon = { Icon(icon, null) }, onClick = onClick)
@@ -380,11 +490,9 @@ private fun SelectionBar(
     onSelectAll: () -> Unit,
     onCopy: () -> Unit,
     onCut: () -> Unit,
-    onDelete: () -> Unit,
     single: File?,
     isBookmarked: (File) -> Boolean,
     onRename: (File) -> Unit,
-    onShare: () -> Unit,
     onOpenWith: (File) -> Unit,
     onProperties: () -> Unit,
     onBookmark: (File) -> Unit,
@@ -392,17 +500,15 @@ private fun SelectionBar(
     var menu by remember { mutableStateOf(false) }
     TopAppBar(
         navigationIcon = { IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Clear selection") } },
-        title = { Text("$count") },
+        title = { Text("$count selected") },
         actions = {
             IconButton(onClick = onSelectAll) { Icon(Icons.Filled.SelectAll, "Select all") }
-            IconButton(onClick = onCopy) { Icon(Icons.Filled.ContentCopy, "Copy") }
-            IconButton(onClick = onCut) { Icon(Icons.Filled.ContentCut, "Move") }
-            IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, "Delete") }
+            if (single != null) IconButton(onClick = { onRename(single) }) { Icon(Icons.Outlined.DriveFileRenameOutline, "Rename") }
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "More") }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    if (single != null) MenuItem("Rename", Icons.Outlined.DriveFileRenameOutline) { menu = false; onRename(single) }
-                    MenuItem("Share", Icons.Outlined.Share) { menu = false; onShare() }
+                    MenuItem("Cut (paste later)", Icons.Filled.ContentCut) { menu = false; onCut() }
+                    MenuItem("Copy (paste later)", Icons.Filled.ContentCopy) { menu = false; onCopy() }
                     if (single != null && single.isFile) MenuItem("Open with…", Icons.AutoMirrored.Filled.OpenInNew) { menu = false; onOpenWith(single) }
                     if (single != null && single.isDirectory) MenuItem(
                         if (isBookmarked(single)) "Remove bookmark" else "Bookmark",
@@ -416,6 +522,74 @@ private fun SelectionBar(
             containerColor = MaterialTheme.colorScheme.secondaryContainer,
         ),
     )
+}
+
+/** Thumb-reach action bar shown while files are selected. */
+@Composable
+private fun SelectionActions(
+    onCopyTo: () -> Unit,
+    onMoveTo: () -> Unit,
+    onZip: () -> Unit,
+    onShare: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 3.dp) {
+        Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 4.dp, vertical = 4.dp)) {
+            ActionButton("Copy to", Icons.Filled.ContentCopy, onCopyTo)
+            ActionButton("Move to", Icons.Outlined.DriveFileMove, onMoveTo)
+            ActionButton("Zip", Icons.Outlined.FolderZip, onZip)
+            ActionButton("Share", Icons.Outlined.Share, onShare)
+            ActionButton("Delete", Icons.Filled.Delete, onDelete, MaterialTheme.colorScheme.error)
+        }
+    }
+}
+
+@Composable
+private fun RowScope.ActionButton(label: String, icon: ImageVector, onClick: () -> Unit, tint: Color = MaterialTheme.colorScheme.onSurface) {
+    Column(
+        Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(icon, null, tint = tint)
+        Spacer(Modifier.height(4.dp))
+        Text(label, style = MaterialTheme.typography.labelMedium, color = tint)
+    }
+}
+
+/** Always-visible sort summary + list/grid switch. */
+@Composable
+private fun ViewRow(
+    chain: List<SortRule>,
+    folderOnly: Boolean,
+    count: Int,
+    grid: Boolean,
+    onSort: () -> Unit,
+    onGrid: (Boolean) -> Unit,
+) {
+    Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        val summary = chain.mapIndexed { i, r ->
+            (if (i == 0) r.by.label else r.by.label.lowercase()) + if (r.asc) " ↑" else " ↓"
+        }.joinToString(", then ")
+        AssistChip(
+            onClick = onSort,
+            label = { Text(summary + if (folderOnly) " · this folder" else "", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            leadingIcon = { Icon(Icons.AutoMirrored.Filled.Sort, null, Modifier.size(18.dp)) },
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        Spacer(Modifier.weight(0.01f))
+        Text(plural(count, "item"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.width(8.dp))
+        SingleChoiceSegmentedButtonRow {
+            SegmentedButton(
+                selected = !grid, onClick = { onGrid(false) },
+                shape = SegmentedButtonDefaults.itemShape(0, 2), icon = {},
+            ) { Icon(Icons.AutoMirrored.Outlined.ViewList, "List view", Modifier.size(18.dp)) }
+            SegmentedButton(
+                selected = grid, onClick = { onGrid(true) },
+                shape = SegmentedButtonDefaults.itemShape(1, 2), icon = {},
+            ) { Icon(Icons.Outlined.GridView, "Grid view", Modifier.size(18.dp)) }
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

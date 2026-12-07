@@ -40,8 +40,49 @@ class MainActivity : ComponentActivity() {
 
     private fun handleIntent(intent: Intent?) {
         vm.pickMode = intent?.action == Intent.ACTION_GET_CONTENT || intent?.action == Intent.ACTION_PICK
-        if (intent?.action == Intent.ACTION_VIEW) {
-            dirFromUri(intent.data)?.let { if (it.isDirectory) vm.open(it) }
+        when (intent?.action) {
+            "android.intent.action.VIEW_DOWNLOADS" ->
+                vm.open(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS))
+            Intent.ACTION_VIEW -> {
+                val uri = intent.data ?: return
+                val type = intent.type ?: contentResolver.getType(uri)
+                if (type == "application/zip" || type == "application/x-zip-compressed") {
+                    val local = if (uri.scheme == "file") uri.path?.let(::File) else null
+                    if (local != null && local.isFile) {
+                        local.parentFile?.let { vm.open(it) }
+                        vm.extract(local, intoOwnFolder = true)
+                    } else {
+                        vm.extractUri(uri, displayName(uri) ?: "archive.zip")
+                    }
+                } else {
+                    dirFromUri(uri)?.let { if (it.isDirectory) vm.open(it) }
+                }
+            }
+        }
+    }
+
+    private fun displayName(uri: Uri): String? = runCatching {
+        contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+            if (it.moveToFirst()) it.getString(0) else null
+        }
+    }.getOrNull()
+
+    /** Ask Android to open a folder so the "Always" choice makes Lite Files the default. */
+    fun requestDefault() {
+        val probe = Intent(Intent.ACTION_VIEW).setDataAndType(
+            Uri.parse("content://com.android.externalstorage.documents/root/primary"),
+            "vnd.android.document/root",
+        )
+        val current = packageManager.resolveActivity(probe, PackageManager.MATCH_DEFAULT_ONLY)
+        if (current?.activityInfo?.packageName == packageName) {
+            Toast.makeText(this, "Lite Files is already the default for folders", Toast.LENGTH_SHORT).show()
+            return
+        }
+        try {
+            startActivity(probe.setPackage(null).addCategory(Intent.CATEGORY_DEFAULT))
+            Toast.makeText(this, "Pick Lite Files, then tap \"Always\"", Toast.LENGTH_LONG).show()
+        } catch (_: ActivityNotFoundException) {
+            startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
         }
     }
 

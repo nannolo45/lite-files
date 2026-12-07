@@ -45,7 +45,7 @@ import dev.litefiles.ui.theme.AccentChoices
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun SettingsScreen(s: Settings, update: ((Settings) -> Settings) -> Unit, onBack: () -> Unit) {
+fun SettingsScreen(s: Settings, update: ((Settings) -> Settings) -> Unit, onSetDefault: () -> Unit, onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
@@ -107,6 +107,20 @@ fun SettingsScreen(s: Settings, update: ((Settings) -> Settings) -> Unit, onBack
             Toggle("Show hidden files", "Files and folders starting with a dot", s.showHidden) { v -> update { it.copy(showHidden = v) } }
             Toggle("Folders first", null, s.foldersFirst) { v -> update { it.copy(foldersFirst = v) } }
             Toggle("Confirm before deleting", null, s.confirmDelete) { v -> update { it.copy(confirmDelete = v) } }
+
+            Section("Default app")
+            Row(
+                Modifier.fillMaxWidth().clickable(onClick = onSetDefault).padding(horizontal = 16.dp, vertical = 12.dp),
+            ) {
+                Column {
+                    Text("Make Lite Files the default", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "Opens a folder so you can pick Lite Files and tap \"Always\". It then handles folder links, " +
+                            "\"View downloads\" and zip files. ColorOS keeps its own Files app; you can hide or disable it in its app info.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
 
             Section("About")
             Text(

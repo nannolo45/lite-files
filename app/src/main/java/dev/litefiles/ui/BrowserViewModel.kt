@@ -4,9 +4,12 @@ import android.app.Application
 import android.os.Environment
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import dev.litefiles.data.Category
 import dev.litefiles.data.FileItem
+import dev.litefiles.data.Library
 import dev.litefiles.data.FileOps
 import dev.litefiles.data.Settings
+import dev.litefiles.data.SortRule
 import dev.litefiles.data.SettingsStore
 import dev.litefiles.data.StorageRoot
 import kotlinx.coroutines.Dispatchers
@@ -38,6 +41,12 @@ data class UiState(
     val searching: Boolean = false,
     val busy: String? = null,
     val roots: List<StorageRoot> = emptyList(),
+    /** Start screen (dashboard) vs folder browsing. */
+    val home: Boolean = true,
+    /** A category view (Images, Archives…) shown instead of a folder. */
+    val virtualTitle: String? = null,
+    val virtualItems: List<FileItem>? = null,
+    val recents: List<FileItem> = emptyList(),
 )
 
 class BrowserViewModel(app: Application) : AndroidViewModel(app) {
@@ -63,13 +72,40 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
             // Re-sort / re-filter when list-affecting settings change.
             var last = settings.value
             settings.drop(1).collect { s ->
-                if (s.showHidden != last.showHidden || s.sortBy != last.sortBy ||
-                    s.sortAsc != last.sortAsc || s.foldersFirst != last.foldersFirst
+                if (s.showHidden != last.showHidden || s.sortChain != last.sortChain ||
+                    s.folderSorts != last.folderSorts || s.foldersFirst != last.foldersFirst
                 ) refresh()
                 last = s
             }
         }
     }
+
+    fun goHome() {
+        _state.update { it.copy(home = true, selection = emptySet(), searchActive = false, query = "", searchResults = null, virtualTitle = null, virtualItems = null) }
+        refreshRecents()
+    }
+
+    fun browse() = open(_state.value.dir)
+
+    fun refreshRecents() {
+        viewModelScope.launch {
+            val r = withContext(Dispatchers.IO) { Library.recent(getApplication()) }
+            _state.update { it.copy(recents = r) }
+        }
+    }
+
+    fun openCategory(cat: Category) {
+        if (cat == Category.DOWNLOADS) {
+            open(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)); return
+        }
+        _state.update { it.copy(home = false, virtualTitle = cat.label, virtualItems = null, selection = emptySet(), loading = true) }
+        viewModelScope.launch {
+            val items = withContext(Dispatchers.IO) { Library.query(getApplication(), cat) }
+            if (_state.value.virtualTitle == cat.label) _state.update { it.copy(virtualItems = items, loading = false) }
+        }
+    }
+
+    fun closeVirtual() = _state.update { it.copy(virtualTitle = null, virtualItems = null, home = true, selection = emptySet()) }
 
     fun updateSettings(t: (Settings) -> Settings) = store.update(t)
 
@@ -83,7 +119,10 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     fun open(dir: File) {
         if (!dir.isDirectory) return
         _state.update {
-            it.copy(dir = dir, selection = emptySet(), searchActive = false, query = "", searchResults = null)
+            it.copy(
+                dir = dir, selection = emptySet(), searchActive = false, query = "", searchResults = null,
+                home = false, virtualTitle = null, virtualItems = null,
+            )
         }
         refresh()
     }
@@ -129,7 +168,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun selectAll() = _state.update { s ->
-        val list = s.searchResults ?: s.items
+        val list = s.searchResults ?: s.virtualItems ?: s.items
         s.copy(selection = list.mapTo(HashSet()) { it.path })
     }
 
@@ -156,7 +195,8 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { it.copy(searching = true) }
             val results = withContext(Dispatchers.IO) {
                 val res = FileOps.search(root, q, settings.value.showHidden) { isActive }
-                res.sortedWith(FileOps.comparator(settings.value))
+                val st = settings.value
+                res.sortedWith(FileOps.comparator(st.sortFor(root.absolutePath), st.foldersFirst))
             }
             _state.update { it.copy(searchResults = results, searching = false) }
         }
@@ -202,6 +242,57 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
 
     fun newFile(name: String) = runOp(null) { FileOps.newFile(_state.value.dir, name.trim()); null }
 
+    /** Save a sort chain, either as the default for every folder or just for the current one. */
+    fun setSort(chain: List<SortRule>, onlyThisFolder: Boolean) {
+        val path = _state.value.dir.absolutePath
+        updateSettings { s ->
+            if (onlyThisFolder) s.copy(folderSorts = s.folderSorts + (path to chain))
+            else s.copy(sortChain = chain, folderSorts = s.folderSorts - path)
+        }
+    }
+
+    /** Copy or move the selection (or given files) straight into [dest]. */
+    fun transferTo(files: List<File>, dest: File, move: Boolean) {
+        runOp(if (move) "Moving" else "Copying") { progress ->
+            val created = FileOps.transfer(files, dest, move, progress)
+            FileOps.scan(getApplication(), created + if (move) files else emptyList())
+            "${plural(created.size, "item")} ${if (move) "moved" else "copied"} to ${dest.name}"
+        }
+    }
+
+    fun extract(zip: File, intoOwnFolder: Boolean) {
+        val parent = zip.parentFile ?: return
+        val dest = if (intoOwnFolder) FileOps.uniqueTarget(parent, zip.nameWithoutExtension) else parent
+        runOp("Extracting") { progress ->
+            val n = zip.inputStream().use { FileOps.unzip(it, dest, progress) }
+            FileOps.scan(getApplication(), listOf(dest))
+            "Extracted ${plural(n, "file")}" + if (intoOwnFolder) " to ${dest.name}" else ""
+        }
+    }
+
+    /** Extract a zip another app handed us (content:// uri) into Download/<name>. */
+    fun extractUri(uri: android.net.Uri, displayName: String) {
+        val downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+        val dest = FileOps.uniqueTarget(downloads, displayName.substringBeforeLast('.').ifBlank { "archive" })
+        runOp("Extracting") { progress ->
+            val input = getApplication<Application>().contentResolver.openInputStream(uri)
+                ?: throw java.io.IOException("Can't read the archive")
+            val n = input.use { FileOps.unzip(it, dest, progress) }
+            FileOps.scan(getApplication(), listOf(dest))
+            "Extracted ${plural(n, "file")} to Download/${dest.name}"
+        }
+        open(dest.parentFile ?: downloads)
+    }
+
+    fun zip(files: List<File>, name: String) {
+        val dest = _state.value.dir
+        runOp("Compressing") { progress ->
+            val z = FileOps.zip(files, dest, name.trim(), progress)
+            FileOps.scan(getApplication(), listOf(z))
+            "Created ${z.name}"
+        }
+    }
+
     fun toggleBookmark(dir: File) = updateSettings { s ->
         val p = dir.absolutePath
         s.copy(bookmarks = if (p in s.bookmarks) s.bookmarks - p else s.bookmarks + p)
@@ -219,6 +310,9 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
             result.onSuccess { msg -> msg?.let { say(it) } }
                 .onFailure { e -> say(e.message ?: "Something went wrong") }
             refresh()
+            val vt = _state.value.virtualTitle
+            if (vt != null) Category.entries.firstOrNull { it.label == vt }?.let { openCategory(it) }
+            if (_state.value.home) refreshRecents()
         }
     }
 
