@@ -1,0 +1,178 @@
+package dev.litefiles.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+
+/** Swiss building blocks: flat, square, type-led. */
+
+/** Small uppercase caption, e.g. SORT, VIEW, RECENT. */
+@Composable
+fun Caption(text: String, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
+    Text(text.uppercase(), modifier, style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1)
+}
+
+/** Thick rule under a header block. */
+@Composable
+fun Rule(modifier: Modifier = Modifier) = HorizontalDivider(modifier, thickness = 2.dp, color = MaterialTheme.colorScheme.onBackground)
+
+/** Hairline between rows. */
+@Composable
+fun Hairline(modifier: Modifier = Modifier) = HorizontalDivider(modifier, thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+
+/** Text-only action: bold + accent when selected. */
+@Composable
+fun TextAction(
+    text: String,
+    selected: Boolean = false,
+    modifier: Modifier = Modifier,
+    color: Color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier.heightIn(min = 44.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 2.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text(
+            text, style = MaterialTheme.typography.titleSmall,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, color = color, maxLines = 1,
+        )
+    }
+}
+
+/** Solid, square primary button (black in light theme, white in dark). */
+@Composable
+fun BlockButton(text: String, modifier: Modifier = Modifier, accent: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+    val bg = if (accent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground
+    val fg = if (accent) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.background
+    Box(
+        modifier.heightIn(min = 48.dp).background(if (enabled) bg else bg.copy(alpha = 0.3f))
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 18.dp),
+        contentAlignment = Alignment.Center,
+    ) { Text(text, style = MaterialTheme.typography.labelLarge, color = fg, maxLines = 1) }
+}
+
+/** Outlined square button. */
+@Composable
+fun LineButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Box(
+        modifier.heightIn(min = 48.dp).border(2.dp, MaterialTheme.colorScheme.onBackground)
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 18.dp),
+        contentAlignment = Alignment.Center,
+    ) { Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1) }
+}
+
+/** Square checkbox used instead of Material switches. */
+@Composable
+fun SquareCheck(checked: Boolean, size: Dp = 22.dp) {
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        Modifier.size(size)
+            .background(if (checked) scheme.primary else Color.Transparent)
+            .border(2.dp, if (checked) scheme.primary else scheme.onBackground),
+        contentAlignment = Alignment.Center,
+    ) { if (checked) Icon(Icons.Filled.Check, null, Modifier.size(size - 6.dp), tint = scheme.onPrimary) }
+}
+
+/** A settings-style row: title, optional subtitle, trailing content. Whole row is the touch target. */
+@Composable
+fun ListRow(
+    title: String,
+    subtitle: String? = null,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    trailing: @Composable (() -> Unit)? = null,
+) {
+    Row(
+        modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .heightIn(min = 56.dp).padding(horizontal = 20.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (trailing != null) { Spacer(Modifier.width(16.dp)); trailing() }
+    }
+}
+
+/** Black bottom bar container (always black, like the mockup), extends under the nav bar. */
+@Composable
+fun BlackBar(insets: Boolean = true, content: @Composable RowScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth().background(Color.Black)) {
+        HorizontalDivider(thickness = 1.dp, color = Color(0xFF2A2A2A))
+        Row(Modifier.fillMaxWidth().then(if (insets) Modifier.navigationBarsPadding() else Modifier).height(56.dp), content = content)
+    }
+}
+
+/** One cell of the black bar: text label, accent block when selected. */
+@Composable
+fun RowScope.BarCell(text: String, selected: Boolean = false, color: Color = Color.White, onClick: () -> Unit) {
+    Box(
+        Modifier.weight(1f).fillMaxHeight()
+            .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            color = when {
+                selected -> MaterialTheme.colorScheme.onPrimary
+                color == Color.White -> Color(0xFFBDBDBD)
+                else -> color
+            },
+            modifier = Modifier.padding(horizontal = 4.dp),
+        )
+    }
+}
+
+/** Icon-only square button for headers. */
+@Composable
+fun SquareIcon(icon: ImageVector, description: String, modifier: Modifier = Modifier, tint: Color = MaterialTheme.colorScheme.onBackground, onClick: () -> Unit) {
+    Box(
+        modifier.size(48.dp).clickable(role = Role.Button, onClickLabel = description, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, description, Modifier.size(24.dp), tint = tint) }
+}
+
+@Composable
+fun Gap(h: Dp) = Spacer(Modifier.height(h))
+
+@Composable
+fun HSpace(w: Dp) = Spacer(Modifier.width(w))
+
+val SwissRowArrangement = Arrangement.spacedBy(12.dp)
+
+@Suppress("unused")
+private fun Modifier.minTouch() = this.widthIn(min = 48.dp)

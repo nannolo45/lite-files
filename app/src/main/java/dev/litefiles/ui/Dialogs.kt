@@ -4,60 +4,41 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.CreateNewFolder
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -66,16 +47,45 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.litefiles.R
 import dev.litefiles.data.FileOps
 import dev.litefiles.data.SortBy
 import dev.litefiles.data.SortRule
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+
+/** Square, flat dialog shell shared by every dialog. */
+@Composable
+fun SwissDialog(
+    title: String,
+    onDismiss: () -> Unit,
+    confirm: Pair<String, () -> Unit>?,
+    dismissLabel: String? = stringResource(R.string.cancel),
+    destructive: Boolean = false,
+    confirmEnabled: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RectangleShape,
+        containerColor = MaterialTheme.colorScheme.background,
+        title = { Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 3, overflow = TextOverflow.Ellipsis) },
+        text = content,
+        confirmButton = {
+            if (confirm != null) BlockButton(confirm.first, accent = destructive, enabled = confirmEnabled, onClick = confirm.second)
+        },
+        dismissButton = { if (dismissLabel != null) TextAction(dismissLabel, color = MaterialTheme.colorScheme.onBackground, onClick = onDismiss) },
+    )
+}
 
 @Composable
 fun NameDialog(
@@ -86,43 +96,31 @@ fun NameDialog(
     allowUnchanged: Boolean = false,
     onConfirm: (String) -> Unit,
 ) {
-    // Pre-select the name without its extension, like most file managers.
     val dot = initial.lastIndexOf('.')
-    var value by remember {
-        mutableStateOf(TextFieldValue(initial, TextRange(0, if (dot > 0) dot else initial.length)))
-    }
+    var value by remember { mutableStateOf(TextFieldValue(initial, TextRange(0, if (dot > 0) dot else initial.length))) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     val valid = value.text.isNotBlank() && !value.text.contains('/') && (allowUnchanged || value.text != initial)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            OutlinedTextField(
-                value = value, onValueChange = { value = it }, singleLine = true,
-                modifier = Modifier.fillMaxWidth().focusRequester(focus),
-                isError = value.text.contains('/'),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { if (valid) onConfirm(value.text) }),
-            )
-        },
-        confirmButton = { TextButton(enabled = valid, onClick = { onConfirm(value.text) }) { Text(confirm) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
+    SwissDialog(title, onDismiss, confirm to { if (valid) onConfirm(value.text) }, confirmEnabled = valid) {
+        OutlinedTextField(
+            value = value, onValueChange = { value = it }, singleLine = true, shape = RectangleShape,
+            modifier = Modifier.fillMaxWidth().focusRequester(focus),
+            isError = value.text.contains('/'),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { if (valid) onConfirm(value.text) }),
+        )
+    }
 }
 
 @Composable
 fun DeleteDialog(files: List<File>, toTrash: Boolean, onDismiss: () -> Unit, title: String? = null, onConfirm: () -> Unit) {
-    val what = if (files.size == 1) "\"${files[0].name}\"" else plural(files.size, "item")
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title ?: if (toTrash) "Move $what to trash?" else "Delete $what for good?") },
-        text = { Text(if (toTrash) "You can restore it from Trash." else "This can't be undone.") },
-        confirmButton = {
-            TextButton(onClick = onConfirm) { Text(if (toTrash) "Move to trash" else "Delete", color = MaterialTheme.colorScheme.error) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
+    val what = if (files.size == 1) "“${files[0].name}”" else itemsText(files.size)
+    SwissDialog(
+        title = title ?: stringResource(if (toTrash) R.string.del_trash_title else R.string.del_forever_title, what),
+        onDismiss = onDismiss,
+        confirm = stringResource(if (toTrash) R.string.move_to_trash else R.string.delete) to onConfirm,
+        destructive = true,
+    ) { Text(stringResource(if (toTrash) R.string.del_trash_body else R.string.del_forever_body)) }
 }
 
 @Composable
@@ -139,33 +137,32 @@ fun PropertiesDialog(files: List<File>, onDismiss: () -> Unit) {
         }
     }
     val single = files.singleOrNull()
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(single?.name ?: plural(files.size, "item")) },
-        text = {
-            Column {
-                if (single != null) {
-                    Prop("Location", single.parent ?: "/")
-                    Prop("Type", if (single.isDirectory) "Folder" else FileOps.mimeOf(single))
-                    Prop("Modified", formatDate(single.lastModified(), withTime = true))
-                }
-                Prop("Size", summary?.let { "${formatSize(it.first)} (${"%,d".format(it.first)} bytes)" } ?: "Calculating…")
-                if (single == null || single.isDirectory) Prop("Contains", summary?.let { plural(it.second, "file") } ?: "…")
-                if (single != null) Prop("Permissions", buildString {
-                    append(if (single.canRead()) "r" else "-")
-                    append(if (single.canWrite()) "w" else "-")
-                    append(if (single.canExecute()) "x" else "-")
-                })
+    val calc = stringResource(R.string.calculating)
+    SwissDialog(single?.name ?: itemsText(files.size), onDismiss, null, dismissLabel = stringResource(R.string.close)) {
+        Column {
+            if (single != null) {
+                Prop(stringResource(R.string.prop_location), single.parent ?: "/")
+                Prop(stringResource(R.string.prop_type), if (single.isDirectory) stringResource(R.string.folder_label) else FileOps.mimeOf(single))
+                Prop(stringResource(R.string.prop_modified), formatDate(single.lastModified(), withTime = true))
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
-    )
+            Prop(
+                stringResource(R.string.prop_size),
+                summary?.let { stringResource(R.string.bytes, formatSize(it.first), "%,d".format(it.first)) } ?: calc,
+            )
+            if (single == null || single.isDirectory) Prop(stringResource(R.string.prop_contains), summary?.let { filesText(it.second) } ?: calc)
+            if (single != null) Prop(stringResource(R.string.prop_permissions), buildString {
+                append(if (single.canRead()) "r" else "-")
+                append(if (single.canWrite()) "w" else "-")
+                append(if (single.canExecute()) "x" else "-")
+            })
+        }
+    }
 }
 
 @Composable
 private fun Prop(label: String, value: String) {
-    Column(Modifier.padding(vertical = 4.dp)) {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+    Column(Modifier.padding(vertical = 5.dp)) {
+        Caption(label)
         Text(value, style = MaterialTheme.typography.bodyMedium)
     }
 }
@@ -188,104 +185,82 @@ fun SortSheet(
         chain = c; folderOnly = f
         onApply(c, f)
     }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState())) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Sort", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                TextButton(onClick = { commit(listOf(SortRule(SortBy.NAME, true))) }) { Text("Reset") }
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        shape = RectangleShape,
+        dragHandle = null,
+        containerColor = MaterialTheme.colorScheme.background,
+    ) {
+        Column(Modifier.navigationBarsPadding().verticalScroll(rememberScrollState())) {
+            Row(Modifier.padding(start = 20.dp, end = 8.dp, top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.label_sort), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+                TextAction(stringResource(R.string.reset), color = MaterialTheme.colorScheme.onBackground) {
+                    commit(listOf(SortRule(SortBy.NAME, true)))
+                }
             }
             Text(
-                "Sorted by rule 1, ties broken by rule 2, and so on.",
+                stringResource(R.string.sort_help), Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(Modifier.height(12.dp))
+            Rule()
             chain.forEachIndexed { i, rule ->
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                ) {
-                    Row(Modifier.padding(start = 8.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            Modifier.size(26.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
-                            contentAlignment = Alignment.Center,
-                        ) { Text("${i + 1}", color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.labelMedium) }
-                        Spacer(Modifier.width(12.dp))
-                        var pick by remember { mutableStateOf(false) }
-                        Box(Modifier.weight(1f)) {
-                            Column(Modifier.fillMaxWidth().clickable { pick = true }.padding(vertical = 4.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(rule.by.label, style = MaterialTheme.typography.bodyLarge)
-                                    Icon(Icons.Filled.ArrowDropDown, "Change")
-                                }
-                                Text(
-                                    if (rule.asc) rule.by.ascLabel else rule.by.descLabel,
-                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            DropdownMenu(expanded = pick, onDismissRequest = { pick = false }) {
-                                SortBy.entries.filter { it != rule.by }.forEach { b ->
-                                    DropdownMenuItem(text = { Text(b.label) }, onClick = {
-                                        pick = false
-                                        // Swap if that field is already used further down the chain.
-                                        val c = chain.toMutableList()
-                                        val other = c.indexOfFirst { it.by == b }
-                                        if (other >= 0) c[other] = c[other].copy(by = rule.by)
-                                        c[i] = SortRule(b, b != SortBy.DATE && b != SortBy.SIZE)
-                                        commit(c)
-                                    })
-                                }
-                            }
+                Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 20.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("${i + 1}", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.width(32.dp))
+                    var pick by remember { mutableStateOf(false) }
+                    Box(Modifier.weight(1f)) {
+                        Column(Modifier.fillMaxWidth().clickable { pick = true }.padding(vertical = 8.dp)) {
+                            Text(stringResource(rule.by.label) + "  ▾", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                stringResource(if (rule.asc) rule.by.ascLabel else rule.by.descLabel),
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
-                        OutlinedButton(
-                            onClick = { commit(chain.toMutableList().also { it[i] = rule.copy(asc = !rule.asc) }) },
-                            contentPadding = PaddingValues(horizontal = 10.dp),
-                        ) { Text(if (rule.asc) "↑ Asc" else "↓ Desc") }
-                        IconButton(enabled = i > 0, onClick = {
-                            commit(chain.toMutableList().also { val r = it.removeAt(i); it.add(i - 1, r) })
-                        }) { Icon(Icons.Filled.KeyboardArrowUp, "Move up") }
-                        IconButton(enabled = chain.size > 1, onClick = { commit(chain - rule) }) {
-                            Icon(Icons.Filled.Close, "Remove rule")
+                        DropdownMenu(expanded = pick, onDismissRequest = { pick = false }, shape = RectangleShape) {
+                            SortBy.entries.filter { it != rule.by }.forEach { b ->
+                                DropdownMenuItem(text = { Text(stringResource(b.label)) }, onClick = {
+                                    pick = false
+                                    val c = chain.toMutableList()
+                                    val other = c.indexOfFirst { it.by == b }
+                                    if (other >= 0) c[other] = c[other].copy(by = rule.by)
+                                    c[i] = SortRule(b, b != SortBy.DATE && b != SortBy.SIZE)
+                                    commit(c)
+                                })
+                            }
                         }
                     }
+                    TextAction(if (rule.asc) "↑" else "↓", color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.padding(horizontal = 10.dp)) {
+                        commit(chain.toMutableList().also { it[i] = rule.copy(asc = !rule.asc) })
+                    }
+                    if (i > 0) SquareIcon(Icons.Filled.KeyboardArrowUp, stringResource(R.string.move_up)) {
+                        commit(chain.toMutableList().also { val r = it.removeAt(i); it.add(i - 1, r) })
+                    } else Box(Modifier.size(48.dp))
+                    if (chain.size > 1) SquareIcon(Icons.Filled.Close, stringResource(R.string.remove_rule)) { commit(chain - rule) }
+                    else Box(Modifier.size(48.dp))
                 }
+                Hairline()
             }
             val unused = SortBy.entries.filter { b -> chain.none { it.by == b } }
             if (unused.isNotEmpty()) {
-                Spacer(Modifier.height(8.dp))
-                Text(if (chain.isEmpty()) "Sort by" else "Then by", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Caption(stringResource(R.string.sort_then_by), Modifier.padding(start = 20.dp, top = 16.dp))
+                FlowRow(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                     unused.forEach { b ->
-                        AssistChip(
-                            onClick = { commit(chain + SortRule(b, b != SortBy.DATE && b != SortBy.SIZE)) },
-                            label = { Text("+ ${b.label}") },
-                        )
+                        TextAction("+ " + stringResource(b.label), color = MaterialTheme.colorScheme.onBackground) {
+                            commit(chain + SortRule(b, b != SortBy.DATE && b != SortBy.SIZE))
+                        }
                     }
                 }
             }
-            HorizontalDivider(Modifier.padding(vertical = 12.dp))
-            Row(
-                Modifier.fillMaxWidth().clickable { onFoldersFirst(!foldersFirst) },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("Folders first", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                Switch(checked = foldersFirst, onCheckedChange = onFoldersFirst)
+            Gap(8.dp)
+            Rule()
+            ListRow(stringResource(R.string.folders_first), onClick = { onFoldersFirst(!foldersFirst) }) { SquareCheck(foldersFirst) }
+            Hairline()
+            Caption(stringResource(R.string.remember_for), Modifier.padding(start = 20.dp, top = 16.dp))
+            Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                TextAction(stringResource(R.string.all_folders), selected = !folderOnly) { commit(f = false) }
+                TextAction(stringResource(R.string.only_folder, folderName), selected = folderOnly) { commit(f = true) }
             }
-            Spacer(Modifier.height(12.dp))
-            Text("Remember this for", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(6.dp))
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                SegmentedButton(
-                    selected = !folderOnly, onClick = { commit(f = false) },
-                    shape = SegmentedButtonDefaults.itemShape(0, 2),
-                ) { Text("All folders") }
-                SegmentedButton(
-                    selected = folderOnly, onClick = { commit(f = true) },
-                    shape = SegmentedButtonDefaults.itemShape(1, 2),
-                ) { Text("Only \"$folderName\"", maxLines = 1) }
-            }
-            Spacer(Modifier.height(16.dp))
-            Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Done") }
+            BlockButton(stringResource(R.string.done), Modifier.fillMaxWidth().padding(20.dp), onClick = onDismiss)
         }
     }
 }
@@ -302,7 +277,7 @@ fun FolderPickerDialog(
 ) {
     var dir by remember { mutableStateOf(start) }
     var creating by remember { mutableStateOf(false) }
-    var reload by remember { mutableStateOf(0) }
+    var reload by remember { mutableIntStateOf(0) }
     val subdirs by produceState(emptyList<File>(), dir, reload) {
         value = withContext(Dispatchers.IO) {
             dir.listFiles { f -> f.isDirectory && !f.name.startsWith(".") }
@@ -310,34 +285,26 @@ fun FolderPickerDialog(
         }
     }
     val atRoot = roots.any { it.absolutePath == dir.absolutePath }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            Column {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(enabled = !atRoot && dir.parentFile != null, onClick = { dir.parentFile?.let { dir = it } }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Up")
-                    }
-                    Text(dir.name.ifEmpty { "/" }, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f), maxLines = 1)
-                    IconButton(onClick = { creating = true }) { Icon(Icons.Outlined.CreateNewFolder, "New folder") }
+    SwissDialog(title, onDismiss, confirmLabel to { onPick(dir) }) {
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (!atRoot && dir.parentFile != null) SquareIcon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.up)) {
+                    dir.parentFile?.let { dir = it }
                 }
-                HorizontalDivider()
-                LazyColumn(Modifier.heightIn(max = 360.dp)) {
-                    if (atRoot && roots.size > 1) items(roots.filter { it != dir }) { r ->
-                        PickerRow(r.absolutePath) { dir = r }
-                    }
-                    items(subdirs) { d -> PickerRow(d.name) { dir = d } }
-                    if (subdirs.isEmpty()) item {
-                        Text("No folders here", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+                Text(dir.name.ifEmpty { "/" }, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                SquareIcon(Icons.Outlined.CreateNewFolder, stringResource(R.string.menu_new_folder)) { creating = true }
+            }
+            Rule()
+            LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                if (atRoot && roots.size > 1) items(roots.filter { it != dir }) { r -> PickerRow(r.absolutePath) { dir = r } }
+                items(subdirs) { d -> PickerRow(d.name) { dir = d } }
+                if (subdirs.isEmpty()) item {
+                    Text(stringResource(R.string.no_folders), Modifier.padding(vertical = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = { onPick(dir) }) { Text(confirmLabel) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
-    if (creating) NameDialog("New folder", "", "Create", { creating = false }) { name ->
+        }
+    }
+    if (creating) NameDialog(stringResource(R.string.menu_new_folder), "", stringResource(R.string.create), { creating = false }) { name ->
         runCatching { FileOps.mkdir(dir, name.trim()) }.onSuccess { dir = it }
         creating = false
         reload++
@@ -346,51 +313,37 @@ fun FolderPickerDialog(
 
 @Composable
 private fun PickerRow(label: String, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 12.dp, horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(Icons.Filled.Folder, null, tint = MaterialTheme.colorScheme.primary)
-        Spacer(Modifier.width(12.dp))
-        Text(label, maxLines = 1)
+    Column {
+        Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(10.dp).background(MaterialTheme.colorScheme.onBackground))
+            HSpace(12.dp)
+            Text(label, maxLines = 1, fontWeight = FontWeight.Bold, overflow = TextOverflow.Ellipsis)
+        }
+        Hairline()
     }
 }
 
 @Composable
 fun ArchiveDialog(file: File, onDismiss: () -> Unit, onExtract: (Boolean) -> Unit, onOpenWith: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(file.name) },
-        text = {
-            Column {
-                Text("${formatSize(file.length())} archive", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(12.dp))
-                ArchiveOption("Extract to \"${file.nameWithoutExtension}/\"") { onExtract(true) }
-                ArchiveOption("Extract here") { onExtract(false) }
-                ArchiveOption("Open with another app") { onOpenWith() }
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
+    SwissDialog(file.name, onDismiss, null) {
+        Column {
+            Caption(stringResource(R.string.archive_size, formatSize(file.length())))
+            Gap(8.dp)
+            Rule()
+            ArchiveOption(stringResource(R.string.extract_to, file.nameWithoutExtension)) { onExtract(true) }
+            ArchiveOption(stringResource(R.string.extract_here)) { onExtract(false) }
+            ArchiveOption(stringResource(R.string.open_other_app)) { onOpenWith() }
+        }
+    }
 }
 
 @Composable
 private fun ArchiveOption(label: String, onClick: () -> Unit) {
-    Text(
-        label,
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(vertical = 14.dp, horizontal = 8.dp),
-        style = MaterialTheme.typography.bodyLarge,
-    )
-}
-
-@Composable
-private fun CheckRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Checkbox(checked = checked, onCheckedChange = onChange)
-        Spacer(Modifier.width(8.dp))
-        Text(label)
+    Column {
+        Text(label, Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 16.dp), style = MaterialTheme.typography.titleSmall)
+        Hairline()
     }
 }
+
+@Suppress("unused")
+private val unusedShape = RoundedCornerShape(0)

@@ -6,6 +6,9 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.res.stringResource
+import dev.litefiles.R
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -61,7 +64,7 @@ fun App(vm: BrowserViewModel, activity: MainActivity) {
                 !granted -> PermissionScreen(activity) { granted = activity.hasStoragePermission() }
                 showSettings -> {
                     BackHandler { showSettings = false }
-                    SettingsScreen(settings, vm::updateSettings, activity::requestDefault) { showSettings = false }
+                    SettingsScreen(settings, vm::updateSettings, activity::requestDefault, activity::applyLanguage) { showSettings = false }
                 }
                 else -> BrowserScreen(vm, activity, settings, onOpenSettings = { showSettings = true })
             }
@@ -72,26 +75,17 @@ fun App(vm: BrowserViewModel, activity: MainActivity) {
 @Composable
 private fun PermissionScreen(activity: MainActivity, onResult: () -> Unit) {
     val legacyLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { onResult() }
-    Column(
-        Modifier.fillMaxSize().safeDrawingPadding().padding(32.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Icon(Icons.Outlined.FolderOpen, null, Modifier.size(72.dp), tint = MaterialTheme.colorScheme.primary)
-        Spacer(Modifier.height(16.dp))
-        Text("Allow access to your files", style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp), verticalArrangement = Arrangement.Bottom) {
+        Text("Lite Files", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
         Spacer(Modifier.height(8.dp))
-        Text(
-            "Lite Files needs \"All files access\" to browse, copy, move and delete files anywhere on your phone. " +
-                "Nothing leaves your device: the app has no internet permission.",
-            style = MaterialTheme.typography.bodyMedium,
-            textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(24.dp))
-        Button(onClick = {
+        Text(stringResource(R.string.perm_title), style = MaterialTheme.typography.displaySmall)
+        Spacer(Modifier.height(16.dp))
+        Text(stringResource(R.string.perm_body), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(32.dp))
+        BlockButton(stringResource(R.string.perm_grant), Modifier.fillMaxWidth(), accent = true) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) activity.requestAllFilesAccess()
             else legacyLauncher.launch(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE))
-        }) { Text("Grant access") }
+        }
+        Spacer(Modifier.height(24.dp))
     }
 }

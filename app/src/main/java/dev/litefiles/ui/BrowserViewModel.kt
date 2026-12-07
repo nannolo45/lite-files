@@ -4,7 +4,9 @@ import android.app.Application
 import android.os.Environment
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import dev.litefiles.R
 import dev.litefiles.data.Category
+import dev.litefiles.data.OpException
 import dev.litefiles.data.FileItem
 import dev.litefiles.data.Library
 import dev.litefiles.data.FileOps
@@ -44,13 +46,16 @@ data class UiState(
     val roots: List<StorageRoot> = emptyList(),
     /** Start screen (dashboard) vs folder browsing. */
     val home: Boolean = true,
-    /** A category view (Images, Archives…) shown instead of a folder. */
-    val virtualTitle: String? = null,
+    /** A category or the trash, shown instead of a folder. */
+    val virtual: Virtual? = null,
     val virtualItems: List<FileItem>? = null,
     val recents: List<FileItem> = emptyList(),
 )
 
-const val TRASH = "Trash"
+sealed interface Virtual {
+    data class Cat(val category: Category) : Virtual
+    data object TrashBin : Virtual
+}
 
 class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     private val store = SettingsStore.get(app)
@@ -84,7 +89,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun goHome() {
-        _state.update { it.copy(home = true, selection = emptySet(), searchActive = false, query = "", searchResults = null, virtualTitle = null, virtualItems = null) }
+        _state.update { it.copy(home = true, selection = emptySet(), searchActive = false, query = "", searchResults = null, virtual = null, virtualItems = null) }
         refreshRecents()
     }
 
@@ -101,14 +106,15 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         if (cat == Category.DOWNLOADS) {
             open(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)); return
         }
-        _state.update { it.copy(home = false, virtualTitle = cat.label, virtualItems = null, selection = emptySet(), loading = true) }
+        val v = Virtual.Cat(cat)
+        _state.update { it.copy(home = false, virtual = v, virtualItems = null, selection = emptySet(), loading = true) }
         viewModelScope.launch {
             val items = withContext(Dispatchers.IO) { Library.query(getApplication(), cat) }
-            if (_state.value.virtualTitle == cat.label) _state.update { it.copy(virtualItems = items, loading = false) }
+            if (_state.value.virtual == v) _state.update { it.copy(virtualItems = items, loading = false) }
         }
     }
 
-    fun closeVirtual() = _state.update { it.copy(virtualTitle = null, virtualItems = null, home = true, selection = emptySet()) }
+    fun closeVirtual() = _state.update { it.copy(virtual = null, virtualItems = null, home = true, selection = emptySet()) }
 
     fun updateSettings(t: (Settings) -> Settings) = store.update(t)
 
@@ -127,10 +133,14 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
 
     fun rootDirs(): List<File> = _state.value.roots.map { it.dir }.ifEmpty { listOf(Environment.getExternalStorageDirectory()) }
 
-    val isTrash: Boolean get() = _state.value.virtualTitle == TRASH
+    val isTrash: Boolean get() = _state.value.virtual == Virtual.TrashBin
+
+    private fun str(res: Int, vararg args: Any): String = getApplication<Application>().getString(res, *args)
+    private fun items(n: Int): String = getApplication<Application>().resources.getQuantityString(R.plurals.items, n, n)
+    private fun filesN(n: Int): String = getApplication<Application>().resources.getQuantityString(R.plurals.files, n, n)
 
     fun openTrash() {
-        _state.update { it.copy(home = false, virtualTitle = TRASH, virtualItems = null, selection = emptySet(), searchActive = false) }
+        _state.update { it.copy(home = false, virtual = Virtual.TrashBin, virtualItems = null, selection = emptySet(), searchActive = false) }
         loadTrash()
     }
 
@@ -141,7 +151,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                     val orig = File(e.originalPath)
                     FileOps.toItem(e.file).copy(
                         name = orig.name,
-                        note = "From ${orig.parentFile?.name ?: "/"} · deleted ${formatDate(e.deletedAt)}",
+                        note = str(R.string.trash_from, orig.parentFile?.name ?: "/", formatDate(e.deletedAt)),
                     )
                 }
             }
@@ -149,19 +159,19 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun restore(files: List<File>) = runOp("Restoring") {
+    fun restore(files: List<File>) = runOp(R.string.busy_restoring) {
         val n = Trash.restore(files, rootDirs())
-        "Restored ${plural(n, "item")}"
+        str(R.string.msg_restored, items(n))
     }
 
-    fun deleteForever(files: List<File>) = runOp("Deleting") {
+    fun deleteForever(files: List<File>) = runOp(R.string.busy_deleting) {
         val n = Trash.deleteForever(files, rootDirs())
-        "Deleted ${plural(n, "item")} for good"
+        str(R.string.msg_deleted_forever, items(n))
     }
 
-    fun emptyTrash() = runOp("Emptying trash") {
+    fun emptyTrash() = runOp(R.string.busy_emptying) {
         val n = Trash.empty(rootDirs())
-        "Trash emptied (${plural(n, "item")})"
+        str(R.string.msg_trash_emptied, items(n))
     }
 
     fun open(dir: File) {
@@ -169,7 +179,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         _state.update {
             it.copy(
                 dir = dir, selection = emptySet(), searchActive = false, query = "", searchResults = null,
-                home = false, virtualTitle = null, virtualItems = null,
+                home = false, virtual = null, virtualItems = null,
             )
         }
         refresh()
@@ -255,7 +265,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         val files = selectedFiles()
         if (files.isEmpty()) return
         _state.update { it.copy(clipboard = Clipboard(files, cut), selection = emptySet()) }
-        say("${files.size} item${if (files.size == 1) "" else "s"} ${if (cut) "ready to move" else "copied"}")
+        say(str(if (cut) R.string.msg_ready_move else R.string.msg_copied, items(files.size)))
     }
 
     fun clearClipboard() = _state.update { it.copy(clipboard = null) }
@@ -263,30 +273,30 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     fun paste() {
         val clip = _state.value.clipboard ?: return
         val dest = _state.value.dir
-        runOp(if (clip.cut) "Moving" else "Copying") { progress ->
+        runOp(if (clip.cut) R.string.busy_moving else R.string.busy_copying) { progress ->
             val created = FileOps.transfer(clip.files, dest, clip.cut, progress)
             FileOps.scan(getApplication(), created + if (clip.cut) clip.files else emptyList())
             _state.update { it.copy(clipboard = null) }
-            "${created.size} item${if (created.size == 1) "" else "s"} ${if (clip.cut) "moved" else "copied"}"
+            str(if (clip.cut) R.string.msg_moved else R.string.msg_copied, items(created.size))
         }
     }
 
     fun delete(files: List<File>) {
         if (isTrash) { deleteForever(files); return }
         if (settings.value.trashEnabled) {
-            runOp("Moving to trash") {
+            runOp(R.string.busy_trashing) {
                 val n = Trash.moveToTrash(files, rootDirs())
                 FileOps.scan(getApplication(), files)
                 _state.update { s -> s.copy(clipboard = s.clipboard?.let { c -> c.copy(files = c.files - files.toSet()) }?.takeIf { it.files.isNotEmpty() }) }
-                "Moved ${plural(n, "item")} to trash"
+                str(R.string.msg_trashed, items(n))
             }
             return
         }
-        runOp("Deleting") {
+        runOp(R.string.busy_deleting) {
             val n = FileOps.delete(files)
             FileOps.scan(getApplication(), files)
             _state.update { s -> s.copy(clipboard = s.clipboard?.let { c -> c.copy(files = c.files - files.toSet()) }?.takeIf { it.files.isNotEmpty() }) }
-            if (n == files.size) "Deleted $n item${if (n == 1) "" else "s"}" else "Deleted $n of ${files.size}"
+            if (n == files.size) str(R.string.msg_deleted, items(n)) else str(R.string.msg_deleted_partial, n, files.size)
         }
     }
 
@@ -311,20 +321,20 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Copy or move the selection (or given files) straight into [dest]. */
     fun transferTo(files: List<File>, dest: File, move: Boolean) {
-        runOp(if (move) "Moving" else "Copying") { progress ->
+        runOp(if (move) R.string.busy_moving else R.string.busy_copying) { progress ->
             val created = FileOps.transfer(files, dest, move, progress)
             FileOps.scan(getApplication(), created + if (move) files else emptyList())
-            "${plural(created.size, "item")} ${if (move) "moved" else "copied"} to ${dest.name}"
+            str(if (move) R.string.msg_moved_to else R.string.msg_copied_to, items(created.size), dest.name)
         }
     }
 
     fun extract(zip: File, intoOwnFolder: Boolean) {
         val parent = zip.parentFile ?: return
         val dest = if (intoOwnFolder) FileOps.uniqueTarget(parent, zip.nameWithoutExtension) else parent
-        runOp("Extracting") { progress ->
+        runOp(R.string.busy_extracting) { progress ->
             val n = zip.inputStream().use { FileOps.unzip(it, dest, progress) }
             FileOps.scan(getApplication(), listOf(dest))
-            "Extracted ${plural(n, "file")}" + if (intoOwnFolder) " to ${dest.name}" else ""
+            if (intoOwnFolder) str(R.string.msg_extracted_to, filesN(n), dest.name) else str(R.string.msg_extracted, filesN(n))
         }
     }
 
@@ -332,22 +342,22 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     fun extractUri(uri: android.net.Uri, displayName: String) {
         val downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
         val dest = FileOps.uniqueTarget(downloads, displayName.substringBeforeLast('.').ifBlank { "archive" })
-        runOp("Extracting") { progress ->
+        runOp(R.string.busy_extracting) { progress ->
             val input = getApplication<Application>().contentResolver.openInputStream(uri)
-                ?: throw java.io.IOException("Can't read the archive")
+                ?: throw OpException(R.string.err_read_archive)
             val n = input.use { FileOps.unzip(it, dest, progress) }
             FileOps.scan(getApplication(), listOf(dest))
-            "Extracted ${plural(n, "file")} to Download/${dest.name}"
+            str(R.string.msg_extracted_to, filesN(n), "Download/${dest.name}")
         }
         open(dest.parentFile ?: downloads)
     }
 
     fun zip(files: List<File>, name: String) {
         val dest = _state.value.dir
-        runOp("Compressing") { progress ->
+        runOp(R.string.busy_compressing) { progress ->
             val z = FileOps.zip(files, dest, name.trim(), progress)
             FileOps.scan(getApplication(), listOf(z))
-            "Created ${z.name}"
+            str(R.string.msg_created, z.name)
         }
     }
 
@@ -356,7 +366,8 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         s.copy(bookmarks = if (p in s.bookmarks) s.bookmarks - p else s.bookmarks + p)
     }
 
-    private fun runOp(label: String?, block: suspend ((String) -> Unit) -> String?) {
+    private fun runOp(labelRes: Int?, block: suspend ((String) -> Unit) -> String?) {
+        val label = labelRes?.let { str(it) }
         viewModelScope.launch {
             if (label != null) _state.update { it.copy(busy = label) }
             val result = runCatching {
@@ -366,11 +377,20 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
             }
             _state.update { it.copy(busy = null, selection = emptySet()) }
             result.onSuccess { msg -> msg?.let { say(it) } }
-                .onFailure { e -> say(e.message ?: "Something went wrong") }
+                .onFailure { e ->
+                    say(
+                        when (e) {
+                            is OpException -> str(e.res, *e.args)
+                            else -> e.message ?: str(R.string.msg_error)
+                        },
+                    )
+                }
             refresh()
-            val vt = _state.value.virtualTitle
-            if (vt == TRASH) loadTrash()
-            else if (vt != null) Category.entries.firstOrNull { it.label == vt }?.let { openCategory(it) }
+            when (val v = _state.value.virtual) {
+                Virtual.TrashBin -> loadTrash()
+                is Virtual.Cat -> openCategory(v.category)
+                null -> Unit
+            }
             if (_state.value.home) refreshRecents()
         }
     }

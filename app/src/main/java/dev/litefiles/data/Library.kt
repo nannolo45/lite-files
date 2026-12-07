@@ -1,13 +1,15 @@
 package dev.litefiles.data
 
 import android.content.Context
+import androidx.annotation.StringRes
+import dev.litefiles.R
 import android.provider.MediaStore
 import android.provider.MediaStore.Files.FileColumns as C
 import java.io.File
 
-enum class Category(val label: String) {
-    IMAGES("Images"), VIDEOS("Videos"), AUDIO("Audio"), DOCS("Docs"),
-    DOWNLOADS("Downloads"), ARCHIVES("Archives"), APKS("APKs"), LARGE("Large files"),
+enum class Category(@StringRes val label: Int) {
+    IMAGES(R.string.cat_images), VIDEOS(R.string.cat_videos), AUDIO(R.string.cat_audio), DOCS(R.string.cat_docs),
+    DOWNLOADS(R.string.cat_downloads), ARCHIVES(R.string.cat_archives), APKS(R.string.cat_apks), LARGE(R.string.cat_large),
 }
 
 /** Fast category and recent-file lookups through the system media index (no disk walk). */

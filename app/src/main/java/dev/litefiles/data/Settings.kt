@@ -2,17 +2,19 @@ package dev.litefiles.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.annotation.StringRes
+import dev.litefiles.R
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
-enum class SortBy(val label: String, val ascLabel: String, val descLabel: String) {
-    NAME("Name", "A to Z", "Z to A"),
-    DATE("Date modified", "Oldest first", "Newest first"),
-    SIZE("Size", "Smallest first", "Largest first"),
-    TYPE("Type", "A to Z", "Z to A"),
+enum class SortBy(@StringRes val label: Int, @StringRes val ascLabel: Int, @StringRes val descLabel: Int) {
+    NAME(R.string.sort_name, R.string.asc_name, R.string.desc_name),
+    DATE(R.string.sort_date, R.string.asc_date, R.string.desc_date),
+    SIZE(R.string.sort_size, R.string.asc_size, R.string.desc_size),
+    TYPE(R.string.sort_type, R.string.asc_name, R.string.desc_name),
 }
 
 data class SortRule(val by: SortBy, val asc: Boolean)
@@ -28,8 +30,8 @@ fun decodeSort(s: String?): List<SortRule>? = s?.split(',')?.mapNotNull { part -
 data class Settings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val amoled: Boolean = false,
-    val dynamicColor: Boolean = true,
-    val accent: Long = 0xFF1E5BD8,
+    val dynamicColor: Boolean = false,
+    val accent: Long = 0xFFE0400A,
     val showHidden: Boolean = false,
     val foldersFirst: Boolean = true,
     val sortChain: List<SortRule> = listOf(SortRule(SortBy.NAME, true)),
@@ -43,6 +45,8 @@ data class Settings(
     val trashEnabled: Boolean = true,
     /** Days to keep trashed items; 0 = keep until emptied by hand. */
     val trashDays: Int = 30,
+    /** "" = follow the phone, otherwise a language tag like "it". */
+    val language: String = "",
 ) {
     fun sortFor(path: String): List<SortRule> = folderSorts[path] ?: sortChain
 }
@@ -66,8 +70,8 @@ class SettingsStore private constructor(context: Context) {
         return Settings(
             themeMode = enumOr(prefs.getString("themeMode", null), d.themeMode),
             amoled = prefs.getBoolean("amoled", d.amoled),
-            dynamicColor = prefs.getBoolean("dynamicColor", d.dynamicColor),
-            accent = prefs.getLong("accent", d.accent),
+            dynamicColor = prefs.getBoolean("dynamicColor2", d.dynamicColor),
+            accent = prefs.getLong("accent2", d.accent),
             showHidden = prefs.getBoolean("showHidden", d.showHidden),
             foldersFirst = prefs.getBoolean("foldersFirst", d.foldersFirst),
             sortChain = decodeSort(prefs.getString("sortChain", null)) ?: legacy ?: d.sortChain,
@@ -83,6 +87,7 @@ class SettingsStore private constructor(context: Context) {
                 ?.split('\n')?.filter { it.isNotBlank() } ?: d.bookmarks,
             trashEnabled = prefs.getBoolean("trashEnabled", d.trashEnabled),
             trashDays = prefs.getInt("trashDays", d.trashDays),
+            language = prefs.getString("language", d.language) ?: "",
         )
     }
 
@@ -94,8 +99,8 @@ class SettingsStore private constructor(context: Context) {
         prefs.edit()
             .putString("themeMode", s.themeMode.name)
             .putBoolean("amoled", s.amoled)
-            .putBoolean("dynamicColor", s.dynamicColor)
-            .putLong("accent", s.accent)
+            .putBoolean("dynamicColor2", s.dynamicColor)
+            .putLong("accent2", s.accent)
             .putBoolean("showHidden", s.showHidden)
             .putBoolean("foldersFirst", s.foldersFirst)
             .putString("sortChain", s.sortChain.encode())
@@ -107,6 +112,7 @@ class SettingsStore private constructor(context: Context) {
             .putString("bookmarks", s.bookmarks.joinToString("\n"))
             .putBoolean("trashEnabled", s.trashEnabled)
             .putInt("trashDays", s.trashDays)
+            .putString("language", s.language)
             .remove("sortBy").remove("sortAsc")
             .commit()
     }

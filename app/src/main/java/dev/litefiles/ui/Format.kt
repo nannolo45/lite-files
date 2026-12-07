@@ -1,5 +1,8 @@
 package dev.litefiles.ui
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
+import dev.litefiles.R
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
@@ -21,4 +24,8 @@ private val shortFmt: DateFormat = DateFormat.getDateInstance(DateFormat.MEDIUM)
 fun formatDate(ms: Long, withTime: Boolean = false): String =
     (if (withTime) dateFmt else shortFmt).format(Date(ms))
 
-fun plural(n: Int, word: String) = "$n $word${if (n == 1) "" else "s"}"
+@Composable
+fun itemsText(n: Int): String = LocalContext.current.resources.getQuantityString(R.plurals.items, n, n)
+
+@Composable
+fun filesText(n: Int): String = LocalContext.current.resources.getQuantityString(R.plurals.files, n, n)

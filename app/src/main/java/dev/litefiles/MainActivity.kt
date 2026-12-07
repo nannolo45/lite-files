@@ -1,7 +1,13 @@
 package dev.litefiles
 
 import android.Manifest
+import android.app.LocaleManager
 import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.res.Configuration
+import android.os.LocaleList
+import dev.litefiles.data.SettingsStore
+import java.util.Locale
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -24,6 +30,24 @@ import java.io.File
 
 class MainActivity : ComponentActivity() {
     private val vm: BrowserViewModel by viewModels()
+
+    override fun attachBaseContext(newBase: Context) {
+        // Below Android 13 there is no per-app language setting, so apply ours by hand.
+        val lang = SettingsStore.get(newBase).state.value.language
+        if (Build.VERSION.SDK_INT < 33 && lang.isNotEmpty()) {
+            val config = Configuration(newBase.resources.configuration)
+            config.setLocale(Locale.forLanguageTag(lang))
+            super.attachBaseContext(newBase.createConfigurationContext(config))
+        } else super.attachBaseContext(newBase)
+    }
+
+    /** Switch the app language ("" follows the phone). */
+    fun applyLanguage(tag: String) {
+        if (Build.VERSION.SDK_INT >= 33) {
+            getSystemService(LocaleManager::class.java).applicationLocales =
+                if (tag.isEmpty()) LocaleList.getEmptyLocaleList() else LocaleList.forLanguageTags(tag)
+        } else recreate()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -75,12 +99,12 @@ class MainActivity : ComponentActivity() {
         )
         val current = packageManager.resolveActivity(probe, PackageManager.MATCH_DEFAULT_ONLY)
         if (current?.activityInfo?.packageName == packageName) {
-            Toast.makeText(this, "Lite Files is already the default for folders", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, R.string.already_default, Toast.LENGTH_SHORT).show()
             return
         }
         try {
             startActivity(probe.setPackage(null).addCategory(Intent.CATEGORY_DEFAULT))
-            Toast.makeText(this, "Pick Lite Files, then tap \"Always\"", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, R.string.pick_always, Toast.LENGTH_LONG).show()
         } catch (_: ActivityNotFoundException) {
             startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
         }
@@ -127,18 +151,18 @@ class MainActivity : ComponentActivity() {
             .setDataAndType(uriFor(file), mime)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
         try {
-            startActivity(if (chooser || mime == "*/*") Intent.createChooser(intent, "Open with") else intent)
+            startActivity(if (chooser || mime == "*/*") Intent.createChooser(intent, getString(R.string.open_with)) else intent)
         } catch (_: ActivityNotFoundException) {
-            Toast.makeText(this, "No app can open this file", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, R.string.no_app_open, Toast.LENGTH_SHORT).show()
         } catch (e: Exception) {
-            Toast.makeText(this, e.message ?: "Can't open file", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.cant_open_file), Toast.LENGTH_SHORT).show()
         }
     }
 
     fun share(files: List<File>) {
         val only = files.filter { it.isFile }
         if (only.isEmpty()) {
-            Toast.makeText(this, "Folders can't be shared", Toast.LENGTH_SHORT).show(); return
+            Toast.makeText(this, R.string.folders_not_shared, Toast.LENGTH_SHORT).show(); return
         }
         val uris = ArrayList(only.map(::uriFor))
         val intent = if (uris.size == 1) {
@@ -149,7 +173,7 @@ class MainActivity : ComponentActivity() {
                 .setType(if (types.size == 1) types[0] else "*/*")
                 .putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
         }.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        startActivity(Intent.createChooser(intent, "Share"))
+        startActivity(Intent.createChooser(intent, getString(R.string.share)))
     }
 
     /** Return a picked file to the app that asked for one. */

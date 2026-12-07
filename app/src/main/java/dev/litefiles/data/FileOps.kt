@@ -5,6 +5,8 @@ import android.media.MediaScannerConnection
 import android.os.Environment
 import android.os.StatFs
 import android.webkit.MimeTypeMap
+import androidx.annotation.StringRes
+import dev.litefiles.R
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.File
@@ -30,6 +32,9 @@ data class FileItem(
     val path: String get() = file.absolutePath
     val extension: String get() = if (isDir) "" else name.substringAfterLast('.', "").lowercase(Locale.ROOT)
 }
+
+/** A failure with a translatable message. */
+class OpException(@StringRes val res: Int, vararg val args: Any) : IOException()
 
 data class StorageRoot(val label: String, val dir: File, val total: Long, val free: Long)
 
@@ -113,7 +118,7 @@ object FileOps {
         val created = ArrayList<File>()
         for (src in sources) {
             if (!src.exists()) continue
-            if (src.isDirectory && isInside(destDir, src)) throw IOException("Can't put \"${src.name}\" inside itself")
+            if (src.isDirectory && isInside(destDir, src)) throw OpException(R.string.err_inside_itself, src.name)
             if (move && src.parentFile?.canonicalPath == destDir.canonicalPath) continue
             onProgress(src.name)
             val target = uniqueTarget(destDir, src.name)
@@ -121,12 +126,12 @@ object FileOps {
                 created += target; continue
             }
             if (src.isDirectory) {
-                if (!src.copyRecursively(target, overwrite = false)) throw IOException("Copy failed: ${src.name}")
+                if (!src.copyRecursively(target, overwrite = false)) throw OpException(R.string.err_copy, src.name)
             } else {
                 src.copyTo(target, overwrite = false)
                 target.setLastModified(src.lastModified())
             }
-            if (move && !src.deleteRecursively()) throw IOException("Copied, but couldn't remove ${src.name}")
+            if (move && !src.deleteRecursively()) throw OpException(R.string.err_remove, src.name)
             created += target
         }
         return created
@@ -135,26 +140,26 @@ object FileOps {
     fun delete(files: List<File>): Int = files.count { it.deleteRecursively() }
 
     fun rename(file: File, newName: String): File {
-        require(newName.isNotBlank() && !newName.contains('/')) { "Invalid name" }
+        if (newName.isBlank() || newName.contains('/')) throw OpException(R.string.err_invalid_name)
         val target = File(file.parentFile, newName)
-        if (target.exists()) throw IOException("\"$newName\" already exists")
-        if (!file.renameTo(target)) throw IOException("Rename failed")
+        if (target.exists()) throw OpException(R.string.err_exists, newName)
+        if (!file.renameTo(target)) throw OpException(R.string.err_rename)
         return target
     }
 
     fun mkdir(parent: File, name: String): File {
-        require(name.isNotBlank() && !name.contains('/')) { "Invalid name" }
+        if (name.isBlank() || name.contains('/')) throw OpException(R.string.err_invalid_name)
         val f = File(parent, name)
-        if (f.exists()) throw IOException("\"$name\" already exists")
-        if (!f.mkdirs()) throw IOException("Couldn't create folder")
+        if (f.exists()) throw OpException(R.string.err_exists, name)
+        if (!f.mkdirs()) throw OpException(R.string.err_create_folder)
         return f
     }
 
     fun newFile(parent: File, name: String): File {
-        require(name.isNotBlank() && !name.contains('/')) { "Invalid name" }
+        if (name.isBlank() || name.contains('/')) throw OpException(R.string.err_invalid_name)
         val f = File(parent, name)
-        if (f.exists()) throw IOException("\"$name\" already exists")
-        if (!f.createNewFile()) throw IOException("Couldn't create file")
+        if (f.exists()) throw OpException(R.string.err_exists, name)
+        if (!f.createNewFile()) throw OpException(R.string.err_create_file)
         return f
     }
 
@@ -207,7 +212,7 @@ object FileOps {
         }
         return roots.values.mapIndexed { i, dir ->
             val (total, free) = runCatching { StatFs(dir.absolutePath).let { it.totalBytes to it.availableBytes } }.getOrDefault(0L to 0L)
-            StorageRoot(if (i == 0) "Internal storage" else "SD card" + if (roots.size > 2) " $i" else "", dir, total, free)
+            StorageRoot(if (i == 0) context.getString(R.string.storage_internal) else context.getString(R.string.storage_sd) + if (roots.size > 2) " $i" else "", dir, total, free)
         }
     }
 
@@ -220,7 +225,7 @@ object FileOps {
      * Returns the number of files written.
      */
     fun unzip(input: InputStream, dest: File, onProgress: (String) -> Unit): Int {
-        if (!dest.exists() && !dest.mkdirs()) throw IOException("Couldn't create ${dest.name}")
+        if (!dest.exists() && !dest.mkdirs()) throw OpException(R.string.err_create_folder)
         val destPath = dest.canonicalPath + File.separator
         var count = 0
         ZipInputStream(BufferedInputStream(input)).use { zin ->
@@ -228,7 +233,7 @@ object FileOps {
                 val e: ZipEntry = zin.nextEntry ?: break
                 val out = File(dest, e.name)
                 if (!(out.canonicalPath + if (e.isDirectory) File.separator else "").startsWith(destPath)) {
-                    throw IOException("Unsafe path in archive: ${e.name}")
+                    throw OpException(R.string.err_unsafe_zip, e.name)
                 }
                 if (e.isDirectory) {
                     out.mkdirs()

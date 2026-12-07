@@ -5,11 +5,9 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,19 +15,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.outlined.Android
-import androidx.compose.material.icons.automirrored.outlined.Article
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.FolderZip
-import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.automirrored.outlined.InsertDriveFile
-import androidx.compose.material.icons.outlined.Movie
-import androidx.compose.material.icons.outlined.MusicNote
-import androidx.compose.material.icons.outlined.PictureAsPdf
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -39,16 +26,18 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import dev.litefiles.R
 import dev.litefiles.data.FileItem
 import dev.litefiles.data.FileKind
 import dev.litefiles.data.FileOps
@@ -56,28 +45,19 @@ import dev.litefiles.data.Thumbnails
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private fun iconFor(kind: FileKind): ImageVector = when (kind) {
-    FileKind.FOLDER -> Icons.Filled.Folder
-    FileKind.IMAGE -> Icons.Outlined.Image
-    FileKind.VIDEO -> Icons.Outlined.Movie
-    FileKind.AUDIO -> Icons.Outlined.MusicNote
-    FileKind.PDF -> Icons.Outlined.PictureAsPdf
-    FileKind.ARCHIVE -> Icons.Outlined.FolderZip
-    FileKind.APK -> Icons.Outlined.Android
-    FileKind.TEXT -> Icons.Outlined.Description
-    FileKind.DOC -> Icons.AutoMirrored.Outlined.Article
-    FileKind.OTHER -> Icons.AutoMirrored.Outlined.InsertDriveFile
-}
-
-private fun tintFor(kind: FileKind): Color? = when (kind) {
-    FileKind.IMAGE -> Color(0xFF43A047)
-    FileKind.VIDEO -> Color(0xFFE53935)
-    FileKind.AUDIO -> Color(0xFF8E24AA)
-    FileKind.PDF -> Color(0xFFD84315)
-    FileKind.ARCHIVE -> Color(0xFF6D4C41)
-    FileKind.APK -> Color(0xFF7CB342)
-    FileKind.DOC -> Color(0xFF1E88E5)
-    else -> null
+/** One flat colour per kind; folders use the text colour. */
+@Composable
+fun kindColor(kind: FileKind): Color = when (kind) {
+    FileKind.FOLDER -> MaterialTheme.colorScheme.onBackground
+    FileKind.IMAGE -> Color(0xFF3C8A3C)
+    FileKind.VIDEO -> Color(0xFFD7191C)
+    FileKind.AUDIO -> Color(0xFF7A3DD8)
+    FileKind.PDF -> Color(0xFFE0400A)
+    FileKind.ARCHIVE -> Color(0xFFA0703C)
+    FileKind.APK -> Color(0xFF7A9A28)
+    FileKind.TEXT -> Color(0xFF8A8A8A)
+    FileKind.DOC -> Color(0xFF1046D8)
+    FileKind.OTHER -> Color(0xFF8A8A8A)
 }
 
 @Composable
@@ -94,42 +74,27 @@ fun rememberThumbnail(item: FileItem, px: Int, enabled: Boolean): Bitmap? {
     return thumb
 }
 
-fun kindIcon(item: FileItem): ImageVector = iconFor(FileOps.kindOf(item))
-fun kindTint(item: FileItem): Color? = tintFor(FileOps.kindOf(item))
+/** Short type tag: DIR, PDF, JPG… */
+fun typeTag(item: FileItem): String = if (item.isDir) "DIR" else item.extension.uppercase().take(4).ifEmpty { "FILE" }
 
+/** Square marker: a thumbnail when available, otherwise a small flat colour square. */
 @Composable
-fun FileIcon(item: FileItem, size: Dp, thumbnails: Boolean, selected: Boolean) {
-    val kind = FileOps.kindOf(item)
-    val shape = RoundedCornerShape(size / 4)
-    val px = with(LocalDensity.current) { size.roundToPx() } * 2
+fun FileMarker(item: FileItem, box: Dp, thumbnails: Boolean) {
+    val px = with(LocalDensity.current) { box.roundToPx() } * 2
     val thumb = rememberThumbnail(item, px, thumbnails)
-    val scheme = MaterialTheme.colorScheme
-    Box(
-        Modifier.size(size).clip(shape).background(
-            if (kind == FileKind.FOLDER) scheme.primaryContainer else scheme.surfaceContainerHighest
-        ),
-        contentAlignment = Alignment.Center,
-    ) {
-        val bmp = thumb
-        if (bmp != null) {
-            Image(bmp.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        } else {
-            Icon(
-                iconFor(kind), null, Modifier.size(size * 0.55f),
-                tint = if (kind == FileKind.FOLDER) scheme.primary else tintFor(kind) ?: scheme.onSurfaceVariant,
-            )
-        }
-        if (selected) {
-            Box(Modifier.fillMaxSize().background(scheme.primary.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {
-                Icon(Icons.Filled.CheckCircle, null, Modifier.size(size * 0.55f), tint = scheme.onPrimary)
-            }
-        }
+    Box(Modifier.size(box), contentAlignment = Alignment.Center) {
+        if (thumb != null) Image(thumb.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        else Box(Modifier.size(10.dp).background(kindColor(FileOps.kindOf(item))))
     }
 }
 
-fun subtitle(item: FileItem): String =
-    if (item.isDir) "${plural(item.childCount, "item")} · ${formatDate(item.lastModified)}"
-    else "${formatSize(item.size)} · ${formatDate(item.lastModified)}"
+@Composable
+fun metaLine(item: FileItem): String =
+    if (item.isDir) stringResource(R.string.folder_label) + " · " + formatDate(item.lastModified)
+    else typeTag(item) + " · " + formatDate(item.lastModified)
+
+@Composable
+fun sizeText(item: FileItem): String = if (item.isDir) item.childCount.toString() else formatSize(item.size)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -143,28 +108,37 @@ fun FileRow(
     onLongClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .background(if (selected) scheme.secondaryContainer else Color.Transparent)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(horizontal = 16.dp, vertical = if (compact) 6.dp else 10.dp)
-            .alpha(if (item.hidden) 0.6f else 1f),
-        verticalAlignment = Alignment.CenterVertically,
+    val fg = if (selected) scheme.background else scheme.onBackground
+    val sub = if (selected) scheme.background.copy(alpha = 0.7f) else scheme.onSurfaceVariant
+    Column(
+        Modifier.fillMaxWidth()
+            .background(if (selected) scheme.onBackground else Color.Transparent)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
-        FileIcon(item, if (compact) 36.dp else 44.dp, thumbnails, selected)
-        Spacer(Modifier.width(16.dp))
-        Column(Modifier.weight(1f)) {
-            Text(item.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = if (compact) 6.dp else 9.dp)
+                .alpha(if (item.hidden) 0.55f else 1f),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (selected) Box(Modifier.size(if (compact) 28.dp else 36.dp), contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.Check, null, Modifier.size(20.dp), tint = scheme.primary)
+            } else FileMarker(item, if (compact) 28.dp else 36.dp, thumbnails)
+            Box(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    item.name, color = fg, maxLines = 1, overflow = TextOverflow.MiddleEllipsis,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = if (item.isDir) FontWeight.Bold else FontWeight.Normal,
+                )
+                Text(extraLine ?: metaLine(item), style = MaterialTheme.typography.bodySmall, color = sub, maxLines = 1, overflow = TextOverflow.StartEllipsis)
+            }
+            Box(Modifier.width(12.dp))
             Text(
-                subtitle(item), style = MaterialTheme.typography.bodySmall,
-                color = scheme.onSurfaceVariant, maxLines = 1,
-            )
-            if (extraLine != null) Text(
-                extraLine, style = MaterialTheme.typography.bodySmall,
-                color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.StartEllipsis,
+                sizeText(item), color = fg, maxLines = 1, textAlign = TextAlign.End,
+                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
             )
         }
+        if (!selected) Hairline(Modifier.padding(start = 20.dp))
     }
 }
 
@@ -178,24 +152,33 @@ fun FileCell(
     onLongClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val px = with(LocalDensity.current) { 120.dp.roundToPx() }
+    val thumb = rememberThumbnail(item, px, thumbnails)
     Column(
-        Modifier
-            .padding(4.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (selected) scheme.secondaryContainer else Color.Transparent)
+        Modifier.padding(4.dp)
+            .background(if (selected) scheme.onBackground else Color.Transparent)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(8.dp)
-            .alpha(if (item.hidden) 0.6f else 1f),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Top,
+            .alpha(if (item.hidden) 0.55f else 1f),
     ) {
-        Box(Modifier.fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
-            FileIcon(item, 72.dp, thumbnails, selected)
+        Box(
+            Modifier.fillMaxWidth().aspectRatio(1f).background(scheme.surfaceContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (thumb != null) Image(thumb.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            else Text(
+                typeTag(item), color = kindColor(FileOps.kindOf(item)),
+                style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold,
+            )
+            if (selected) Box(Modifier.fillMaxSize().background(scheme.primary.copy(alpha = 0.6f)), contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.Check, null, Modifier.size(32.dp), tint = scheme.onPrimary)
+            }
         }
-        Spacer(Modifier.height(6.dp))
         Text(
-            item.name, style = MaterialTheme.typography.bodySmall, maxLines = 2,
-            overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+            item.name, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            color = if (selected) scheme.background else scheme.onBackground,
+            fontSize = 12.sp, lineHeight = 15.sp,
+            fontWeight = if (item.isDir) FontWeight.Bold else FontWeight.Normal,
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp).height(32.dp),
         )
     }
 }

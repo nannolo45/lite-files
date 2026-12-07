@@ -1,5 +1,6 @@
 package dev.litefiles.data
 
+import dev.litefiles.R
 import java.io.File
 import java.io.IOException
 
@@ -47,7 +48,7 @@ object Trash {
             val dir = trashDirFor(f, roots)
             val id = "${System.currentTimeMillis()}_${n}_${f.name}"
             val target = File(dir, id)
-            if (!f.renameTo(target)) throw IOException("Couldn't move \"${f.name}\" to the trash")
+            if (!f.renameTo(target)) throw OpException(R.string.err_trash, f.name)
             val idx = readIndex(dir)
             idx += TrashEntry(id, target, f.absolutePath, System.currentTimeMillis())
             writeIndex(dir, idx)
@@ -72,7 +73,7 @@ object Trash {
                 val orig = File(e.originalPath)
                 orig.parentFile?.mkdirs()
                 val target = FileOps.uniqueTarget(orig.parentFile ?: dir.parentFile!!, orig.name)
-                if (e.file.renameTo(target)) n++ else throw IOException("Couldn't restore ${orig.name}")
+                if (e.file.renameTo(target)) n++ else throw OpException(R.string.err_restore, orig.name)
             }
             writeIndex(dir, keep)
         }
