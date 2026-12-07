@@ -279,6 +279,10 @@
     <string name="recent_all">Files in the full Recent list</string>
     <string name="choose_favorite">Go to a favorite</string>
     <string name="no_favorites">No favorites yet. Add folders from their ⋮ menu.</string>
+    <string name="sensitivity">Sensitivity</string>
+    <string name="sens_low">Low</string>
+    <string name="sens_medium">Medium</string>
+    <string name="sens_high">High</string>
     <plurals name="items">
         <item quantity="one">%d item</item>
         <item quantity="other">%d items</item>

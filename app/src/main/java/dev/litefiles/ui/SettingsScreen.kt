@@ -48,6 +48,7 @@ import dev.litefiles.data.SelAction
 import dev.litefiles.data.IconSize
 import dev.litefiles.data.GestureAction
 import dev.litefiles.data.GestureTrigger
+import dev.litefiles.data.GestureSensitivity
 import dev.litefiles.data.DefaultGestures
 import androidx.compose.material.icons.outlined.Swipe
 import androidx.compose.material3.DropdownMenu
@@ -206,6 +207,12 @@ fun SettingsScreen(
                 stringResource(R.string.gestures_hint), Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Choice(
+                stringResource(R.string.sensitivity),
+                GestureSensitivity.entries.map { it to it.label },
+                s.gestureSensitivity,
+            ) { v -> update { it.copy(gestureSensitivity = v) } }
+            Hairline()
             GestureTrigger.entries.forEach { t ->
                 var menu by remember { mutableStateOf(false) }
                 val current = s.gestures[t] ?: GestureAction.NONE

@@ -278,6 +278,10 @@
     <string name="recent_all">File nell\'elenco completo dei recenti</string>
     <string name="choose_favorite">Vai a un preferito</string>
     <string name="no_favorites">Ancora nessun preferito. Aggiungi cartelle dal loro menu ⋮.</string>
+    <string name="sensitivity">Sensibilità</string>
+    <string name="sens_low">Bassa</string>
+    <string name="sens_medium">Media</string>
+    <string name="sens_high">Alta</string>
     <plurals name="items">
         <item quantity="one">%d elemento</item>
         <item quantity="other">%d elementi</item>

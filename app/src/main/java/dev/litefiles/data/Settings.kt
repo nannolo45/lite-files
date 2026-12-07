@@ -51,6 +51,13 @@ enum class GestureTrigger(@StringRes val label: Int) {
     BROWSE_LONG_PRESS(R.string.g_browse_long),
 }
 
+/** How easily gestures fire: swipe distance (dp), how straight it must be, pull distance (dp). */
+enum class GestureSensitivity(@StringRes val label: Int, val swipeDp: Int, val straightness: Float, val pullDp: Int) {
+    LOW(R.string.sens_low, 160, 2.5f, 200),
+    MEDIUM(R.string.sens_medium, 120, 2f, 150),
+    HIGH(R.string.sens_high, 80, 1.5f, 100),
+}
+
 /** What a gesture does. */
 enum class GestureAction(@StringRes val label: Int) {
     NONE(R.string.ga_none),
@@ -158,6 +165,7 @@ data class Settings(
     val recentAll: Int = 500,
     val iconSize: IconSize = IconSize.MEDIUM,
     val gestures: Map<GestureTrigger, GestureAction> = DefaultGestures,
+    val gestureSensitivity: GestureSensitivity = GestureSensitivity.MEDIUM,
 ) {
     fun sortFor(path: String): List<SortRule> =
         folderSorts[path] ?: if (path == "#recent") listOf(SortRule(SortBy.DATE, false)) else sortChain
@@ -227,6 +235,7 @@ class SettingsStore private constructor(context: Context) {
             recentCount = prefs.getInt("recentCount", d.recentCount),
             recentAll = prefs.getInt("recentAll", d.recentAll),
             iconSize = enumOr(prefs.getString("iconSize", null), d.iconSize),
+            gestureSensitivity = enumOr(prefs.getString("gestureSensitivity", null), d.gestureSensitivity),
             gestures = d.gestures + (prefs.getString("gestures", null)?.split(',')?.mapNotNull { pair ->
                 val t = GestureTrigger.entries.firstOrNull { it.name == pair.substringBefore(':') } ?: return@mapNotNull null
                 val a = GestureAction.entries.firstOrNull { it.name == pair.substringAfter(':') } ?: return@mapNotNull null
@@ -272,6 +281,7 @@ class SettingsStore private constructor(context: Context) {
             .putInt("recentCount", s.recentCount)
             .putInt("recentAll", s.recentAll)
             .putString("iconSize", s.iconSize.name)
+            .putString("gestureSensitivity", s.gestureSensitivity.name)
             .putString("gestures", s.gestures.entries.joinToString(",") { "${it.key.name}:${it.value.name}" })
             .putString("folderColors", s.folderColors.entries.joinToString("\n") { "${it.key}\t${it.value.toString(16)}" })
             .remove("sortBy").remove("sortAsc")

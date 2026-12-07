@@ -177,7 +177,8 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
         }
     }
     val density = LocalDensity.current
-    val pullConnection = remember(settings.gestures, state.home, state.virtual, state.dir) {
+    val sens = settings.gestureSensitivity
+    val pullConnection = remember(settings.gestures, sens, state.home, state.virtual, state.dir) {
         object : NestedScrollConnection {
             var pulled = 0f
             var fired = false
@@ -185,10 +186,10 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                 if (source == NestedScrollSource.UserInput) {
                     if (available.y > 0f) {
                         pulled += available.y
-                        if (!fired && pulled > with(density) { 96.dp.toPx() }) { fired = true; runGesture(GestureTrigger.PULL_DOWN) }
+                        if (!fired && pulled > with(density) { sens.pullDp.dp.toPx() }) { fired = true; runGesture(GestureTrigger.PULL_DOWN) }
                     } else if (available.y < 0f) {
                         pulled += available.y
-                        if (!fired && pulled < -with(density) { 96.dp.toPx() }) { fired = true; runGesture(GestureTrigger.TITLE_SWIPE_UP) }
+                        if (!fired && pulled < -with(density) { sens.pullDp.dp.toPx() }) { fired = true; runGesture(GestureTrigger.TITLE_SWIPE_UP) }
                     } else if (consumed.y != 0f) pulled = 0f
                 }
                 return Offset.Zero
@@ -197,31 +198,36 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
         }
     }
     val titleGestures = Modifier
-        .pointerInput(settings.gestures, state.home, state.virtual, state.dir) {
+        .pointerInput(settings.gestures, sens, state.home, state.virtual, state.dir) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
-                val edge = 28.dp.toPx()
+                val edge = 32.dp.toPx()
                 val fromEdge = down.position.x < edge || down.position.x > size.width - edge
                 var last = down.position
+                var lastTime = down.uptimeMillis
                 var aborted = false
                 while (true) {
                     val ev = awaitPointerEvent()
                     val c = ev.changes.firstOrNull { it.id == down.id } ?: break
                     if (c.isConsumed && c.positionChanged()) aborted = true
                     last = c.position
+                    lastTime = c.uptimeMillis
                     if (!c.pressed) break
                 }
                 if (aborted) return@awaitEachGesture
+                // A swipe must be long, straight and quick (not a slow drag) to count.
+                if (lastTime - down.uptimeMillis > 600) return@awaitEachGesture
                 val d = last - down.position
-                val min = 64.dp.toPx()
+                val min = sens.swipeDp.dp.toPx()
+                val k = sens.straightness
                 when {
-                    abs(d.y) > min && abs(d.y) > abs(d.x) * 1.5f && d.y < 0 -> runGesture(GestureTrigger.TITLE_SWIPE_UP)
-                    !fromEdge && abs(d.x) > min && abs(d.x) > abs(d.y) * 1.5f ->
+                    abs(d.y) > min && abs(d.y) > abs(d.x) * k && d.y < 0 -> runGesture(GestureTrigger.TITLE_SWIPE_UP)
+                    !fromEdge && abs(d.x) > min && abs(d.x) > abs(d.y) * k ->
                         runGesture(if (d.x < 0) GestureTrigger.TITLE_SWIPE_LEFT else GestureTrigger.TITLE_SWIPE_RIGHT)
                 }
             }
         }
-        .pointerInput(settings.gestures, state.home, state.virtual, state.dir) {
+        .pointerInput(settings.gestures, sens, state.home, state.virtual, state.dir) {
             detectTapGestures(onDoubleTap = { runGesture(GestureTrigger.TITLE_DOUBLE_TAP) })
         }
 
