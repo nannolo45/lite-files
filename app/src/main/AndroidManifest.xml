@@ -80,6 +80,18 @@
             </intent-filter>
         </activity>
 
+        <!-- Lite Files as a location inside Android's own "save to / choose folder" picker -->
+        <provider
+            android:name=".data.PlacesProvider"
+            android:authorities="dev.litefiles.places"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter>
+                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+            </intent-filter>
+        </provider>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.provider"
