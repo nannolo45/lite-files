@@ -273,7 +273,6 @@ private fun SectionHeader(title: String, handle: Modifier) {
         Icon(Icons.Filled.DragHandle, null, Modifier.size(36.dp).padding(8.dp), tint = MaterialTheme.colorScheme.outline)
     }
 }
-}
 
 /** Edit mode for Home: drag sections and favorites into order, hide sections. Saved on every drop. */
 @Composable
