@@ -280,10 +280,19 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     fun selectedFiles(): List<File> = _state.value.selection.map { File(it) }
 
     // ---- search ----
-    fun setSearchActive(active: Boolean) = _state.update {
-        if (active) it.copy(searchActive = true, selection = emptySet())
-        else it.copy(searchActive = false, query = "", searchResults = null, searching = false)
-    }.also { if (!active) searchJob?.cancel() }
+    /** Set when a search is started from Home, so cancelling it returns there. */
+    var searchReturnsHome = false
+
+    fun setSearchActive(active: Boolean) {
+        _state.update {
+            if (active) it.copy(searchActive = true, selection = emptySet())
+            else it.copy(searchActive = false, query = "", searchResults = null, searching = false)
+        }
+        if (!active) {
+            searchJob?.cancel()
+            if (searchReturnsHome) { searchReturnsHome = false; goHome() }
+        }
+    }
 
     fun setQuery(q: String) {
         _state.update { it.copy(query = q) }

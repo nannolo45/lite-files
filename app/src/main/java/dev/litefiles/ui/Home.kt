@@ -337,7 +337,7 @@ fun HomeContent(
                 if (!canLongPress && !editing) Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp)) {
                     TextAction(stringResource(R.string.home_edit)) { editing = true }
                 }
-                Gap(24.dp)
+                Gap(120.dp)
             }
         }
     }

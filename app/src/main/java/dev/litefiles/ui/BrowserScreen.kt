@@ -158,6 +158,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
         when (a) {
             GestureAction.NONE -> Unit
             GestureAction.SEARCH -> {
+                vm.searchReturnsHome = state.home
                 if (state.home || state.virtual != null) vm.open(state.roots.firstOrNull()?.dir ?: Environment.getExternalStorageDirectory())
                 vm.setSearchActive(true)
             }
@@ -185,7 +186,10 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                     if (available.y > 0f) {
                         pulled += available.y
                         if (!fired && pulled > with(density) { 96.dp.toPx() }) { fired = true; runGesture(GestureTrigger.PULL_DOWN) }
-                    } else if (consumed.y < 0f) pulled = 0f
+                    } else if (available.y < 0f) {
+                        pulled += available.y
+                        if (!fired && pulled < -with(density) { 96.dp.toPx() }) { fired = true; runGesture(GestureTrigger.TITLE_SWIPE_UP) }
+                    } else if (consumed.y != 0f) pulled = 0f
                 }
                 return Offset.Zero
             }
@@ -293,6 +297,8 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
 
     ModalNavigationDrawer(
         drawerState = drawerState,
+        // The drawer's own edge swipe is off: opening it is a mappable gesture, so it never fights "swipe right".
+        gesturesEnabled = drawerState.isOpen,
         drawerContent = {
             DrawerContent(vm, state, settings, onOpenSettings, { scope.launch { drawerState.close() } }) { dir ->
                 vm.open(dir)
@@ -301,9 +307,11 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
         },
     ) {
         Scaffold(
+            // Swipes and double-taps work on the title and on any empty spot (see titleGestures).
+            modifier = titleGestures,
             containerColor = MaterialTheme.colorScheme.background,
             topBar = {
-                Column(Modifier.background(MaterialTheme.colorScheme.background).statusBarsPadding().then(titleGestures)) {
+                Column(Modifier.background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
                     val headerMode = when { selecting -> 1; state.searchActive -> 2; else -> 0 }
                     AnimatedContent(headerMode, transitionSpec = { fadeSwap(motionLevel) }, label = "header") { mode ->
                     Column {
@@ -324,6 +332,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                             bookmarked = state.dir.absolutePath in settings.bookmarks,
                             onMenu = { scope.launch { drawerState.open() } },
                             onSearch = {
+                                vm.searchReturnsHome = state.home
                                 if (!browsing) vm.open(root ?: state.roots.firstOrNull()?.dir ?: Environment.getExternalStorageDirectory())
                                 vm.setSearchActive(true)
                             },
@@ -581,7 +590,7 @@ private fun FileList(vm: BrowserViewModel, state: UiState, items: List<FileItem>
                 }?.index },
                 scrollBy = { grid.scrollBy(it) },
             )
-            LazyVerticalGrid(GridCells.Adaptive(108.dp * LocalIconScale.current), Modifier.fillMaxSize().then(gridDrag), grid, contentPadding = PaddingValues(12.dp, 8.dp, 12.dp, 24.dp)) {
+            LazyVerticalGrid(GridCells.Adaptive(108.dp * LocalIconScale.current), Modifier.fillMaxSize().then(gridDrag), grid, contentPadding = PaddingValues(12.dp, 8.dp, 12.dp, 120.dp)) {
                 items(items, key = { it.path }) { item ->
                     Box(if (motion) Modifier.animateItem(fadeInSpec = tween(ms), placementSpec = tween(ms), fadeOutSpec = tween(ms / 2)) else Modifier) {
                         FileCell(item, item.path in state.selection, settings.thumbnails, { onClick(item) }, { startDragSelect(item) })
@@ -600,7 +609,7 @@ private fun FileList(vm: BrowserViewModel, state: UiState, items: List<FileItem>
                 hit = { p -> list.layoutInfo.visibleItemsInfo.firstOrNull { info -> p.y >= info.offset && p.y < info.offset + info.size }?.index },
                 scrollBy = { list.scrollBy(it) },
             )
-            LazyColumn(Modifier.fillMaxSize().then(listDrag), list, contentPadding = PaddingValues(bottom = 24.dp)) {
+            LazyColumn(Modifier.fillMaxSize().then(listDrag), list, contentPadding = PaddingValues(bottom = 120.dp)) {
                 items(items, key = { it.path }) { item ->
                   Box(if (motion) Modifier.animateItem(fadeInSpec = tween(ms), placementSpec = tween(ms), fadeOutSpec = tween(ms / 2)) else Modifier) {
                     FileRow(
