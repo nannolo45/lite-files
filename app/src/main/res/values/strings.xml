@@ -283,6 +283,9 @@
     <string name="sens_low">Low</string>
     <string name="sens_medium">Medium</string>
     <string name="sens_high">High</string>
+    <string name="tutorial">Tutorial</string>
+    <string name="tutorial_sub">How to use PFM, with screenshots (opens in your browser)</string>
+    <string name="sum_about">Version, tutorial</string>
     <plurals name="items">
         <item quantity="one">%d item</item>
         <item quantity="other">%d items</item>

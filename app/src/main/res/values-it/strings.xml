@@ -282,6 +282,9 @@
     <string name="sens_low">Bassa</string>
     <string name="sens_medium">Media</string>
     <string name="sens_high">Alta</string>
+    <string name="tutorial">Guida</string>
+    <string name="tutorial_sub">Come usare PFM, con screenshot (si apre nel browser)</string>
+    <string name="sum_about">Versione, guida</string>
     <plurals name="items">
         <item quantity="one">%d elemento</item>
         <item quantity="other">%d elementi</item>

@@ -1,0 +1,128 @@
+# PFM tutorial
+
+PFM (Plain Files Manager) is a fast, plain file manager for Android 8.0 and newer. It has no ads, no trackers and no internet permission. This page walks through everything it can do.
+
+- [Install and first start](#install-and-first-start)
+- [Home](#home)
+- [Rearranging Home](#rearranging-home)
+- [Browsing folders](#browsing-folders)
+- [Sorting and views](#sorting-and-views)
+- [Selecting files](#selecting-files)
+- [Favorites and folder colors](#favorites-and-folder-colors)
+- [Zip files](#zip-files)
+- [Trash](#trash)
+- [Gestures](#gestures)
+- [Settings](#settings)
+- [Making PFM the default](#making-pfm-the-default)
+
+## Install and first start
+
+1. Download the latest `PFM-x.y.z.apk` from [Releases](https://github.com/nannolo45/lite-files/releases) and open it on your phone.
+2. On first start PFM asks for **All files access**. This lets it browse, copy, move and delete files anywhere on your phone. Nothing leaves your device.
+3. Updates install over the top and keep your settings.
+
+## Home
+
+<img src="img/home.jpg" width="300" align="right" alt="Home screen">
+
+Home is the start screen. Each part is a section with its own title, separated by a thick line:
+
+- **Favorites**: your pinned folders. Tap one to open it.
+- **Storage**: used and free space for internal storage and the SD card. Tap to browse it.
+- **Categories**: Images, Videos, Audio, Docs, Downloads, Archives, APKs and Large files, collected from the whole phone.
+- **Recent files**: the latest files on your phone. **All →** opens the full list, which you can sort like any folder.
+- **Trash**: files you deleted, kept for the number of days you choose.
+
+The black bar at the bottom switches between **Home**, **Browse** and **Settings**.
+
+<br clear="right">
+
+## Rearranging Home
+
+Home works like a phone launcher:
+
+1. **Long-press** anything on Home. A black **Rearranging Home** bar appears and the tiles start to wiggle.
+2. You can now let go. To move a tile (a favorite or a category), hold it for a moment and drag it. The other tiles slide out of the way.
+3. To move a whole section, hold its **title** and drag it up or down.
+4. Tap **Hide** on a section title to hide it, and **Show** to bring it back.
+5. Tap **Done**, or press Back, when you are finished.
+
+Everything is saved as soon as you drop it. If you would rather not use long-press, turn off **Settings > Home > Long-press to rearrange**. An **Edit home** link then appears at the bottom of Home instead. The same place lets you change how long the long-press takes.
+
+## Browsing folders
+
+- The big title is the folder you are in. The path above it (the breadcrumbs) can be tapped to jump back to any parent folder.
+- **+** creates a new folder or file. PFM scrolls to the new item.
+- **⋮** has show/hide hidden files, add to favorites, folder color and refresh.
+- The side menu (☰) lists storage, common places, your favorites, Trash and Settings.
+- Folders refresh by themselves when something changes, such as a finished download.
+
+## Sorting and views
+
+Under the title there are two columns:
+
+- **SORT** shows the current order. Tap it to open the sort sheet. You can chain rules, for example *Date, newest first*, then *Name, A to Z*. Use **+ field** to add a rule and the arrows to reorder.
+- At the bottom of the sheet choose **Remember for: All folders**, or **Only “this folder”** to give one folder its own order. PFM always remembers your choice.
+- **VIEW** switches between **List** and **Grid**.
+
+Categories, Recent files and Trash have the same SORT and VIEW options, and each remembers its own order.
+
+## Selecting files
+
+- **Long-press** a file or folder to select it. Keep your finger down and **slide over other items** to select them too. The list scrolls when you reach the edge.
+- Tap more items to add or remove them. The select-all button selects everything.
+- The bottom bar shows the main actions: **Copy to, Move to, Favorite, Share, Delete**. The rest (Zip, Cut, Copy, Rename, Open with, Color, Info) are in **⋮**.
+- You can choose which actions go in the bar and in which order: **Settings > Selection actions**. Drag ≡ to move an action above or below the line.
+
+## Favorites and folder colors
+
+- To add a folder to favorites, select it and tap **Favorite**, or open it and choose **⋮ > Add to favorites**. Favorites appear at the top of Home and in the side menu.
+- Any folder can have a color, whether or not it is a favorite: **⋮ > Folder color…**. The color shows on its icon everywhere.
+
+## Zip files
+
+- Tap a `.zip` file to **extract** it, either into a new folder or right where it is.
+- Select files and choose **Zip** to compress them.
+- Zip files opened from other apps (for example a download) can be extracted too.
+
+## Trash
+
+Deleted files go to the Trash first, if it is on in **Settings > Files**. From the Trash you can **Restore** files or **Delete forever**. Trash is emptied automatically after 7, 14, 30 or 90 days, or never.
+
+## Gestures
+
+**Settings > Gestures** lets you give an action to each gesture:
+
+| Gesture | Default |
+| --- | --- |
+| Pull down at the top of a list | Search |
+| Swipe up (on the title, an empty spot, or at the end of a list) | Sort |
+| Swipe left | Nothing |
+| Swipe right | Go up a folder |
+| Double-tap an empty spot | Switch list / grid |
+| Long-press Browse | Jump to a favorite |
+
+Actions include search, go up, Home, new folder, sort, list/grid, hidden files, refresh, select all, Trash, jump to a favorite, the side menu and Settings. Swipes work on the title and on empty space (every list ends with some), and side swipes that start at the very edge of the screen are ignored so the system Back gesture keeps working. **Sensitivity** makes gestures harder (Low) or easier (High) to trigger.
+
+## Settings
+
+<img src="img/settings.jpg" width="300" align="right" alt="Settings">
+
+Settings are grouped. Tap a group to open it; only one is open at a time.
+
+- **Appearance**: theme, pure black, accent color, whether the app icon follows the accent, animations (Normal, Subtle, Off), compact rows, grid view.
+- **Icons and buttons**: file icon style (Minimal, Detailed, Solid), icon size, bottom bar buttons (Icons, Icons + labels, Labels), thumbnails for lists and Recent files.
+- **Home**: long-press to rearrange and its duration, which sections are shown, how many recent files Home and the full list show.
+- **Gestures**: see above.
+- **Selection actions**: bottom bar and ⋮ menu.
+- **Files**: hidden files, folders first, confirm delete, trash.
+- **Language**: system, English or Italiano.
+- **Default app** and **About** (with a link to this page).
+
+<br clear="right">
+
+## Making PFM the default
+
+- **Settings > Default app** opens a folder so you can pick PFM and tap **Always**. PFM then opens folder links, “View downloads” and zip files.
+- ColorOS keeps its own Files app. You can hide or disable it from its app info page.
+- Android’s own “Save to” and “Choose folder” screens can’t be replaced by any app, but PFM appears inside them: open the side menu of that screen and pick **PFM** to reach your favorites and common folders.

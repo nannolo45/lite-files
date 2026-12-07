@@ -1,11 +1,13 @@
-# Lite Files
+# PFM (Plain Files Manager)
+
+**[Read the tutorial](docs/TUTORIAL.md)**
 
 A fast, lightweight, customizable file manager for Android (8.0+), built with Kotlin and Jetpack Compose.
 
 - Browse with breadcrumbs, list or grid view, thumbnails for photos and videos
 - Copy, move, rename, delete, new folder/file, share, open with, properties
 - Search inside the current folder, sort by name/date/size/type, hidden files toggle
-- Bookmarks, storage usage, quick links (Downloads, Camera, Documents…)
+- Favorites with folder colors, storage usage, quick links (Downloads, Camera, Documents…)
 - Themes: system/light/dark, pure black, wallpaper colors or a custom accent
 - Can be set as the default for opening folders and as a file picker for other apps
 - No ads, no trackers, no internet permission

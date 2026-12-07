@@ -74,6 +74,8 @@ import dev.litefiles.data.Settings
 import dev.litefiles.data.ThemeMode
 import dev.litefiles.ui.theme.AccentChoices
 
+const val TUTORIAL_URL = "https://github.com/nannolo45/lite-files/blob/main/docs/TUTORIAL.md"
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
@@ -296,12 +298,19 @@ fun SettingsScreen(
             }
             Hairline()
         }
-        Group(7, Icons.Outlined.Info, stringResource(R.string.sec_about), "PFM $version", open) {
+        Group(7, Icons.Outlined.Info, stringResource(R.string.sec_about), stringResource(R.string.sum_about), open) {
             Text(
                 "PFM $version · Plain Files Manager\n" + stringResource(R.string.about_body),
                 Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Hairline()
+            // Opens in the browser: PFM itself has no internet permission.
+            ListRow(stringResource(R.string.tutorial), stringResource(R.string.tutorial_sub), onClick = {
+                runCatching {
+                    ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(TUTORIAL_URL)))
+                }
+            }) { Text("→", style = MaterialTheme.typography.titleLarge) }
         }
         Gap(32.dp)
     }
