@@ -45,6 +45,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.text.style.TextOverflow
 import dev.litefiles.data.ButtonStyle
 import dev.litefiles.data.SelAction
+import dev.litefiles.data.IconSize
+import dev.litefiles.data.GestureAction
+import dev.litefiles.data.GestureTrigger
+import dev.litefiles.data.DefaultGestures
+import androidx.compose.material.icons.outlined.Swipe
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.CheckBox
 import androidx.compose.material.icons.outlined.Folder
@@ -125,7 +136,6 @@ fun SettingsScreen(
             Hairline()
             Toggle(stringResource(R.string.compact), stringResource(R.string.compact_sub), s.compactRows) { v -> update { it.copy(compactRows = v) } }
             Toggle(stringResource(R.string.grid_view), stringResource(R.string.grid_view_sub), s.gridView) { v -> update { it.copy(gridView = v) } }
-            Toggle(stringResource(R.string.thumbs), stringResource(R.string.thumbs_sub), s.thumbnails) { v -> update { it.copy(thumbnails = v) } }
         }
         Group(1, Icons.Outlined.Apps, stringResource(R.string.sec_icons), stringResource(R.string.sum_icons), open) {
             Choice(
@@ -135,14 +145,28 @@ fun SettingsScreen(
             ) { v -> update { it.copy(iconStyle = v) } }
             Row(Modifier.padding(start = 20.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(FileKind.FOLDER, FileKind.IMAGE, FileKind.VIDEO, FileKind.AUDIO, FileKind.PDF, FileKind.ARCHIVE, FileKind.APK, FileKind.DOC)
-                    .forEach { k -> KindIcon(k, kindColor(k), 32.dp, s.iconStyle) }
+                    .forEach { k -> KindIcon(k, kindColor(k), 32.dp * s.iconSize.scale, s.iconStyle) }
             }
+            Choice(
+                stringResource(R.string.icon_size),
+                IconSize.entries.map { it to it.label },
+                s.iconSize,
+            ) { v -> update { it.copy(iconSize = v) } }
             Hairline()
             Choice(
                 stringResource(R.string.buttons),
                 ButtonStyle.entries.map { it to it.label },
                 s.buttonStyle,
             ) { v -> update { it.copy(buttonStyle = v) } }
+            Hairline()
+            Caption(stringResource(R.string.thumbnails_caption), Modifier.padding(start = 20.dp, top = 20.dp, bottom = 4.dp))
+                Toggle(stringResource(R.string.thumbs), stringResource(R.string.thumbs_sub), s.thumbnails) { v -> update { it.copy(thumbnails = v) } }
+            Toggle(stringResource(R.string.recent_thumbs), stringResource(R.string.recent_thumbs_sub), s.recentThumbs) { v -> update { it.copy(recentThumbs = v) } }
+            Choice(
+                stringResource(R.string.recent_size),
+                listOf(84 to R.string.size_small, 112 to R.string.size_medium, 148 to R.string.size_large),
+                s.recentSize,
+            ) { v -> update { it.copy(recentSize = v) } }
             Hairline()
         }
         Group(2, Icons.Outlined.Home, stringResource(R.string.sec_home), stringResource(R.string.sum_home), open) {
@@ -165,18 +189,47 @@ fun SettingsScreen(
                 }
             }
             Caption(stringResource(R.string.section_recent), Modifier.padding(start = 20.dp, top = 20.dp, bottom = 4.dp))
-            Toggle(stringResource(R.string.recent_thumbs), stringResource(R.string.recent_thumbs_sub), s.recentThumbs) { v -> update { it.copy(recentThumbs = v) } }
-            Choice(
-                stringResource(R.string.recent_size),
-                listOf(84 to R.string.size_small, 112 to R.string.size_medium, 148 to R.string.size_large),
-                s.recentSize,
-            ) { v -> update { it.copy(recentSize = v) } }
             Choice(
                 stringResource(R.string.recent_count),
                 listOf(6 to null, 12 to null, 24 to null, 48 to null),
                 s.recentCount,
             ) { v -> update { it.copy(recentCount = v) } }
+            Choice(
+                stringResource(R.string.recent_all),
+                listOf(100 to null, 250 to null, 500 to null, 1000 to null, 2000 to null),
+                s.recentAll,
+            ) { v -> update { it.copy(recentAll = v) } }
             Hairline()
+        }
+        Group(9, Icons.Outlined.Swipe, stringResource(R.string.sec_gestures), stringResource(R.string.sum_gestures), open) {
+            Text(
+                stringResource(R.string.gestures_hint), Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            GestureTrigger.entries.forEach { t ->
+                var menu by remember { mutableStateOf(false) }
+                val current = s.gestures[t] ?: GestureAction.NONE
+                Box {
+                    ListRow(stringResource(t.label), stringResource(current.label), onClick = { menu = true }) {
+                        Text("▾", style = MaterialTheme.typography.titleLarge)
+                    }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = RectangleShape) {
+                        GestureAction.entries.forEach { a ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        stringResource(a.label), style = MaterialTheme.typography.bodyLarge,
+                                        color = if (a == current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground,
+                                    )
+                                },
+                                onClick = { menu = false; update { it.copy(gestures = it.gestures + (t to a)) } },
+                            )
+                        }
+                    }
+                }
+                Hairline()
+            }
+            TextAction(stringResource(R.string.reset), modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp)) { update { it.copy(gestures = DefaultGestures) } }
         }
         Group(3, Icons.Outlined.CheckBox, stringResource(R.string.sec_selection), stringResource(R.string.sum_selection), open) {
             Text(

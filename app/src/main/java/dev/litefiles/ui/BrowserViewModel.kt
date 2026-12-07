@@ -119,7 +119,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     fun openRecent() {
         _state.update { it.copy(home = false, virtual = Virtual.Recent, virtualItems = null, selection = emptySet(), loading = true) }
         viewModelScope.launch {
-            val items = withContext(Dispatchers.IO) { Library.recent(getApplication(), 500) }
+            val items = withContext(Dispatchers.IO) { Library.recent(getApplication(), store.state.value.recentAll) }
             if (_state.value.virtual == Virtual.Recent) _state.update { it.copy(virtualItems = items, loading = false) }
         }
     }

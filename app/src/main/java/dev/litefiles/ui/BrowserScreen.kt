@@ -84,6 +84,20 @@ import dev.litefiles.data.FileItem
 import dev.litefiles.data.FileKind
 import dev.litefiles.data.IconStyle
 import dev.litefiles.data.SelAction
+import dev.litefiles.data.GestureAction
+import dev.litefiles.data.GestureTrigger
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.Velocity
+import kotlin.math.abs
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.geometry.Offset
@@ -113,6 +127,7 @@ private sealed interface DialogState {
     data class Zip(val files: List<File>) : DialogState
     data object EmptyTrash : DialogState
     data class FolderColor(val dir: File) : DialogState
+    data object Favorites : DialogState
 }
 
 @Composable
@@ -133,6 +148,79 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
     val isTrash = state.virtual == Virtual.TrashBin
     val motion = LocalMotion.current
     val motionLevel = LocalMotionLevel.current
+    // ---- gestures ----
+    val haptics = LocalHapticFeedback.current
+    fun runGesture(t: GestureTrigger) {
+        val a = settings.gestures[t] ?: GestureAction.NONE
+        if (a == GestureAction.NONE) return
+        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        val inList = !state.home
+        when (a) {
+            GestureAction.NONE -> Unit
+            GestureAction.SEARCH -> {
+                if (state.home || state.virtual != null) vm.open(state.roots.firstOrNull()?.dir ?: Environment.getExternalStorageDirectory())
+                vm.setSearchActive(true)
+            }
+            GestureAction.UP -> if (state.virtual != null) vm.closeVirtual() else if (!state.home) vm.up()
+            GestureAction.HOME -> vm.goHome()
+            GestureAction.NEW_FOLDER -> if (inList && state.virtual == null) dialog = DialogState.NewFolder
+            GestureAction.SORT -> if (inList) dialog = DialogState.Sort
+            GestureAction.TOGGLE_VIEW -> vm.updateSettings { it.copy(gridView = !it.gridView) }
+            GestureAction.SHOW_HIDDEN -> vm.updateSettings { it.copy(showHidden = !it.showHidden) }
+            GestureAction.REFRESH -> vm.refresh()
+            GestureAction.SELECT_ALL -> if (inList) vm.selectAll()
+            GestureAction.TRASH -> vm.openTrash()
+            GestureAction.FAVORITE -> dialog = DialogState.Favorites
+            GestureAction.MENU -> scope.launch { drawerState.open() }
+            GestureAction.SETTINGS -> onOpenSettings()
+        }
+    }
+    val density = LocalDensity.current
+    val pullConnection = remember(settings.gestures, state.home, state.virtual, state.dir) {
+        object : NestedScrollConnection {
+            var pulled = 0f
+            var fired = false
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput) {
+                    if (available.y > 0f) {
+                        pulled += available.y
+                        if (!fired && pulled > with(density) { 96.dp.toPx() }) { fired = true; runGesture(GestureTrigger.PULL_DOWN) }
+                    } else if (consumed.y < 0f) pulled = 0f
+                }
+                return Offset.Zero
+            }
+            override suspend fun onPreFling(available: Velocity): Velocity { pulled = 0f; fired = false; return Velocity.Zero }
+        }
+    }
+    val titleGestures = Modifier
+        .pointerInput(settings.gestures, state.home, state.virtual, state.dir) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                val edge = 28.dp.toPx()
+                val fromEdge = down.position.x < edge || down.position.x > size.width - edge
+                var last = down.position
+                var aborted = false
+                while (true) {
+                    val ev = awaitPointerEvent()
+                    val c = ev.changes.firstOrNull { it.id == down.id } ?: break
+                    if (c.isConsumed && c.positionChanged()) aborted = true
+                    last = c.position
+                    if (!c.pressed) break
+                }
+                if (aborted) return@awaitEachGesture
+                val d = last - down.position
+                val min = 64.dp.toPx()
+                when {
+                    abs(d.y) > min && abs(d.y) > abs(d.x) * 1.5f && d.y < 0 -> runGesture(GestureTrigger.TITLE_SWIPE_UP)
+                    !fromEdge && abs(d.x) > min && abs(d.x) > abs(d.y) * 1.5f ->
+                        runGesture(if (d.x < 0) GestureTrigger.TITLE_SWIPE_LEFT else GestureTrigger.TITLE_SWIPE_RIGHT)
+                }
+            }
+        }
+        .pointerInput(settings.gestures, state.home, state.virtual, state.dir) {
+            detectTapGestures(onDoubleTap = { runGesture(GestureTrigger.TITLE_DOUBLE_TAP) })
+        }
+
     // ---- selection actions ----
     val selFiles = remember(state.selection) { state.selection.map { File(it) } }
     val single = selFiles.singleOrNull()
@@ -215,7 +303,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             topBar = {
-                Column(Modifier.background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
+                Column(Modifier.background(MaterialTheme.colorScheme.background).statusBarsPadding().then(titleGestures)) {
                     val headerMode = when { selecting -> 1; state.searchActive -> 2; else -> 0 }
                     AnimatedContent(headerMode, transitionSpec = { fadeSwap(motionLevel) }, label = "header") { mode ->
                     Column {
@@ -323,7 +411,10 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                             }
                         if (!vm.pickMode) BlackBar {
                             BarCell(stringResource(R.string.nav_home), Icons.Outlined.Home, selected = state.home, onClick = vm::goHome)
-                            BarCell(stringResource(R.string.nav_browse), Icons.Outlined.Folder, selected = !state.home) { if (inVirtual || state.home) vm.browse() }
+                            BarCell(
+                                stringResource(R.string.nav_browse), Icons.Outlined.Folder, selected = !state.home,
+                                onLongClick = if (settings.gestures[GestureTrigger.BROWSE_LONG_PRESS] != GestureAction.NONE) ({ runGesture(GestureTrigger.BROWSE_LONG_PRESS) }) else null,
+                            ) { if (inVirtual || state.home) vm.browse() }
                             BarCell(stringResource(R.string.nav_settings), Icons.Outlined.Settings, onClick = onOpenSettings)
                         }
                     }
@@ -336,7 +427,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                 state.virtualItems?.sortedWith(FileOps.comparator(sortChain, settings.foldersFirst))
             }
             val items = state.searchResults ?: virtualSorted ?: state.items
-            Box(Modifier.fillMaxSize().padding(pad)) {
+            Box(Modifier.fillMaxSize().padding(pad).nestedScroll(pullConnection)) {
                 when {
                     state.home && !state.searchActive -> HomeContent(
                         state = state,
@@ -380,6 +471,22 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
             vm.emptyTrash(); dialog = null
         }
         is DialogState.Properties -> PropertiesDialog(d.files) { dialog = null }
+        DialogState.Favorites -> SwissDialog(stringResource(R.string.choose_favorite), { dialog = null }, confirm = null) {
+            Column {
+                if (settings.bookmarks.isEmpty()) Text(stringResource(R.string.no_favorites), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                settings.bookmarks.forEach { p ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable { dialog = null; vm.open(File(p)) }.padding(vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        KindIcon(FileKind.FOLDER, settings.folderColors[p]?.let { Color(it) } ?: MaterialTheme.colorScheme.onBackground, 32.dp)
+                        HSpace(12.dp)
+                        Text(File(p).name.ifEmpty { "/" }, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Hairline()
+                }
+            }
+        }
         is DialogState.FolderColor -> FolderColorDialog(d.dir.name.ifEmpty { "/" }, settings.folderColors[d.dir.absolutePath], { dialog = null }) {
             vm.setFolderColor(d.dir, it)
             vm.clearSelection()
@@ -474,7 +581,7 @@ private fun FileList(vm: BrowserViewModel, state: UiState, items: List<FileItem>
                 }?.index },
                 scrollBy = { grid.scrollBy(it) },
             )
-            LazyVerticalGrid(GridCells.Adaptive(108.dp), Modifier.fillMaxSize().then(gridDrag), grid, contentPadding = PaddingValues(12.dp, 8.dp, 12.dp, 24.dp)) {
+            LazyVerticalGrid(GridCells.Adaptive(108.dp * LocalIconScale.current), Modifier.fillMaxSize().then(gridDrag), grid, contentPadding = PaddingValues(12.dp, 8.dp, 12.dp, 24.dp)) {
                 items(items, key = { it.path }) { item ->
                     Box(if (motion) Modifier.animateItem(fadeInSpec = tween(ms), placementSpec = tween(ms), fadeOutSpec = tween(ms / 2)) else Modifier) {
                         FileCell(item, item.path in state.selection, settings.thumbnails, { onClick(item) }, { startDragSelect(item) })

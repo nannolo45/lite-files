@@ -1,8 +1,11 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
 package dev.litefiles.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -147,6 +150,7 @@ fun RowScope.BarCell(
     selected: Boolean = false,
     color: Color = Color.White,
     enabled: Boolean = true,
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val style = LocalButtonStyle.current
@@ -160,7 +164,7 @@ fun RowScope.BarCell(
     Box(
         Modifier.weight(1f).fillMaxHeight()
             .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
-            .clickable(enabled = enabled, role = Role.Button, onClickLabel = text, onClick = onClick),
+            .combinedClickable(enabled = enabled, role = Role.Button, onClickLabel = text, onLongClick = onLongClick, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {

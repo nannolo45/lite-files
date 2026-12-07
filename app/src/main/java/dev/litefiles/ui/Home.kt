@@ -114,8 +114,8 @@ private fun categoryKind(c: Category): FileKind = when (c) {
 
 @Composable
 private fun CategoryIcon(c: Category) {
-    if (c == Category.DOWNLOADS) GlyphIcon(Icons.Outlined.Download, Icons.Filled.Download, categoryColor(c), 32.dp)
-    else KindIcon(categoryKind(c), categoryColor(c), 32.dp)
+    if (c == Category.DOWNLOADS) GlyphIcon(Icons.Outlined.Download, Icons.Filled.Download, categoryColor(c), 32.dp * LocalIconScale.current)
+    else KindIcon(categoryKind(c), categoryColor(c), 32.dp * LocalIconScale.current)
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -255,7 +255,7 @@ fun HomeContent(
                                     onClick = onBookmark,
                                 ) { p ->
                                     Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        KindIcon(FileKind.FOLDER, settings.folderColors[p]?.let { Color(it) } ?: scheme.onBackground, 32.dp)
+                                        KindIcon(FileKind.FOLDER, settings.folderColors[p]?.let { Color(it) } ?: scheme.onBackground, 32.dp * LocalIconScale.current)
                                         HSpace(12.dp)
                                         Text(
                                             File(p).name.ifEmpty { "/" }, style = MaterialTheme.typography.titleSmall,

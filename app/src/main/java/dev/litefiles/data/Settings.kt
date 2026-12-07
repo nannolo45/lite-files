@@ -34,6 +34,50 @@ enum class ButtonStyle(@StringRes val label: Int) {
     LABELS(R.string.buttons_labels),
 }
 
+/** Icon size: scales file icons in lists, grids and on Home. */
+enum class IconSize(@StringRes val label: Int, val scale: Float) {
+    SMALL(R.string.size_small, 0.8f),
+    MEDIUM(R.string.size_medium, 1f),
+    LARGE(R.string.size_large, 1.25f),
+}
+
+/** Where a gesture is made. */
+enum class GestureTrigger(@StringRes val label: Int) {
+    PULL_DOWN(R.string.g_pull_down),
+    TITLE_SWIPE_UP(R.string.g_title_up),
+    TITLE_SWIPE_LEFT(R.string.g_swipe_left),
+    TITLE_SWIPE_RIGHT(R.string.g_swipe_right),
+    TITLE_DOUBLE_TAP(R.string.g_title_double),
+    BROWSE_LONG_PRESS(R.string.g_browse_long),
+}
+
+/** What a gesture does. */
+enum class GestureAction(@StringRes val label: Int) {
+    NONE(R.string.ga_none),
+    SEARCH(R.string.search),
+    UP(R.string.ga_up),
+    HOME(R.string.nav_home),
+    NEW_FOLDER(R.string.menu_new_folder),
+    SORT(R.string.label_sort),
+    TOGGLE_VIEW(R.string.ga_toggle_view),
+    SHOW_HIDDEN(R.string.ga_show_hidden),
+    REFRESH(R.string.menu_refresh),
+    SELECT_ALL(R.string.select_all),
+    TRASH(R.string.trash),
+    FAVORITE(R.string.ga_favorite),
+    MENU(R.string.ga_menu),
+    SETTINGS(R.string.nav_settings),
+}
+
+val DefaultGestures: Map<GestureTrigger, GestureAction> = mapOf(
+    GestureTrigger.PULL_DOWN to GestureAction.SEARCH,
+    GestureTrigger.TITLE_SWIPE_UP to GestureAction.SORT,
+    GestureTrigger.TITLE_SWIPE_LEFT to GestureAction.NONE,
+    GestureTrigger.TITLE_SWIPE_RIGHT to GestureAction.UP,
+    GestureTrigger.TITLE_DOUBLE_TAP to GestureAction.TOGGLE_VIEW,
+    GestureTrigger.BROWSE_LONG_PRESS to GestureAction.FAVORITE,
+)
+
 /** Blocks on the Home screen, in the user's order. */
 enum class HomeSection(@StringRes val label: Int) {
     PINNED(R.string.section_bookmarks),
@@ -110,6 +154,10 @@ data class Settings(
     val recentThumbs: Boolean = true,
     val recentSize: Int = 112,
     val recentCount: Int = 12,
+    /** How many files the full Recent list shows. */
+    val recentAll: Int = 500,
+    val iconSize: IconSize = IconSize.MEDIUM,
+    val gestures: Map<GestureTrigger, GestureAction> = DefaultGestures,
 ) {
     fun sortFor(path: String): List<SortRule> =
         folderSorts[path] ?: if (path == "#recent") listOf(SortRule(SortBy.DATE, false)) else sortChain
@@ -177,6 +225,13 @@ class SettingsStore private constructor(context: Context) {
             recentThumbs = prefs.getBoolean("recentThumbs", d.recentThumbs),
             recentSize = prefs.getInt("recentSize", d.recentSize),
             recentCount = prefs.getInt("recentCount", d.recentCount),
+            recentAll = prefs.getInt("recentAll", d.recentAll),
+            iconSize = enumOr(prefs.getString("iconSize", null), d.iconSize),
+            gestures = d.gestures + (prefs.getString("gestures", null)?.split(',')?.mapNotNull { pair ->
+                val t = GestureTrigger.entries.firstOrNull { it.name == pair.substringBefore(':') } ?: return@mapNotNull null
+                val a = GestureAction.entries.firstOrNull { it.name == pair.substringAfter(':') } ?: return@mapNotNull null
+                t to a
+            }?.toMap() ?: emptyMap()),
         )
     }
 
@@ -215,6 +270,9 @@ class SettingsStore private constructor(context: Context) {
             .putBoolean("recentThumbs", s.recentThumbs)
             .putInt("recentSize", s.recentSize)
             .putInt("recentCount", s.recentCount)
+            .putInt("recentAll", s.recentAll)
+            .putString("iconSize", s.iconSize.name)
+            .putString("gestures", s.gestures.entries.joinToString(",") { "${it.key.name}:${it.value.name}" })
             .putString("folderColors", s.folderColors.entries.joinToString("\n") { "${it.key}\t${it.value.toString(16)}" })
             .remove("sortBy").remove("sortAsc")
             .commit()

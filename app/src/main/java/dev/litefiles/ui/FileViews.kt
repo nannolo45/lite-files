@@ -87,6 +87,9 @@ fun kindColor(kind: FileKind): Color = when (kind) {
 val LocalIconStyle = staticCompositionLocalOf { IconStyle.DETAILED }
 val LocalFolderColors = compositionLocalOf { emptyMap<String, Long>() }
 
+/** Icon size multiplier from Settings (Small 0.8, Medium 1, Large 1.25). */
+val LocalIconScale = staticCompositionLocalOf { 1f }
+
 @Suppress("DEPRECATION")
 fun kindIcon(kind: FileKind, filled: Boolean): ImageVector = when (kind) {
     FileKind.FOLDER -> Icons.Filled.Folder
@@ -142,7 +145,7 @@ fun BigKindIcon(item: FileItem) {
     if (LocalIconStyle.current == IconStyle.MINIMAL) {
         Text(typeTag(item), color = color, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
     } else Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(kindIcon(kind, filled = kind == FileKind.FOLDER || LocalIconStyle.current == IconStyle.SOLID), null, Modifier.size(48.dp), tint = color)
+        Icon(kindIcon(kind, filled = kind == FileKind.FOLDER || LocalIconStyle.current == IconStyle.SOLID), null, Modifier.size(48.dp * LocalIconScale.current), tint = color)
         if (!item.isDir) Text(typeTag(item), color = color, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
     }
 }
@@ -208,9 +211,10 @@ fun FileRow(
                 .alpha(if (item.hidden) 0.55f else 1f),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (selected) Box(Modifier.size(if (compact) 28.dp else 36.dp), contentAlignment = Alignment.Center) {
+            val box = (if (compact) 28.dp else 36.dp) * LocalIconScale.current
+            if (selected) Box(Modifier.size(box), contentAlignment = Alignment.Center) {
                 Icon(Icons.Filled.Check, null, Modifier.size(20.dp), tint = scheme.primary)
-            } else FileMarker(item, if (compact) 28.dp else 36.dp, thumbnails)
+            } else FileMarker(item, box, thumbnails)
             Box(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
