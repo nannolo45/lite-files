@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.res.stringResource
 import dev.litefiles.R
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -61,12 +62,15 @@ fun App(vm: BrowserViewModel, activity: MainActivity) {
 
     LiteFilesTheme(settings) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-          CompositionLocalProvider(LocalIconStyle provides settings.iconStyle, LocalFolderColors provides settings.folderColors) {
+          val motion = settings.animations && !remember(granted, showSettings) { systemReducedMotion(activity) }
+          CompositionLocalProvider(LocalIconStyle provides settings.iconStyle, LocalFolderColors provides settings.folderColors, LocalMotion provides motion) {
             when {
                 !granted -> PermissionScreen(activity) { granted = activity.hasStoragePermission() }
                 showSettings -> {
                     BackHandler { showSettings = false }
-                    SettingsScreen(settings, vm::updateSettings, activity::requestDefault, activity::applyLanguage) { showSettings = false }
+                    Box(Modifier.enterOnChange(Unit)) {
+                        SettingsScreen(settings, vm::updateSettings, activity::requestDefault, activity::applyLanguage) { showSettings = false }
+                    }
                 }
                 else -> BrowserScreen(vm, activity, settings, onOpenSettings = { showSettings = true })
             }

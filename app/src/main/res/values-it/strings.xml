@@ -206,9 +206,11 @@
     <string name="color_none">Nessun colore</string>
     <string name="home_arrange">Organizza la home</string>
     <string name="arrange_sections">Sezioni</string>
-    <string name="arrange_hint">Trascina ≡ per riordinare. Togli la spunta per nascondere.</string>
+    <string name="arrange_hint">Trascina ≡ per riordinare. Togli la spunta per nascondere. Nella home puoi anche tenere premuto un riquadro e trascinarlo.</string>
     <string name="arrange_pins">Ordine dei preferiti</string>
     <string name="arrange_no_pins">Aggiungi cartelle ai preferiti dal loro menu ⋮ per fissarle qui.</string>
+    <string name="animations">Animazioni</string>
+    <string name="animations_sub">Movimenti brevi e discreti. Sempre spente se il telefono ha le animazioni disattivate.</string>
     <plurals name="items">
         <item quantity="one">%d elemento</item>
         <item quantity="other">%d elementi</item>

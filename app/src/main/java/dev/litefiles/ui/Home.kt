@@ -38,6 +38,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.zIndex
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.LaunchedEffect
 import dev.litefiles.data.HomeSection
 import dev.litefiles.data.Settings
 import androidx.compose.material.icons.filled.Download
@@ -112,29 +116,25 @@ fun HomeContent(
         return
     }
     val scheme = MaterialTheme.colorScheme
+    val motion = LocalMotion.current
     val thumbnails = settings.thumbnails
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    Column(Modifier.fillMaxSize().enterOnChange(Unit).verticalScroll(rememberScrollState())) {
         settings.homeOrder.filter { it !in settings.homeHidden }.forEach { section ->
             when (section) {
                 HomeSection.PINNED -> if (settings.bookmarks.isNotEmpty()) {
-                    settings.bookmarks.chunked(2).forEach { pair ->
-                        Row(Modifier.fillMaxWidth()) {
-                            pair.forEach { p ->
-                                Row(
-                                    Modifier.weight(1f).clickable { onBookmark(p) }.padding(horizontal = 20.dp, vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    KindIcon(FileKind.FOLDER, settings.folderColors[p]?.let { Color(it) } ?: scheme.onBackground, 32.dp)
-                                    HSpace(12.dp)
-                                    Text(
-                                        File(p).name.ifEmpty { "/" }, style = MaterialTheme.typography.titleSmall,
-                                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
-                            if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    ReorderGrid(
+                        settings.bookmarks, key = { it },
+                        onMove = { order -> update { it.copy(bookmarks = order) } },
+                        onClick = onBookmark,
+                    ) { p ->
+                        Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                            KindIcon(FileKind.FOLDER, settings.folderColors[p]?.let { Color(it) } ?: scheme.onBackground, 32.dp)
+                            HSpace(12.dp)
+                            Text(
+                                File(p).name.ifEmpty { "/" }, style = MaterialTheme.typography.titleSmall,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
                         }
-                        Hairline()
                     }
                     Rule()
                 }
@@ -151,7 +151,10 @@ fun HomeContent(
                                 style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 4.dp),
                             )
                             Gap(10.dp)
-                            val used = (1f - r.free.toFloat() / r.total).coerceIn(0f, 1f)
+                            val target = (1f - r.free.toFloat() / r.total).coerceIn(0f, 1f)
+                            val fill = remember { Animatable(if (motion) 0f else target) }
+                            LaunchedEffect(target, motion) { if (motion) fill.animateTo(target, tween(600, easing = FastOutSlowInEasing)) else fill.snapTo(target) }
+                            val used = fill.value
                             Box(Modifier.fillMaxWidth().height(6.dp).background(scheme.outlineVariant)) {
                                 Box(Modifier.fillMaxWidth(used).fillMaxHeight().background(scheme.primary))
                             }
@@ -162,20 +165,16 @@ fun HomeContent(
 
                 HomeSection.CATEGORIES -> {
                     Caption(stringResource(R.string.section_categories), Modifier.padding(start = 20.dp, top = 20.dp, bottom = 4.dp))
-                    Category.entries.chunked(2).forEach { pair ->
-                        Row(Modifier.fillMaxWidth()) {
-                            pair.forEach { c ->
-                                Row(
-                                    Modifier.weight(1f).clickable { onCategory(c) }.padding(horizontal = 20.dp, vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    CategoryIcon(c)
-                                    HSpace(12.dp)
-                                    Text(stringResource(c.label), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                            }
+                    ReorderGrid(
+                        settings.categoryOrder, key = { it.name },
+                        onMove = { order -> update { it.copy(categoryOrder = order) } },
+                        onClick = onCategory,
+                    ) { c ->
+                        Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                            CategoryIcon(c)
+                            HSpace(12.dp)
+                            Text(stringResource(c.label), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        Hairline()
                     }
                 }
 

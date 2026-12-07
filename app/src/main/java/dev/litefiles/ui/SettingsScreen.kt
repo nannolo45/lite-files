@@ -93,6 +93,7 @@ fun SettingsScreen(
                 .forEach { k -> KindIcon(k, kindColor(k), 32.dp, s.iconStyle) }
         }
         Hairline()
+        Toggle(stringResource(R.string.animations), stringResource(R.string.animations_sub), s.animations) { v -> update { it.copy(animations = v) } }
         Toggle(stringResource(R.string.compact), stringResource(R.string.compact_sub), s.compactRows) { v -> update { it.copy(compactRows = v) } }
         Toggle(stringResource(R.string.grid_view), stringResource(R.string.grid_view_sub), s.gridView) { v -> update { it.copy(gridView = v) } }
         Toggle(stringResource(R.string.thumbs), stringResource(R.string.thumbs_sub), s.thumbnails) { v -> update { it.copy(thumbnails = v) } }

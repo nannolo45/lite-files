@@ -3,6 +3,7 @@ package dev.litefiles.ui
 import android.graphics.Bitmap
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
@@ -194,11 +195,12 @@ fun FileRow(
     onLongClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val fg = if (selected) scheme.background else scheme.onBackground
-    val sub = if (selected) scheme.background.copy(alpha = 0.7f) else scheme.onSurfaceVariant
+    val fg by animateColorAsState(if (selected) scheme.background else scheme.onBackground, motionSpec(), label = "fg")
+    val sub by animateColorAsState(if (selected) scheme.background.copy(alpha = 0.7f) else scheme.onSurfaceVariant, motionSpec(), label = "sub")
+    val bg by animateColorAsState(if (selected) scheme.onBackground else scheme.background, motionSpec(), label = "bg")
     Column(
         Modifier.fillMaxWidth()
-            .background(if (selected) scheme.onBackground else Color.Transparent)
+            .background(bg)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
         Row(

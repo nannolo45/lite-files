@@ -207,9 +207,11 @@
     <string name="color_none">No color</string>
     <string name="home_arrange">Arrange home</string>
     <string name="arrange_sections">Sections</string>
-    <string name="arrange_hint">Drag ≡ to reorder. Untick to hide.</string>
+    <string name="arrange_hint">Drag ≡ to reorder. Untick to hide. On Home you can also long-press a tile and drag it.</string>
     <string name="arrange_pins">Favorites order</string>
     <string name="arrange_no_pins">Add folders to favorites from their ⋮ menu to pin them here.</string>
+    <string name="animations">Animations</string>
+    <string name="animations_sub">Short, subtle motion. Always off when the phone\'s animations are off.</string>
     <plurals name="items">
         <item quantity="one">%d item</item>
         <item quantity="other">%d items</item>

@@ -79,6 +79,8 @@ data class Settings(
     val folderColors: Map<String, Long> = emptyMap(),
     val homeOrder: List<HomeSection> = HomeSection.entries,
     val homeHidden: Set<HomeSection> = emptySet(),
+    val categoryOrder: List<Category> = Category.entries,
+    val animations: Boolean = true,
 ) {
     fun sortFor(path: String): List<SortRule> = folderSorts[path] ?: sortChain
 }
@@ -128,6 +130,11 @@ class SettingsStore private constructor(context: Context) {
             homeOrder = decodeHome(prefs.getString("homeOrder", null)),
             homeHidden = prefs.getString("homeHidden", null)?.split(',')
                 ?.mapNotNull { n -> HomeSection.entries.firstOrNull { it.name == n } }?.toSet() ?: d.homeHidden,
+            categoryOrder = prefs.getString("categoryOrder", null).let { str ->
+                val known = str?.split(',')?.mapNotNull { n -> Category.entries.firstOrNull { it.name == n } }?.distinct().orEmpty()
+                known + Category.entries.filter { it !in known }
+            },
+            animations = prefs.getBoolean("animations", d.animations),
         )
     }
 
@@ -156,6 +163,8 @@ class SettingsStore private constructor(context: Context) {
             .putString("iconStyle", s.iconStyle.name)
             .putString("homeOrder", s.homeOrder.joinToString(",") { it.name })
             .putString("homeHidden", s.homeHidden.joinToString(",") { it.name })
+            .putString("categoryOrder", s.categoryOrder.joinToString(",") { it.name })
+            .putBoolean("animations", s.animations)
             .putString("folderColors", s.folderColors.entries.joinToString("\n") { "${it.key}\t${it.value.toString(16)}" })
             .remove("sortBy").remove("sortAsc")
             .commit()

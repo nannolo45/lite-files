@@ -2,6 +2,15 @@ package dev.litefiles.ui
 
 import android.os.Environment
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -110,6 +119,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
     val selecting = state.selection.isNotEmpty()
     val inVirtual = state.virtual != null
     val isTrash = state.virtual == Virtual.TrashBin
+    val motion = LocalMotion.current
     val browsing = !state.home && !inVirtual
 
     BackHandler(enabled = drawerState.isOpen || selecting || state.searchActive || !state.home) {
@@ -151,8 +161,11 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
             containerColor = MaterialTheme.colorScheme.background,
             topBar = {
                 Column(Modifier.background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
+                    val headerMode = when { selecting -> 1; state.searchActive -> 2; else -> 0 }
+                    AnimatedContent(headerMode, transitionSpec = { fadeSwap(motion) }, label = "header") { mode ->
+                    Column {
                     when {
-                        selecting -> SelectionHeader(
+                        mode == 1 -> SelectionHeader(
                             count = state.selection.size,
                             single = vm.selectedFiles().singleOrNull(),
                             inTrash = isTrash,
@@ -167,7 +180,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                             onColor = { dialog = DialogState.FolderColor(it) },
                             onProperties = { dialog = DialogState.Properties(vm.selectedFiles()) },
                         )
-                        state.searchActive -> SearchHeader(state.query, state.dir.name.ifEmpty { "/" }, vm::setQuery) { vm.setSearchActive(false) }
+                        mode == 2 -> SearchHeader(state.query, state.dir.name.ifEmpty { "/" }, vm::setQuery) { vm.setSearchActive(false) }
                         else -> MainHeader(
                             home = state.home,
                             title = if (state.home) stringResource(R.string.home_title) else title,
@@ -190,6 +203,8 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                                 if (browsing) Breadcrumbs(state.dir, root, rootLabel) { vm.open(it) }
                             },
                         )
+                    }
+                    }
                     }
                     if (browsing && !selecting && !state.searchActive) SortViewRow(
                         chain = settings.sortFor(state.dir.absolutePath),
@@ -223,14 +238,16 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                 }
             },
             bottomBar = {
+                val barMode = when { selecting && isTrash -> 2; selecting -> 1; else -> 0 }
+                AnimatedContent(barMode, transitionSpec = { fadeSwap(motion) }, label = "bar") { mode ->
                 when {
-                    selecting && isTrash -> BlackBar {
+                    mode == 2 -> BlackBar {
                         BarCell(stringResource(R.string.restore)) { vm.restore(vm.selectedFiles()) }
                         BarCell(stringResource(R.string.delete_forever), color = MaterialTheme.colorScheme.primary) {
                             dialog = DialogState.Delete(vm.selectedFiles())
                         }
                     }
-                    selecting -> BlackBar {
+                    mode == 1 -> BlackBar {
                         BarCell(stringResource(R.string.act_copy_to)) { dialog = DialogState.Transfer(vm.selectedFiles(), move = false) }
                         BarCell(stringResource(R.string.act_move_to)) { dialog = DialogState.Transfer(vm.selectedFiles(), move = true) }
                         BarCell(stringResource(R.string.act_zip)) { dialog = DialogState.Zip(vm.selectedFiles()) }
@@ -242,7 +259,8 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                     }
                     else -> Column {
                         val clip = state.clipboard
-                        if (browsing && clip != null) {
+                        AnimatedVisibility(browsing && clip != null, enter = if (motion) expandVertically(tween(MotionMs)) + fadeIn(tween(MotionMs)) else EnterTransition.None, exit = if (motion) shrinkVertically(tween(MotionMs)) + fadeOut(tween(MotionMs)) else ExitTransition.None) {
+                            if (clip != null) {
                             Row(
                                 Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.onBackground).padding(start = 20.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -256,11 +274,13 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                                 BlockButton(stringResource(R.string.paste), accent = true, enabled = state.busy == null, onClick = vm::paste)
                             }
                         }
+                            }
                         if (!vm.pickMode) BlackBar {
                             BarCell(stringResource(R.string.nav_home), selected = state.home, onClick = vm::goHome)
                             BarCell(stringResource(R.string.nav_browse), selected = !state.home) { if (inVirtual || state.home) vm.browse() }
                             BarCell(stringResource(R.string.nav_settings), onClick = onOpenSettings)
                         }
+                    }
                     }
                 }
             },
@@ -354,14 +374,18 @@ private fun FileList(vm: BrowserViewModel, state: UiState, items: List<FileItem>
     val saved = vm.scrollPositions[path] ?: (0 to 0)
     val showParent = state.searchResults != null || state.virtualItems != null
     val sortKey = settings.sortFor(state.dir.absolutePath) to settings.foldersFirst
+    val motion = LocalMotion.current
     key(path, settings.gridView) {
+      Box(Modifier.fillMaxSize().enterOnChange(Unit)) {
         if (settings.gridView) {
             val grid = rememberLazyGridState(saved.first, saved.second)
             DisposableEffect(Unit) { onDispose { vm.scrollPositions[path] = grid.firstVisibleItemIndex to grid.firstVisibleItemScrollOffset } }
             RevealNewItems(items, sortKey) { i -> grid.animateScrollToItem(i) }
             LazyVerticalGrid(GridCells.Adaptive(108.dp), Modifier.fillMaxSize(), grid, contentPadding = PaddingValues(12.dp, 8.dp, 12.dp, 24.dp)) {
                 items(items, key = { it.path }) { item ->
-                    FileCell(item, item.path in state.selection, settings.thumbnails, { onClick(item) }, { vm.toggleSelect(item) })
+                    Box(if (motion) Modifier.animateItem(fadeInSpec = tween(MotionMs), placementSpec = tween(MotionMs), fadeOutSpec = tween(MotionMs / 2)) else Modifier) {
+                        FileCell(item, item.path in state.selection, settings.thumbnails, { onClick(item) }, { vm.toggleSelect(item) })
+                    }
                 }
             }
         } else {
@@ -374,6 +398,7 @@ private fun FileList(vm: BrowserViewModel, state: UiState, items: List<FileItem>
             }
             LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = 24.dp)) {
                 items(items, key = { it.path }) { item ->
+                  Box(if (motion) Modifier.animateItem(fadeInSpec = tween(MotionMs), placementSpec = tween(MotionMs), fadeOutSpec = tween(MotionMs / 2)) else Modifier) {
                     FileRow(
                         item = item,
                         selected = item.path in state.selection,
@@ -383,9 +408,11 @@ private fun FileList(vm: BrowserViewModel, state: UiState, items: List<FileItem>
                         onClick = { onClick(item) },
                         onLongClick = { vm.toggleSelect(item) },
                     )
+                  }
                 }
             }
         }
+      }
     }
 }
 
