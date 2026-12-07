@@ -29,7 +29,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.DriveFileRenameOutline
+import androidx.compose.material.icons.outlined.DriveFileRenameOutline
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Menu
@@ -449,7 +449,7 @@ private fun SelectionHeader(
         Spacer(Modifier.weight(1f))
         SquareIcon(Icons.Filled.SelectAll, stringResource(R.string.select_all), onClick = onSelectAll)
         if (!inTrash) {
-            if (single != null) SquareIcon(Icons.AutoMirrored.Outlined.DriveFileRenameOutline, stringResource(R.string.rename)) { onRename(single) }
+            if (single != null) SquareIcon(Icons.Outlined.DriveFileRenameOutline, stringResource(R.string.rename)) { onRename(single) }
             Box {
                 SquareIcon(Icons.Filled.MoreVert, stringResource(R.string.more)) { menu = true }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = RectangleShape) {
