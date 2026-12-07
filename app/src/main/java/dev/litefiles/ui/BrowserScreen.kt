@@ -285,8 +285,10 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
     }
 
     fun onItemClick(item: FileItem) {
+        // Read the live state: in selection mode a tap must always toggle, never open.
+        val live = vm.state.value
         when {
-            selecting || isTrash -> vm.toggleSelect(item)
+            live.selection.isNotEmpty() || live.virtual == Virtual.TrashBin -> vm.toggleSelect(item)
             item.isDir -> vm.open(item.file)
             vm.pickMode -> activity.deliverPick(item.file)
             FileOps.isZip(item.file) -> dialog = DialogState.Archive(item.file)
@@ -555,33 +557,60 @@ private fun FileList(vm: BrowserViewModel, state: UiState, items: List<FileItem>
       val base = remember { mutableStateOf<Set<String>>(emptySet()) }
       val currentItems by rememberUpdatedState(items)
       val scope = rememberCoroutineScope()
+      // Always read the live selection: row lambdas can outlive a recomposition.
       fun startDragSelect(item: FileItem) {
-          val wasSelected = item.path in state.selection
+          val wasSelected = item.path in vm.state.value.selection
           vm.toggleSelect(item)
           if (!wasSelected) {
               anchor.value = currentItems.indexOfFirst { it.path == item.path }.takeIf { it >= 0 }
-              base.value = state.selection + item.path
+              base.value = vm.state.value.selection + item.path
           }
       }
+      /*
+       * Drag-select, watched before the list and rows see the touch:
+       * - after a long-press selects an item, sliding the finger selects everything up to where it is;
+       * - while selecting, a sideways drag that starts on an item does the same, from that item.
+       * Vertical drags are left alone so the list still scrolls.
+       */
       fun dragSelectModifier(hit: (Offset) -> Int?, scrollBy: suspend (Float) -> Unit) = Modifier.pointerInput(Unit) {
           awaitPointerEventScope {
               while (true) {
-                  val ev = awaitPointerEvent(PointerEventPass.Initial)
-                  val a = anchor.value ?: continue
-                  val ch = ev.changes.firstOrNull() ?: continue
-                  if (!ch.pressed) { anchor.value = null; continue }
-                  if (ch.positionChange() == Offset.Zero) continue
-                  ch.consume()
-                  val edge = 72.dp.toPx()
-                  when {
-                      ch.position.y < edge -> scope.launch { scrollBy(-24f) }
-                      ch.position.y > size.height - edge -> scope.launch { scrollBy(24f) }
+                  val first = awaitPointerEvent(PointerEventPass.Initial)
+                  val down = first.changes.firstOrNull { it.pressed && !it.previousPressed } ?: continue
+                  val startIdx = hit(down.position)
+                  var active: Int? = null // anchor index once drag-select has started
+                  var undecided = true
+                  while (true) {
+                      val ev = awaitPointerEvent(PointerEventPass.Initial)
+                      val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                      if (!ch.pressed) break
+                      if (active == null && anchor.value != null) { active = anchor.value; undecided = false }
+                      if (active == null && undecided) {
+                          val d = ch.position - down.position
+                          val slop = viewConfiguration.touchSlop
+                          if (abs(d.x) > slop && abs(d.x) > abs(d.y) * 1.5f && startIdx != null && vm.state.value.selection.isNotEmpty()) {
+                              val list = currentItems
+                              if (startIdx in list.indices) {
+                                  base.value = vm.state.value.selection + list[startIdx].path
+                                  active = startIdx
+                              }
+                              undecided = false
+                          } else if (abs(d.y) > slop || abs(d.x) > slop) undecided = false
+                      }
+                      val a = active ?: continue
+                      ch.consume()
+                      val edge = 72.dp.toPx()
+                      when {
+                          ch.position.y < edge -> scope.launch { scrollBy(-24f) }
+                          ch.position.y > size.height - edge -> scope.launch { scrollBy(24f) }
+                      }
+                      val i = hit(ch.position) ?: continue
+                      val list = currentItems
+                      if (a !in list.indices || i !in list.indices) continue
+                      val range = list.subList(minOf(a, i), maxOf(a, i) + 1).mapTo(HashSet()) { it.path }
+                      vm.setSelection(base.value + range)
                   }
-                  val i = hit(ch.position) ?: continue
-                  val list = currentItems
-                  if (a !in list.indices || i !in list.indices) continue
-                  val range = list.subList(minOf(a, i), maxOf(a, i) + 1).mapTo(HashSet()) { it.path }
-                  vm.setSelection(base.value + range)
+                  anchor.value = null
               }
           }
       }
