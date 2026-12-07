@@ -55,6 +55,7 @@ data class UiState(
 sealed interface Virtual {
     data class Cat(val category: Category) : Virtual
     data object TrashBin : Virtual
+    data object Recent : Virtual
 }
 
 class BrowserViewModel(app: Application) : AndroidViewModel(app) {
@@ -111,6 +112,15 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val items = withContext(Dispatchers.IO) { Library.query(getApplication(), cat) }
             if (_state.value.virtual == v) _state.update { it.copy(virtualItems = items, loading = false) }
+        }
+    }
+
+    /** Recent files as a full list (up to 500). */
+    fun openRecent() {
+        _state.update { it.copy(home = false, virtual = Virtual.Recent, virtualItems = null, selection = emptySet(), loading = true) }
+        viewModelScope.launch {
+            val items = withContext(Dispatchers.IO) { Library.recent(getApplication(), 500) }
+            if (_state.value.virtual == Virtual.Recent) _state.update { it.copy(virtualItems = items, loading = false) }
         }
     }
 
@@ -435,6 +445,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
             when (val v = _state.value.virtual) {
                 Virtual.TrashBin -> loadTrash()
                 is Virtual.Cat -> openCategory(v.category)
+                Virtual.Recent -> openRecent()
                 null -> Unit
             }
             if (_state.value.home) refreshRecents()

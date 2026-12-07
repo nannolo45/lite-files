@@ -171,6 +171,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
     val sortPath = when (val v = state.virtual) {
         is Virtual.Cat -> "#cat:${v.category.name}"
         Virtual.TrashBin -> "#trash"
+        Virtual.Recent -> "#recent"
         null -> state.dir.absolutePath
     }
     val sortChain = settings.sortFor(sortPath)
@@ -198,6 +199,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
     val title = when (val v = state.virtual) {
         is Virtual.Cat -> stringResource(v.category.label)
         Virtual.TrashBin -> stringResource(R.string.trash)
+        Virtual.Recent -> stringResource(R.string.section_recent)
         null -> if (atTop) rootLabel ?: "/" else state.dir.name.ifEmpty { "/" }
     }
 
@@ -342,6 +344,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                         update = vm::updateSettings,
                         onRoot = { vm.open(it) },
                         onCategory = vm::openCategory,
+                        onAllRecent = vm::openRecent,
                         onRecent = ::onItemClick,
                         onRecentLongPress = { vm.toggleSelect(it) },
                         onBookmark = { vm.open(File(it)) },
@@ -416,6 +419,7 @@ private fun FileList(vm: BrowserViewModel, state: UiState, items: List<FileItem>
     val path = when (val v = state.virtual) {
         is Virtual.Cat -> "#cat:${v.category}"
         Virtual.TrashBin -> "#trash"
+        Virtual.Recent -> "#recent"
         null -> state.dir.absolutePath + if (state.searchResults != null) "#search" else ""
     }
     val saved = vm.scrollPositions[path] ?: (0 to 0)

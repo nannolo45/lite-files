@@ -111,7 +111,8 @@ data class Settings(
     val recentSize: Int = 112,
     val recentCount: Int = 12,
 ) {
-    fun sortFor(path: String): List<SortRule> = folderSorts[path] ?: sortChain
+    fun sortFor(path: String): List<SortRule> =
+        folderSorts[path] ?: if (path == "#recent") listOf(SortRule(SortBy.DATE, false)) else sortChain
 }
 
 /**

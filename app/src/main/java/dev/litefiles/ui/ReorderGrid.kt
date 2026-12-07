@@ -138,6 +138,10 @@ fun <T> ReorderGrid(
         val rowPx = with(density) { rowHeight.toPx() }
         fun base(i: Int) = Offset((i % columns) * cellWpx, (i / columns) * rowPx)
 
+        // Full-width lines between rows (none after the last: the section's rule follows).
+        if (!editing) for (r in 1 until rows) {
+            Box(Modifier.offset(y = rowHeight * r - 1.dp).fillMaxWidth().height(1.dp).background(scheme.outlineVariant))
+        }
         list.forEachIndexed { index, item ->
             val k = key(item)
             key(k) {
@@ -197,10 +201,7 @@ fun <T> ReorderGrid(
                             else Modifier.clickable { if (System.currentTimeMillis() - droppedAt > 400) click(item) },
                         ),
                 ) {
-                    Column(Modifier.fillMaxSize()) {
-                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.CenterStart) { cell(item) }
-                        if (!editing) Hairline()
-                    }
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) { cell(item) }
                 }
             }
         }

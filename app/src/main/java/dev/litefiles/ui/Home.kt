@@ -130,6 +130,7 @@ fun HomeContent(
     onRecentLongPress: (FileItem) -> Unit,
     onBookmark: (String) -> Unit,
     onTrash: () -> Unit,
+    onAllRecent: () -> Unit,
 ) {
     // Launcher-style edit mode: entered by a long-press, left with Done or Back.
     var editing by rememberSaveable { mutableStateOf(false) }
@@ -242,6 +243,8 @@ fun HomeContent(
                 ) {
                     SectionHeader(
                         stringResource(section.label), handle, editing, hidden,
+                        action = if (section == HomeSection.RECENT) stringResource(R.string.see_all) else null,
+                        onAction = onAllRecent,
                     ) { update { it.copy(homeHidden = if (hidden) it.homeHidden - section else it.homeHidden + section) } }
                     if (!hidden) Box(Modifier.alpha(1f)) {
                         Column {
@@ -346,13 +349,17 @@ fun HomeContent(
  * In edit mode it shows a grip to drag the section and a Hide / Show switch.
  */
 @Composable
-private fun SectionHeader(title: String, handle: Modifier, editing: Boolean, hidden: Boolean, onToggleHidden: () -> Unit) {
+private fun SectionHeader(
+    title: String, handle: Modifier, editing: Boolean, hidden: Boolean,
+    action: String? = null, onAction: () -> Unit = {}, onToggleHidden: () -> Unit,
+) {
     val scheme = MaterialTheme.colorScheme
     Row(
         handle.fillMaxWidth().heightIn(min = 40.dp).padding(start = 20.dp, end = 4.dp, top = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Caption(title, Modifier.weight(1f), color = if (editing && !hidden) scheme.onBackground else scheme.onSurfaceVariant)
+        if (!editing && action != null) TextAction(action, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(end = 12.dp), onClick = onAction)
         if (editing) {
             TextAction(stringResource(if (hidden) R.string.show else R.string.hide), color = scheme.primary, onClick = onToggleHidden)
             Icon(Icons.Filled.DragHandle, null, Modifier.size(44.dp).padding(10.dp), tint = scheme.onBackground)

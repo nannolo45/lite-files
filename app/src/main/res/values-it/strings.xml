@@ -257,6 +257,7 @@
     <string name="size_small">Piccoli</string>
     <string name="size_medium">Medi</string>
     <string name="size_large">Grandi</string>
+    <string name="see_all">Tutti →</string>
     <plurals name="items">
         <item quantity="one">%d elemento</item>
         <item quantity="other">%d elementi</item>

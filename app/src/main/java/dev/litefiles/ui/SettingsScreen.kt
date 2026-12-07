@@ -45,6 +45,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.text.style.TextOverflow
 import dev.litefiles.data.ButtonStyle
 import dev.litefiles.data.SelAction
+import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.CheckBox
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.ui.graphics.vector.ImageVector
 import dev.litefiles.data.FileKind
 import dev.litefiles.data.IconStyle
 import dev.litefiles.data.HomeSection
@@ -73,7 +82,7 @@ fun SettingsScreen(
         Rule()
 
         val open = rememberSaveable { mutableStateOf<Int?>(null) }
-        Group(0, stringResource(R.string.sec_appearance), stringResource(R.string.sum_appearance), open) {
+        Group(0, Icons.Outlined.Palette, stringResource(R.string.sec_appearance), stringResource(R.string.sum_appearance), open) {
             Choice(
                 stringResource(R.string.theme),
                 listOf(ThemeMode.SYSTEM to R.string.theme_system, ThemeMode.LIGHT to R.string.theme_light, ThemeMode.DARK to R.string.theme_dark),
@@ -118,7 +127,7 @@ fun SettingsScreen(
             Toggle(stringResource(R.string.grid_view), stringResource(R.string.grid_view_sub), s.gridView) { v -> update { it.copy(gridView = v) } }
             Toggle(stringResource(R.string.thumbs), stringResource(R.string.thumbs_sub), s.thumbnails) { v -> update { it.copy(thumbnails = v) } }
         }
-        Group(1, stringResource(R.string.sec_icons), stringResource(R.string.sum_icons), open) {
+        Group(1, Icons.Outlined.Apps, stringResource(R.string.sec_icons), stringResource(R.string.sum_icons), open) {
             Choice(
                 stringResource(R.string.file_icons),
                 IconStyle.entries.map { it to it.label },
@@ -136,7 +145,7 @@ fun SettingsScreen(
             ) { v -> update { it.copy(buttonStyle = v) } }
             Hairline()
         }
-        Group(2, stringResource(R.string.sec_home), stringResource(R.string.sum_home), open) {
+        Group(2, Icons.Outlined.Home, stringResource(R.string.sec_home), stringResource(R.string.sum_home), open) {
             Text(
                 stringResource(R.string.home_show_hint), Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -169,7 +178,7 @@ fun SettingsScreen(
             ) { v -> update { it.copy(recentCount = v) } }
             Hairline()
         }
-        Group(3, stringResource(R.string.sec_selection), stringResource(R.string.sum_selection), open) {
+        Group(3, Icons.Outlined.CheckBox, stringResource(R.string.sec_selection), stringResource(R.string.sum_selection), open) {
             Text(
                 stringResource(R.string.sel_hint), Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -194,7 +203,7 @@ fun SettingsScreen(
             }
             TextAction(stringResource(R.string.reset), modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp)) { update { it.copy(selActions = SelAction.entries) } }
         }
-        Group(4, stringResource(R.string.sec_files), stringResource(R.string.sum_files), open) {
+        Group(4, Icons.Outlined.Folder, stringResource(R.string.sec_files), stringResource(R.string.sum_files), open) {
             Toggle(stringResource(R.string.show_hidden), stringResource(R.string.show_hidden_sub), s.showHidden) { v -> update { it.copy(showHidden = v) } }
             Toggle(stringResource(R.string.folders_first), null, s.foldersFirst) { v -> update { it.copy(foldersFirst = v) } }
             Toggle(stringResource(R.string.confirm_delete), null, s.confirmDelete) { v -> update { it.copy(confirmDelete = v) } }
@@ -209,7 +218,7 @@ fun SettingsScreen(
                 Hairline()
             }
         }
-        Group(5, stringResource(R.string.sec_language), stringResource(R.string.sum_language), open) {
+        Group(5, Icons.Outlined.Language, stringResource(R.string.sec_language), stringResource(R.string.sum_language), open) {
             Choice(
                 stringResource(R.string.sec_language),
                 listOf("" to null, "en" to null, "it" to null),
@@ -221,13 +230,13 @@ fun SettingsScreen(
             }
             Hairline()
         }
-        Group(6, stringResource(R.string.sec_default), stringResource(R.string.sum_default), open) {
+        Group(6, Icons.Outlined.PushPin, stringResource(R.string.sec_default), stringResource(R.string.sum_default), open) {
             ListRow(stringResource(R.string.make_default), stringResource(R.string.make_default_sub), onClick = onSetDefault) {
                 Text("→", style = MaterialTheme.typography.titleLarge)
             }
             Hairline()
         }
-        Group(7, stringResource(R.string.sec_about), "PFM $version", open) {
+        Group(7, Icons.Outlined.Info, stringResource(R.string.sec_about), "PFM $version", open) {
             Text(
                 "PFM $version · Plain Files Manager\n" + stringResource(R.string.about_body),
                 Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
@@ -240,7 +249,7 @@ fun SettingsScreen(
 
 /** A collapsible settings group. Only one is open at a time, so the list stays short. */
 @Composable
-private fun Group(id: Int, title: String, summary: String, open: MutableState<Int?>, content: @Composable () -> Unit) {
+private fun Group(id: Int, icon: ImageVector, title: String, summary: String, open: MutableState<Int?>, content: @Composable () -> Unit) {
     val expanded = open.value == id
     val motion = LocalMotion.current
     val ms = motionMs()
@@ -249,6 +258,11 @@ private fun Group(id: Int, title: String, summary: String, open: MutableState<In
             Modifier.fillMaxWidth().clickable { open.value = if (expanded) null else id }.padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // Icons follow the "bottom bar buttons" choice: hidden when set to labels only.
+            if (LocalButtonStyle.current != ButtonStyle.LABELS) {
+                Icon(icon, null, Modifier.size(26.dp), tint = if (expanded) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground)
+                HSpace(16.dp)
+            }
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleLarge, color = if (expanded) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground)
                 Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
