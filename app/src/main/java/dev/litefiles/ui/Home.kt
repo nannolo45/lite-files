@@ -1,6 +1,14 @@
 package dev.litefiles.ui
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -70,7 +78,10 @@ fun HomeContent(
     onRoot: (File) -> Unit,
     onCategory: (Category) -> Unit,
     onRecent: (FileItem) -> Unit,
+    onRecentLongPress: (FileItem) -> Unit,
     onBookmark: (String) -> Unit,
+    trashDays: Int?,
+    onTrash: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
@@ -127,23 +138,12 @@ fun HomeContent(
             SectionTitle("Recent")
             LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(state.recents, key = { it.path }) { item ->
-                    Column(Modifier.width(104.dp).clip(RoundedCornerShape(14.dp)).clickable { onRecent(item) }) {
-                        Box(
-                            Modifier.fillMaxWidth().height(96.dp).clip(RoundedCornerShape(14.dp)).background(scheme.surfaceContainerHigh),
-                            contentAlignment = Alignment.Center,
-                        ) { FileIcon(item, 96.dp, thumbnails, false) }
-                        Text(
-                            item.name, style = MaterialTheme.typography.bodySmall, maxLines = 1,
-                            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp),
-                        )
-                        Text(
-                            "${item.file.parentFile?.name ?: ""} · ${formatDate(item.lastModified)}",
-                            style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1,
-                        )
-                    }
+                    RecentTile(item, item.path in state.selection, thumbnails, { onRecent(item) }, { onRecentLongPress(item) })
                 }
             }
         }
+
+        TrashRow(trashDays, onTrash)
 
         if (bookmarks.isNotEmpty()) {
             SectionTitle("Bookmarks")
@@ -167,4 +167,63 @@ private fun SectionTitle(text: String) {
         text, Modifier.padding(top = 20.dp, bottom = 8.dp),
         style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
     )
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun RecentTile(item: FileItem, selected: Boolean, thumbnails: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val px = with(LocalDensity.current) { 104.dp.roundToPx() }
+    val thumb = rememberThumbnail(item, px, thumbnails)
+    Column(Modifier.width(104.dp).combinedClickable(onClick = onClick, onLongClick = onLongClick)) {
+        Box(
+            Modifier.fillMaxWidth().height(96.dp).clip(RoundedCornerShape(8.dp)).background(scheme.surfaceContainerHigh),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (thumb != null) {
+                Image(thumb.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            } else {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(kindIcon(item), null, Modifier.size(32.dp), tint = kindTint(item) ?: scheme.onSurfaceVariant)
+                    if (item.extension.isNotEmpty()) Text(
+                        item.extension.uppercase().take(5), style = MaterialTheme.typography.labelSmall,
+                        color = scheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+            }
+            if (selected) Box(
+                Modifier.fillMaxSize().background(scheme.primary.copy(alpha = 0.55f)),
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Filled.CheckCircle, null, Modifier.size(32.dp), tint = scheme.onPrimary) }
+        }
+        Text(
+            item.name, style = MaterialTheme.typography.bodySmall, maxLines = 1,
+            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp),
+        )
+        Text(
+            "${item.file.parentFile?.name ?: ""} · ${formatDate(item.lastModified)}",
+            style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun TrashRow(days: Int?, onClick: () -> Unit) {
+    if (days == null) return
+    Row(
+        Modifier.fillMaxWidth().padding(top = 20.dp).clip(RoundedCornerShape(8.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable(onClick = onClick).padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Outlined.Delete, null)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text("Trash", style = MaterialTheme.typography.bodyLarge)
+            Text(
+                if (days > 0) "Items are deleted for good after $days days" else "Items stay until you empty it",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
 }

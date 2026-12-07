@@ -12,6 +12,7 @@ import dev.litefiles.data.Settings
 import dev.litefiles.data.SortRule
 import dev.litefiles.data.SettingsStore
 import dev.litefiles.data.StorageRoot
+import dev.litefiles.data.Trash
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -48,6 +49,8 @@ data class UiState(
     val virtualItems: List<FileItem>? = null,
     val recents: List<FileItem> = emptyList(),
 )
+
+const val TRASH = "Trash"
 
 class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     private val store = SettingsStore.get(app)
@@ -109,11 +112,56 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
 
     fun updateSettings(t: (Settings) -> Settings) = store.update(t)
 
+    private var purged = false
+
     fun refreshRoots() {
         viewModelScope.launch {
             val roots = withContext(Dispatchers.IO) { FileOps.storageRoots(getApplication()) }
             _state.update { it.copy(roots = roots) }
+            if (!purged && settings.value.trashEnabled) {
+                purged = true
+                withContext(Dispatchers.IO) { runCatching { Trash.purge(roots.map { it.dir }, settings.value.trashDays) } }
+            }
         }
+    }
+
+    fun rootDirs(): List<File> = _state.value.roots.map { it.dir }.ifEmpty { listOf(Environment.getExternalStorageDirectory()) }
+
+    val isTrash: Boolean get() = _state.value.virtualTitle == TRASH
+
+    fun openTrash() {
+        _state.update { it.copy(home = false, virtualTitle = TRASH, virtualItems = null, selection = emptySet(), searchActive = false) }
+        loadTrash()
+    }
+
+    private fun loadTrash() {
+        viewModelScope.launch {
+            val items = withContext(Dispatchers.IO) {
+                Trash.list(rootDirs()).map { e ->
+                    val orig = File(e.originalPath)
+                    FileOps.toItem(e.file).copy(
+                        name = orig.name,
+                        note = "From ${orig.parentFile?.name ?: "/"} · deleted ${formatDate(e.deletedAt)}",
+                    )
+                }
+            }
+            if (isTrash) _state.update { it.copy(virtualItems = items, loading = false) }
+        }
+    }
+
+    fun restore(files: List<File>) = runOp("Restoring") {
+        val n = Trash.restore(files, rootDirs())
+        "Restored ${plural(n, "item")}"
+    }
+
+    fun deleteForever(files: List<File>) = runOp("Deleting") {
+        val n = Trash.deleteForever(files, rootDirs())
+        "Deleted ${plural(n, "item")} for good"
+    }
+
+    fun emptyTrash() = runOp("Emptying trash") {
+        val n = Trash.empty(rootDirs())
+        "Trash emptied (${plural(n, "item")})"
     }
 
     fun open(dir: File) {
@@ -224,6 +272,16 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun delete(files: List<File>) {
+        if (isTrash) { deleteForever(files); return }
+        if (settings.value.trashEnabled) {
+            runOp("Moving to trash") {
+                val n = Trash.moveToTrash(files, rootDirs())
+                FileOps.scan(getApplication(), files)
+                _state.update { s -> s.copy(clipboard = s.clipboard?.let { c -> c.copy(files = c.files - files.toSet()) }?.takeIf { it.files.isNotEmpty() }) }
+                "Moved ${plural(n, "item")} to trash"
+            }
+            return
+        }
         runOp("Deleting") {
             val n = FileOps.delete(files)
             FileOps.scan(getApplication(), files)
@@ -311,7 +369,8 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                 .onFailure { e -> say(e.message ?: "Something went wrong") }
             refresh()
             val vt = _state.value.virtualTitle
-            if (vt != null) Category.entries.firstOrNull { it.label == vt }?.let { openCategory(it) }
+            if (vt == TRASH) loadTrash()
+            else if (vt != null) Category.entries.firstOrNull { it.label == vt }?.let { openCategory(it) }
             if (_state.value.home) refreshRecents()
         }
     }

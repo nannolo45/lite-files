@@ -81,18 +81,28 @@ private fun tintFor(kind: FileKind): Color? = when (kind) {
 }
 
 @Composable
+fun rememberThumbnail(item: FileItem, px: Int, enabled: Boolean): Bitmap? {
+    val kind = FileOps.kindOf(item)
+    val thumb: Bitmap? by produceState(
+        initialValue = if (enabled) Thumbnails.cached(item.file) else null,
+        item.path, item.lastModified, enabled,
+    ) {
+        if (enabled && (kind == FileKind.IMAGE || kind == FileKind.VIDEO) && value == null) {
+            value = withContext(Dispatchers.IO) { Thumbnails.load(item.file, kind, px) }
+        }
+    }
+    return thumb
+}
+
+fun kindIcon(item: FileItem): ImageVector = iconFor(FileOps.kindOf(item))
+fun kindTint(item: FileItem): Color? = tintFor(FileOps.kindOf(item))
+
+@Composable
 fun FileIcon(item: FileItem, size: Dp, thumbnails: Boolean, selected: Boolean) {
     val kind = FileOps.kindOf(item)
     val shape = RoundedCornerShape(size / 4)
     val px = with(LocalDensity.current) { size.roundToPx() } * 2
-    val thumb: Bitmap? by produceState(
-        initialValue = if (thumbnails) Thumbnails.cached(item.file) else null,
-        item.path, item.lastModified, thumbnails,
-    ) {
-        if (thumbnails && (kind == FileKind.IMAGE || kind == FileKind.VIDEO) && value == null) {
-            value = withContext(Dispatchers.IO) { Thumbnails.load(item.file, kind, px) }
-        }
-    }
+    val thumb = rememberThumbnail(item, px, thumbnails)
     val scheme = MaterialTheme.colorScheme
     Box(
         Modifier.size(size).clip(shape).background(

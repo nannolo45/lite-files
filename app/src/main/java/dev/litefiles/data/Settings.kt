@@ -40,6 +40,9 @@ data class Settings(
     val confirmDelete: Boolean = true,
     val compactRows: Boolean = false,
     val bookmarks: List<String> = emptyList(),
+    val trashEnabled: Boolean = true,
+    /** Days to keep trashed items; 0 = keep until emptied by hand. */
+    val trashDays: Int = 30,
 ) {
     fun sortFor(path: String): List<SortRule> = folderSorts[path] ?: sortChain
 }
@@ -78,6 +81,8 @@ class SettingsStore private constructor(context: Context) {
             compactRows = prefs.getBoolean("compactRows", d.compactRows),
             bookmarks = prefs.getString("bookmarks", null)
                 ?.split('\n')?.filter { it.isNotBlank() } ?: d.bookmarks,
+            trashEnabled = prefs.getBoolean("trashEnabled", d.trashEnabled),
+            trashDays = prefs.getInt("trashDays", d.trashDays),
         )
     }
 
@@ -100,6 +105,8 @@ class SettingsStore private constructor(context: Context) {
             .putBoolean("confirmDelete", s.confirmDelete)
             .putBoolean("compactRows", s.compactRows)
             .putString("bookmarks", s.bookmarks.joinToString("\n"))
+            .putBoolean("trashEnabled", s.trashEnabled)
+            .putInt("trashDays", s.trashDays)
             .remove("sortBy").remove("sortAsc")
             .commit()
     }

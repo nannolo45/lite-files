@@ -62,6 +62,8 @@ import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.automirrored.outlined.NoteAdd
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Restore
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.SdCard
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Share
@@ -136,6 +138,7 @@ private sealed interface DialogState {
     data class Transfer(val files: List<File>, val move: Boolean) : DialogState
     data class Archive(val file: File) : DialogState
     data class Zip(val files: List<File>) : DialogState
+    data object EmptyTrash : DialogState
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -167,7 +170,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
 
     fun onItemClick(item: FileItem) {
         when {
-            selecting -> vm.toggleSelect(item)
+            selecting || vm.isTrash -> vm.toggleSelect(item)
             item.isDir -> vm.open(item.file)
             vm.pickMode -> activity.deliverPick(item.file)
             FileOps.isZip(item.file) -> dialog = DialogState.Archive(item.file)
@@ -178,7 +181,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
-            DrawerContent(vm, state, settings, onOpenSettings) { dir ->
+            DrawerContent(vm, state, settings, onOpenSettings, { scope.launch { drawerState.close() } }) { dir ->
                 vm.open(dir)
                 scope.launch { drawerState.close() }
             }
@@ -237,6 +240,20 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                             onGrid = { g -> vm.updateSettings { it.copy(gridView = g) } },
                         )
                     }
+                    if (vm.isTrash && !selecting) Row(
+                        Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            if (settings.trashDays > 0) "Deleted for good after ${settings.trashDays} days" else "Kept until you empty it",
+                            Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        TextButton(
+                            onClick = { dialog = DialogState.EmptyTrash },
+                            enabled = !state.virtualItems.isNullOrEmpty(),
+                        ) { Text("Empty trash") }
+                    }
                     val busy = state.busy
                     if (busy != null || state.searching || (state.loading && state.items.isEmpty())) {
                         LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -248,7 +265,10 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                 }
             },
             bottomBar = {
-                if (selecting) SelectionActions(
+                if (selecting && vm.isTrash) TrashActions(
+                    onRestore = { vm.restore(vm.selectedFiles()) },
+                    onDelete = { dialog = DialogState.Delete(vm.selectedFiles()) },
+                ) else if (selecting) SelectionActions(
                     onCopyTo = { dialog = DialogState.Transfer(vm.selectedFiles(), move = false) },
                     onMoveTo = { dialog = DialogState.Transfer(vm.selectedFiles(), move = true) },
                     onZip = { dialog = DialogState.Zip(vm.selectedFiles()) },
@@ -318,7 +338,10 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                         onRoot = { vm.open(it) },
                         onCategory = vm::openCategory,
                         onRecent = ::onItemClick,
+                        onRecentLongPress = { vm.toggleSelect(it) },
                         onBookmark = { vm.open(File(it)) },
+                        trashDays = if (settings.trashEnabled) settings.trashDays else null,
+                        onTrash = vm::openTrash,
                     )
                 } else if (inVirtual && state.virtualItems == null) {
                     LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -327,6 +350,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                         when {
                             state.searchActive && state.query.isBlank() -> "Type to search in ${state.dir.name.ifEmpty { "/" }}"
                             state.searchActive -> "No matches"
+                            vm.isTrash -> "Trash is empty"
                             inVirtual -> "Nothing here yet"
                             !state.dir.canRead() -> "This folder can't be opened"
                             else -> "This folder is empty"
@@ -346,7 +370,10 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
         DialogState.NewFolder -> NameDialog("New folder", "", "Create", { dialog = null }) { vm.mkdir(it); dialog = null }
         DialogState.NewFile -> NameDialog("New file", "", "Create", { dialog = null }) { vm.newFile(it); dialog = null }
         is DialogState.Rename -> NameDialog("Rename", d.file.name, "Rename", { dialog = null }) { vm.rename(d.file, it); dialog = null }
-        is DialogState.Delete -> DeleteDialog(d.files, { dialog = null }) { vm.delete(d.files); dialog = null }
+        is DialogState.Delete -> DeleteDialog(d.files, toTrash = settings.trashEnabled && !vm.isTrash, { dialog = null }) { vm.delete(d.files); dialog = null }
+        DialogState.EmptyTrash -> DeleteDialog(state.virtualItems.orEmpty().map { it.file }, toTrash = false, { dialog = null }, title = "Empty the trash?") {
+            vm.emptyTrash(); dialog = null
+        }
         is DialogState.Properties -> PropertiesDialog(d.files) { dialog = null }
         DialogState.Sort -> SortSheet(
             folderName = state.dir.name.ifEmpty { "/" },
@@ -405,7 +432,7 @@ private fun FileList(vm: BrowserViewModel, state: UiState, items: List<FileItem>
                         selected = item.path in state.selection,
                         compact = settings.compactRows,
                         thumbnails = settings.thumbnails,
-                        extraLine = if (state.searchResults != null || state.virtualItems != null) item.file.parent else null,
+                        extraLine = item.note ?: if (state.searchResults != null || state.virtualItems != null) item.file.parent else null,
                         onClick = { onClick(item) },
                         onLongClick = { vm.toggleSelect(item) },
                     )
@@ -556,6 +583,16 @@ private fun RowScope.ActionButton(label: String, icon: ImageVector, onClick: () 
     }
 }
 
+@Composable
+private fun TrashActions(onRestore: () -> Unit, onDelete: () -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 3.dp) {
+        Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 4.dp, vertical = 4.dp)) {
+            ActionButton("Restore", Icons.Outlined.Restore, onRestore)
+            ActionButton("Delete forever", Icons.Filled.Delete, onDelete, MaterialTheme.colorScheme.error)
+        }
+    }
+}
+
 /** Always-visible sort summary + list/grid switch. */
 @Composable
 private fun ViewRow(
@@ -662,6 +699,7 @@ private fun DrawerContent(
     state: UiState,
     settings: Settings,
     onSettings: () -> Unit,
+    onClose: () -> Unit,
     onOpen: (File) -> Unit,
 ) {
     val ext = Environment.getExternalStorageDirectory()
@@ -734,6 +772,10 @@ private fun DrawerContent(
                 }
             }
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            if (settings.trashEnabled) NavigationDrawerItem(
+                label = { Text("Trash") }, icon = { Icon(Icons.Outlined.Delete, null) },
+                selected = vm.isTrash, onClick = { vm.openTrash(); onClose() },
+            )
             NavigationDrawerItem(
                 label = { Text("Settings") }, icon = { Icon(Icons.Outlined.Settings, null) },
                 selected = false, onClick = onSettings,

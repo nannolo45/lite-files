@@ -24,6 +24,8 @@ data class FileItem(
     val lastModified: Long,
     val childCount: Int,
     val hidden: Boolean,
+    /** Extra line shown under the name (e.g. where a trashed file came from). */
+    val note: String? = null,
 ) {
     val path: String get() = file.absolutePath
     val extension: String get() = if (isDir) "" else name.substringAfterLast('.', "").lowercase(Locale.ROOT)

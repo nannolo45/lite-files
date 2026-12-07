@@ -107,6 +107,21 @@ fun SettingsScreen(s: Settings, update: ((Settings) -> Settings) -> Unit, onSetD
             Toggle("Show hidden files", "Files and folders starting with a dot", s.showHidden) { v -> update { it.copy(showHidden = v) } }
             Toggle("Folders first", null, s.foldersFirst) { v -> update { it.copy(foldersFirst = v) } }
             Toggle("Confirm before deleting", null, s.confirmDelete) { v -> update { it.copy(confirmDelete = v) } }
+            Toggle("Use trash", "Deleted files go to Trash first, so you can restore them", s.trashEnabled) { v -> update { it.copy(trashEnabled = v) } }
+            if (s.trashEnabled) Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Text("Empty trash automatically after", style = MaterialTheme.typography.bodyLarge)
+                val opts = listOf(7 to "7 days", 14 to "14 days", 30 to "30 days", 90 to "90 days", 0 to "Never")
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                    opts.forEachIndexed { i, (d, label) ->
+                        SegmentedButton(
+                            selected = s.trashDays == d,
+                            onClick = { update { it.copy(trashDays = d) } },
+                            shape = SegmentedButtonDefaults.itemShape(i, opts.size),
+                            icon = {},
+                        ) { Text(label, maxLines = 1, style = MaterialTheme.typography.labelSmall) }
+                    }
+                }
+            }
 
             Section("Default app")
             Row(

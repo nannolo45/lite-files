@@ -18,7 +18,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.CreateNewFolder
@@ -109,13 +112,14 @@ fun NameDialog(
 }
 
 @Composable
-fun DeleteDialog(files: List<File>, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+fun DeleteDialog(files: List<File>, toTrash: Boolean, onDismiss: () -> Unit, title: String? = null, onConfirm: () -> Unit) {
+    val what = if (files.size == 1) "\"${files[0].name}\"" else plural(files.size, "item")
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Delete ${if (files.size == 1) "\"${files[0].name}\"" else plural(files.size, "item")}?") },
-        text = { Text("This can't be undone.") },
+        title = { Text(title ?: if (toTrash) "Move $what to trash?" else "Delete $what for good?") },
+        text = { Text(if (toTrash) "You can restore it from Trash." else "This can't be undone.") },
         confirmButton = {
-            TextButton(onClick = onConfirm) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+            TextButton(onClick = onConfirm) { Text(if (toTrash) "Move to trash" else "Delete", color = MaterialTheme.colorScheme.error) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
@@ -207,12 +211,31 @@ fun SortSheet(
                             contentAlignment = Alignment.Center,
                         ) { Text("${i + 1}", color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.labelMedium) }
                         Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(rule.by.label, style = MaterialTheme.typography.bodyLarge)
-                            Text(
-                                if (rule.asc) rule.by.ascLabel else rule.by.descLabel,
-                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                        var pick by remember { mutableStateOf(false) }
+                        Box(Modifier.weight(1f)) {
+                            Column(Modifier.fillMaxWidth().clickable { pick = true }.padding(vertical = 4.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(rule.by.label, style = MaterialTheme.typography.bodyLarge)
+                                    Icon(Icons.Filled.ArrowDropDown, "Change")
+                                }
+                                Text(
+                                    if (rule.asc) rule.by.ascLabel else rule.by.descLabel,
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            DropdownMenu(expanded = pick, onDismissRequest = { pick = false }) {
+                                SortBy.entries.filter { it != rule.by }.forEach { b ->
+                                    DropdownMenuItem(text = { Text(b.label) }, onClick = {
+                                        pick = false
+                                        // Swap if that field is already used further down the chain.
+                                        val c = chain.toMutableList()
+                                        val other = c.indexOfFirst { it.by == b }
+                                        if (other >= 0) c[other] = c[other].copy(by = rule.by)
+                                        c[i] = SortRule(b, b != SortBy.DATE && b != SortBy.SIZE)
+                                        commit(c)
+                                    })
+                                }
+                            }
                         }
                         OutlinedButton(
                             onClick = { commit(chain.toMutableList().also { it[i] = rule.copy(asc = !rule.asc) }) },
