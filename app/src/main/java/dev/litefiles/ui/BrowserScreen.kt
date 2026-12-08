@@ -522,7 +522,10 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                         style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    else -> FileList(vm, state, items, settings, sortChain, ::onItemClick) { item, a -> perform(a, listOf(item.file)) }
+                    else -> FileList(vm, state, items, settings, sortChain, ::onItemClick) { item, a ->
+                        val sel = a.sel
+                        if (sel == null) { if (item.path !in vm.state.value.selection) vm.toggleSelect(item) } else perform(sel, listOf(item.file))
+                    }
                 }
             }
         }
@@ -591,7 +594,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
 @Composable
 private fun FileList(
     vm: BrowserViewModel, state: UiState, items: List<FileItem>, settings: Settings, sortChain: List<SortRule>,
-    onClick: (FileItem) -> Unit, onSwipe: (FileItem, SelAction) -> Unit,
+    onClick: (FileItem) -> Unit, onSwipe: (FileItem, dev.litefiles.data.FileAction) -> Unit,
 ) {
     val path = when (val v = state.virtual) {
         is Virtual.Cat -> "#cat:${v.category}"
@@ -612,6 +615,14 @@ private fun FileList(
       val scope = rememberCoroutineScope()
       // Always read the live selection: row lambdas can outlive a recomposition.
       // A long-press selects the item (never unselects it) and starts a drag-select from it that adds to the selection.
+      // Long-press: select (the default), or another action chosen in Settings > Gestures > Files.
+      fun onLongPress(item: FileItem) {
+          val a = settings.fileLongPress
+          when {
+              vm.state.value.selection.isNotEmpty() || a == dev.litefiles.data.FileAction.SELECT || vm.state.value.virtual == Virtual.TrashBin -> startDragSelect(item)
+              a != null && a.fits(item.isDir) -> onSwipe(item, a)
+          }
+      }
       fun startDragSelect(item: FileItem) {
           if (item.path !in vm.state.value.selection) vm.toggleSelect(item)
           if (!settings.dragSelect) return
@@ -645,13 +656,15 @@ private fun FileList(
                           val ds = settings.dragSelectSensitivity
                           val start = ds.selectDp.dp.toPx()
                           val onIcons = !settings.gridView && down.position.x < 72.dp.toPx()
-                          val sideways = abs(d.x) > start && abs(d.x) > abs(d.y) * ds.selectRatio
+                          // While selecting, a sideways swipe on a row adds it straight away (half the usual distance, mostly sideways).
+                          val sideways = abs(d.x) > maxOf(slop, start * 0.5f) && abs(d.x) > abs(d.y) * 1.2f
                           val moved = abs(d.y) > start && abs(d.y) > abs(d.x) * 2f
                           if (settings.dragSelect && (sideways || (onIcons && moved)) && startIdx != null && vm.state.value.selection.isNotEmpty()) {
                               val list = currentItems
                               if (startIdx in list.indices) {
                                   base.value = vm.state.value.selection + list[startIdx].path
                                   active = startIdx
+                                  vm.setSelection(base.value)
                               }
                               undecided = false
                           } else if (abs(d.y) > start || abs(d.x) > start || (!onIcons && abs(d.y) > slop)) undecided = false
@@ -687,7 +700,7 @@ private fun FileList(
             LazyVerticalGrid(GridCells.Adaptive(108.dp * LocalIconScale.current), Modifier.fillMaxSize().then(gridDrag), grid, contentPadding = PaddingValues(12.dp, 8.dp, 12.dp, 120.dp)) {
                 items(items, key = { it.path }) { item ->
                     Box(if (motion) Modifier.animateItem(fadeInSpec = tween(ms), placementSpec = tween(ms), fadeOutSpec = tween(ms / 2)) else Modifier) {
-                        FileCell(item, item.path in state.selection, settings.thumbnails, { onClick(item) }, { startDragSelect(item) })
+                        FileCell(item, item.path in state.selection, settings.thumbnails, { onClick(item) }, { onLongPress(item) })
                     }
                 }
             }
@@ -721,7 +734,7 @@ private fun FileList(
                         thumbnails = settings.thumbnails,
                         extraLine = item.note ?: if (showParent) item.file.parent else null,
                         onClick = { onClick(item) },
-                        onLongClick = { startDragSelect(item) },
+                        onLongClick = { onLongPress(item) },
                     )
                     }
                   }

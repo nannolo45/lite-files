@@ -318,11 +318,15 @@
     <string name="gt_home">Home</string>
     <string name="gt_lists">Folders</string>
     <string name="gt_browse">Browse tab</string>
-    <string name="gt_file">File swipe</string>
+    <string name="gt_file">Files</string>
     <string name="gt_home_sub">Gestures on the Home screen.</string>
     <string name="gt_lists_sub">Gestures in folders, categories, Recent files and Trash.</string>
     <string name="gt_browse_sub">Tap, swipe or hold the Browse tab at the bottom. The same on every screen.</string>
-    <string name="gt_file_sub">Swipe a file or folder sideways in a list to run an action.</string>
+    <string name="gt_file_sub">Long-press or swipe a file or folder in a list.</string>
+    <string name="fa_select">Select</string>
+    <string name="fa_long_press">Long-press a file</string>
+    <string name="fa_sel_link">Selection bar and ⋮ menu</string>
+    <string name="fa_sel_link_sub">Choose what selecting shows, and where</string>
     <plurals name="items">
         <item quantity="one">%d item</item>
         <item quantity="other">%d items</item>

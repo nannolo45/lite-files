@@ -50,6 +50,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import dev.litefiles.data.ButtonStyle
 import dev.litefiles.data.SelAction
 import dev.litefiles.data.IconSize
+import androidx.compose.material.icons.outlined.SwipeDown
+import androidx.compose.material.icons.outlined.SwipeUp
+import androidx.compose.material.icons.outlined.SwipeLeft
+import androidx.compose.material.icons.outlined.SwipeRight
+import androidx.compose.material.icons.outlined.TouchApp
+import androidx.compose.material.icons.outlined.PanTool
+import androidx.compose.material.icons.outlined.AdsClick
 import dev.litefiles.data.GestureAction
 import dev.litefiles.data.GestureTrigger
 import dev.litefiles.data.GestureSensitivity
@@ -220,8 +227,9 @@ fun SettingsScreen(
             // Four tabs: Home, folders and lists, the Browse tab, swiping a file. Each has its own sensitivity.
             var tab by remember { mutableStateOf(1) }
             val onHome = tab == 0
+            // Shown as Home, Folders, Files, Browse tab (the indices stay 0 home, 1 folders, 2 browse, 3 files).
             GestureTabs(
-                listOf(R.string.gt_home, R.string.gt_lists, R.string.gt_browse, R.string.gt_file).map { stringResource(it) },
+                listOf(0 to R.string.gt_home, 1 to R.string.gt_lists, 3 to R.string.gt_file, 2 to R.string.gt_browse).map { (i, r) -> i to stringResource(r) },
                 tab,
             ) { tab = it }
             Text(
@@ -254,9 +262,7 @@ fun SettingsScreen(
                 val target = s.gestureTargets[gestureKey(t, home)]
                 val sub = if (current == GestureAction.OPEN_PATH && target != null) stringResource(R.string.ga_open_named, java.io.File(target).name.ifEmpty { target }) else stringResource(current.label)
                 Box {
-                    ListRow(stringResource(t.label), sub, onClick = { menu = true }) {
-                        Text("▾", style = MaterialTheme.typography.titleLarge)
-                    }
+                    IconListRow(t.icon(), stringResource(t.label), sub) { menu = true }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = RectangleShape) {
                         GestureAction.entries.filter { !home || it.onHome }.forEach { a ->
                             DropdownMenuItem(
@@ -290,19 +296,17 @@ fun SettingsScreen(
                     update { it.copy(gestureTargets = it.gestureTargets + (gestureKey(t, home) to path)) }
                 }
             }
-            // Swipe a file in a list.
-            if (tab == 3) Toggle(stringResource(R.string.fs_on), stringResource(R.string.fs_on_sub), s.fileSwipe) { v -> update { it.copy(fileSwipe = v) } }
-            if (tab == 3 && s.fileSwipe) {
+            // Files: long-press and swipes on a file or folder in a list.
+            if (tab == 3) {
                 @Composable
-                fun SwipeRow(title: String, current: dev.litefiles.data.SelAction?, set: (dev.litefiles.data.SelAction?) -> Unit) {
+                fun FileGestureRow(icon: ImageVector, title: String, current: dev.litefiles.data.FileAction?, set: (dev.litefiles.data.FileAction?) -> Unit) {
                     var menu by remember { mutableStateOf(false) }
                     Box {
-                        ListRow(title, current?.label() ?: stringResource(R.string.ga_none), onClick = { menu = true }) {
-                            Text("▾", style = MaterialTheme.typography.titleLarge)
-                        }
+                        IconListRow(icon, title, current?.label() ?: stringResource(R.string.ga_none)) { menu = true }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = RectangleShape) {
-                            (listOf(null) + dev.litefiles.data.FileSwipeActions).forEach { a ->
+                            (listOf(null) + dev.litefiles.data.FileAction.entries).forEach { a ->
                                 DropdownMenuItem(
+                                    leadingIcon = if (a != null) ({ Icon(a.icon(), null, Modifier.size(20.dp)) }) else null,
                                     text = {
                                         Text(
                                             a?.label() ?: stringResource(R.string.ga_none), style = MaterialTheme.typography.bodyLarge,
@@ -316,9 +320,16 @@ fun SettingsScreen(
                     }
                     Hairline()
                 }
-                SwipeRow(stringResource(R.string.fs_left), s.fileSwipeLeft) { a -> update { it.copy(fileSwipeLeft = a) } }
-                SwipeRow(stringResource(R.string.fs_right), s.fileSwipeRight) { a -> update { it.copy(fileSwipeRight = a) } }
-                SensitivityChoice()
+                FileGestureRow(Icons.Outlined.PanTool, stringResource(R.string.fa_long_press), s.fileLongPress) { a -> update { it.copy(fileLongPress = a) } }
+                Toggle(stringResource(R.string.fs_on), stringResource(R.string.fs_on_sub), s.fileSwipe) { v -> update { it.copy(fileSwipe = v) } }
+                if (s.fileSwipe) {
+                    FileGestureRow(Icons.Outlined.SwipeLeft, stringResource(R.string.fs_left), s.fileSwipeLeft) { a -> update { it.copy(fileSwipeLeft = a) } }
+                    FileGestureRow(Icons.Outlined.SwipeRight, stringResource(R.string.fs_right), s.fileSwipeRight) { a -> update { it.copy(fileSwipeRight = a) } }
+                    SensitivityChoice()
+                }
+                // What the selection shows, and where, lives with the selection settings.
+                IconListRow(Icons.Outlined.CheckBox, stringResource(R.string.fa_sel_link), stringResource(R.string.fa_sel_link_sub)) { open.value = 3 }
+                Hairline()
             }
             Rule()
             TextAction(stringResource(R.string.reset), modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp)) {
@@ -328,6 +339,7 @@ fun SettingsScreen(
                         gestures = DefaultGestures, homeGestures = DefaultHomeGestures, fileSwipe = d.fileSwipe,
                         gestureSensitivity = d.gestureSensitivity, homeGestureSensitivity = d.homeGestureSensitivity, browseSensitivity = d.browseSensitivity,
                         fileSwipeLeft = d.fileSwipeLeft, fileSwipeRight = d.fileSwipeRight, fileSwipeSensitivity = d.fileSwipeSensitivity,
+                        fileLongPress = d.fileLongPress,
                     )
                 }
             }
@@ -506,14 +518,14 @@ private fun GestureTargetDialog(initial: String, currentDir: String, favorites: 
 
 /** A row of square tabs: the chosen one is a filled accent block, the rest outlined. */
 @Composable
-private fun GestureTabs(labels: List<String>, selected: Int, onPick: (Int) -> Unit) {
+private fun GestureTabs(tabs: List<Pair<Int, String>>, selected: Int, onPick: (Int) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp).height(androidx.compose.foundation.layout.IntrinsicSize.Min)
             .border(2.dp, scheme.onBackground),
     ) {
-        labels.forEachIndexed { i, label ->
-            if (i > 0) Box(Modifier.width(2.dp).fillMaxHeight().background(scheme.onBackground))
+        tabs.forEachIndexed { pos, (i, label) ->
+            if (pos > 0) Box(Modifier.width(2.dp).fillMaxHeight().background(scheme.onBackground))
             Box(
                 Modifier.weight(1f).fillMaxHeight()
                     .background(if (i == selected) scheme.primary else Color.Transparent)
@@ -528,4 +540,28 @@ private fun GestureTabs(labels: List<String>, selected: Int, onPick: (Int) -> Un
             }
         }
     }
+}
+
+/** A settings row with a leading icon (hidden when buttons are set to labels only) and a ▾ for its menu. */
+@Composable
+private fun IconListRow(icon: ImageVector, title: String, sub: String, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick), verticalAlignment = Alignment.CenterVertically) {
+        if (LocalButtonStyle.current != dev.litefiles.data.ButtonStyle.LABELS) {
+            Icon(icon, null, Modifier.padding(start = 20.dp).size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Box(Modifier.weight(1f)) {
+            ListRow(title, sub, onClick = onClick) { Text("▾", style = MaterialTheme.typography.titleLarge) }
+        }
+    }
+}
+
+/** A picture of each gesture, so the rows are easy to tell apart. */
+private fun GestureTrigger.icon(): ImageVector = when (this) {
+    GestureTrigger.PULL_DOWN -> Icons.Outlined.SwipeDown
+    GestureTrigger.TITLE_SWIPE_UP -> Icons.Outlined.SwipeUp
+    GestureTrigger.TITLE_SWIPE_LEFT, GestureTrigger.BROWSE_SWIPE_LEFT -> Icons.Outlined.SwipeLeft
+    GestureTrigger.TITLE_SWIPE_RIGHT, GestureTrigger.BROWSE_SWIPE_RIGHT -> Icons.Outlined.SwipeRight
+    GestureTrigger.TITLE_DOUBLE_TAP -> Icons.Outlined.AdsClick
+    GestureTrigger.BROWSE_TAP -> Icons.Outlined.TouchApp
+    GestureTrigger.BROWSE_LONG_PRESS -> Icons.Outlined.PanTool
 }

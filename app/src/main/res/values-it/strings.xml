@@ -317,11 +317,15 @@
     <string name="gt_home">Home</string>
     <string name="gt_lists">Cartelle</string>
     <string name="gt_browse">Scheda Sfoglia</string>
-    <string name="gt_file">Scorri file</string>
+    <string name="gt_file">File</string>
     <string name="gt_home_sub">Gesti nella schermata Home.</string>
     <string name="gt_lists_sub">Gesti nelle cartelle, nelle categorie, nei File recenti e nel Cestino.</string>
     <string name="gt_browse_sub">Tocca, scorri o tieni premuta la scheda Sfoglia in basso. Uguale in ogni schermata.</string>
-    <string name="gt_file_sub">Scorri di lato un file o una cartella in un elenco per eseguire un\'azione.</string>
+    <string name="gt_file_sub">Tieni premuto o scorri un file o una cartella in un elenco.</string>
+    <string name="fa_select">Seleziona</string>
+    <string name="fa_long_press">Tieni premuto un file</string>
+    <string name="fa_sel_link">Barra di selezione e menu ⋮</string>
+    <string name="fa_sel_link_sub">Scegli cosa mostra la selezione, e dove</string>
     <plurals name="items">
         <item quantity="one">%d elemento</item>
         <item quantity="other">%d elementi</item>

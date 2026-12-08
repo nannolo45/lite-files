@@ -30,15 +30,26 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import dev.litefiles.data.GestureSensitivity
 import dev.litefiles.data.SelAction
+import dev.litefiles.data.FileAction
+import dev.litefiles.R
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CheckBox
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
-/** Whether a swipe action makes sense for this item (Share needs a file, Color a folder, ...). */
-fun SelAction.fits(isDir: Boolean): Boolean = when (this) {
+/** Whether a file action makes sense for this item (Share needs a file, Color a folder, ...). */
+fun FileAction.fits(isDir: Boolean): Boolean = when (sel) {
     SelAction.SHARE, SelAction.OPEN_WITH -> !isDir
     SelAction.FAVORITE, SelAction.COLOR -> isDir
     else -> true
 }
+
+fun FileAction.icon(): ImageVector = sel?.icon() ?: Icons.Outlined.CheckBox
+
+@Composable
+fun FileAction.label(): String = sel?.label() ?: stringResource(R.string.fa_select)
 
 /**
  * A list row that can be swiped sideways to run an action. [left] runs when the row is swiped to the
@@ -46,10 +57,10 @@ fun SelAction.fits(isDir: Boolean): Boolean = when (this) {
  */
 @Composable
 fun SwipeToAct(
-    left: SelAction?,
-    right: SelAction?,
+    left: FileAction?,
+    right: FileAction?,
     sensitivity: GestureSensitivity,
-    onAct: (SelAction) -> Unit,
+    onAct: (FileAction) -> Unit,
     content: @Composable () -> Unit,
 ) {
     if (left == null && right == null) { content(); return }
@@ -63,10 +74,10 @@ fun SwipeToAct(
         if (shown != null) {
             Box(
                 Modifier.matchParentSize().background(
-                    if (shown == SelAction.DELETE) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground,
+                    if (shown == FileAction.DELETE) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground,
                 ),
             ) {
-                val fg = if (shown == SelAction.DELETE) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.background
+                val fg = if (shown == FileAction.DELETE) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.background
                 Row(
                     Modifier.fillMaxSize().padding(horizontal = 24.dp),
                     horizontalArrangement = if (pull < 0) Arrangement.End else Arrangement.Start,

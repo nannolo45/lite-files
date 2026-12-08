@@ -57,11 +57,13 @@ enum class GestureTrigger(@StringRes val label: Int) {
     val onBrowseTab: Boolean get() = name.startsWith("BROWSE_")
 }
 
-/** Actions a swipe on a file can run (null = nothing). */
-val FileSwipeActions = listOf(
-    SelAction.SHARE, SelAction.DELETE, SelAction.FAVORITE, SelAction.COPY_TO, SelAction.MOVE_TO,
-    SelAction.RENAME, SelAction.OPEN_WITH, SelAction.ZIP, SelAction.COLOR, SelAction.PROPERTIES,
-)
+/** What a long-press or swipe on a file does (null = nothing). SELECT starts or extends a selection. */
+enum class FileAction(val sel: SelAction?) {
+    SELECT(null),
+    SHARE(SelAction.SHARE), DELETE(SelAction.DELETE), FAVORITE(SelAction.FAVORITE), COPY_TO(SelAction.COPY_TO),
+    MOVE_TO(SelAction.MOVE_TO), RENAME(SelAction.RENAME), OPEN_WITH(SelAction.OPEN_WITH), ZIP(SelAction.ZIP),
+    COLOR(SelAction.COLOR), PROPERTIES(SelAction.PROPERTIES),
+}
 
 /** How easily gestures fire: swipe distance (dp), how straight it must be, pull distance (dp). */
 enum class GestureSensitivity(
@@ -205,8 +207,10 @@ data class Settings(
     val dragSelectSensitivity: GestureSensitivity = GestureSensitivity.MEDIUM,
     /** Swipe a file in a list to run an action. */
     val fileSwipe: Boolean = true,
-    val fileSwipeLeft: SelAction? = SelAction.SHARE,
-    val fileSwipeRight: SelAction? = null,
+    val fileSwipeLeft: FileAction? = FileAction.SHARE,
+    val fileSwipeRight: FileAction? = null,
+    /** Long-press on a file: select (and drag to select more) by default. */
+    val fileLongPress: FileAction? = FileAction.SELECT,
     val fileSwipeSensitivity: GestureSensitivity = GestureSensitivity.MEDIUM,
     /** Folder or file opened by an "open a folder or file" gesture, keyed by [gestureKey]. */
     val gestureTargets: Map<String, String> = emptyMap(),
@@ -290,8 +294,9 @@ class SettingsStore private constructor(context: Context) {
                 val k = l.substringBefore('\t', ""); val v = l.substringAfter('\t', "")
                 if (k.isEmpty() || v.isEmpty()) null else k to v
             }.toMap(),
-            fileSwipeLeft = prefs.getString("fileSwipeLeft", null).let { v -> if (v == null) d.fileSwipeLeft else FileSwipeActions.firstOrNull { it.name == v } },
-            fileSwipeRight = prefs.getString("fileSwipeRight", null).let { v -> if (v == null) d.fileSwipeRight else FileSwipeActions.firstOrNull { it.name == v } },
+            fileSwipeLeft = prefs.getString("fileSwipeLeft", null).let { v -> if (v == null) d.fileSwipeLeft else FileAction.entries.firstOrNull { it.name == v } },
+            fileSwipeRight = prefs.getString("fileSwipeRight", null).let { v -> if (v == null) d.fileSwipeRight else FileAction.entries.firstOrNull { it.name == v } },
+            fileLongPress = prefs.getString("fileLongPress", null).let { v -> if (v == null) d.fileLongPress else FileAction.entries.firstOrNull { it.name == v } },
             fileSwipeSensitivity = enumOr(prefs.getString("fileSwipeSensitivity", null), d.fileSwipeSensitivity),
             dragSelectSensitivity = enumOr(prefs.getString("dragSelectSensitivity", null), d.dragSelectSensitivity),
         )
@@ -344,6 +349,7 @@ class SettingsStore private constructor(context: Context) {
             .putString("gestureTargets", s.gestureTargets.entries.joinToString("\n") { "${it.key}\t${it.value}" })
             .putString("fileSwipeLeft", s.fileSwipeLeft?.name ?: "NONE")
             .putString("fileSwipeRight", s.fileSwipeRight?.name ?: "NONE")
+            .putString("fileLongPress", s.fileLongPress?.name ?: "NONE")
             .putString("fileSwipeSensitivity", s.fileSwipeSensitivity.name)
             .putString("dragSelectSensitivity", s.dragSelectSensitivity.name)
             .putString("folderColors", s.folderColors.entries.joinToString("\n") { "${it.key}\t${it.value.toString(16)}" })
