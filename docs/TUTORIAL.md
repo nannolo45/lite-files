@@ -9,6 +9,7 @@ PFM (Plain Files Manager) is a fast, plain file manager for Android 8.0 and newe
 - [Rearranging Home](#rearranging-home)
 - [Browsing folders](#browsing-folders)
 - [Sorting and views](#sorting-and-views)
+- [Search](#search)
 - [Selecting files](#selecting-files)
 - [Favorites and folder colors](#favorites-and-folder-colors)
 - [Zip files](#zip-files)
@@ -69,7 +70,11 @@ Under the title there are two columns:
 - At the bottom of the sheet choose **Remember for: All folders**, or **Only “this folder”** to give one folder its own order. PFM always remembers your choice.
 - **VIEW** switches between **List** and **Grid**.
 
-Categories, Recent files and Trash have the same SORT and VIEW options, and each remembers its own order.
+Categories, Recent files, Trash and search results have the same SORT and VIEW options, and each remembers its own order. Search results start in **best match** order (names that start with what you typed come first).
+
+## Search
+
+Search looks through the folder you are in and everything inside it. The first search in a folder lists its files in the background, so results appear as you type and get faster with every letter. To jump to where a result lives, select it and choose **Go to location** in **⋮**: PFM opens its folder and briefly highlights it. The same action works in categories and Recent files, and can be put on a file swipe.
 
 ## Selecting files
 

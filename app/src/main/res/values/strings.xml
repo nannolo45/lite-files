@@ -327,6 +327,9 @@
     <string name="fa_long_press">Long-press a file</string>
     <string name="fa_sel_link">Selection bar and ⋮ menu</string>
     <string name="fa_sel_link_sub">Choose what selecting shows, and where</string>
+    <string name="act_locate">Go to location</string>
+    <string name="search_results">Search results</string>
+    <string name="sort_best_match">Best match</string>
     <plurals name="items">
         <item quantity="one">%d item</item>
         <item quantity="other">%d items</item>

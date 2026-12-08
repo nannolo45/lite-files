@@ -85,6 +85,8 @@ import dev.litefiles.data.FileItem
 import dev.litefiles.data.FileKind
 import dev.litefiles.data.IconStyle
 import dev.litefiles.data.SelAction
+import kotlinx.coroutines.delay
+import androidx.compose.ui.draw.drawWithContent
 import dev.litefiles.data.ButtonStyle
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material.icons.filled.Delete
@@ -314,6 +316,8 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
         SelAction.RENAME -> single != null
         SelAction.OPEN_WITH -> single?.isFile == true
         SelAction.COLOR -> single?.isDirectory == true
+        // Useful where files come from many folders: search, categories, Recent.
+        SelAction.LOCATE -> single != null && (state.searchResults != null || state.virtual != null || single.parentFile?.absolutePath != state.dir.absolutePath)
         SelAction.DIVIDER -> false
         else -> true
     }
@@ -332,12 +336,13 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
             SelAction.OPEN_WITH -> files.singleOrNull()?.let { activity.openFile(it, chooser = true) }
             SelAction.COLOR -> files.singleOrNull()?.let { dialog = DialogState.FolderColor(it) }
             SelAction.PROPERTIES -> dialog = DialogState.Properties(files)
+            SelAction.LOCATE -> files.singleOrNull()?.let { vm.reveal(it) }
             SelAction.DIVIDER -> Unit
         }
     }
     val browsing = !state.home && !inVirtual
     // Sort settings key: the folder path, or "#cat:IMAGES" / "#trash" for the virtual lists.
-    val sortPath = when (val v = state.virtual) {
+    val sortPath = if (state.searchActive) "#search" else when (val v = state.virtual) {
         is Virtual.Cat -> "#cat:${v.category.name}"
         Virtual.TrashBin -> "#trash"
         Virtual.Recent -> "#recent"
@@ -425,10 +430,11 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                     }
                     }
                     }
-                    if ((browsing || inVirtual) && !selecting && !state.searchActive) SortViewRow(
+                    if (((browsing || inVirtual) && !state.searchActive || state.searchResults != null) && !selecting) SortViewRow(
                         chain = sortChain,
                         folderOnly = sortPath in settings.folderSorts,
-                        count = (state.virtualItems ?: state.items).size,
+                        count = (state.searchResults ?: state.virtualItems ?: state.items).size,
+                        relevance = state.searchActive && "#search" !in settings.folderSorts,
                         grid = settings.gridView,
                         onSort = { dialog = DialogState.Sort },
                         onGrid = { g -> vm.updateSettings { it.copy(gridView = g) } },
@@ -525,7 +531,11 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
             val virtualSorted = remember(state.virtualItems, sortChain, settings.foldersFirst) {
                 state.virtualItems?.sortedWith(FileOps.comparator(sortChain, settings.foldersFirst))
             }
-            val items = state.searchResults ?: virtualSorted ?: state.items
+            // Search results keep their best-match order until a sort is picked for them.
+            val searchSorted = remember(state.searchResults, sortChain, settings.foldersFirst, sortPath) {
+                state.searchResults?.let { r -> if ("#search" in settings.folderSorts) r.sortedWith(FileOps.comparator(sortChain, settings.foldersFirst)) else r }
+            }
+            val items = searchSorted ?: virtualSorted ?: state.items
             Box(Modifier.fillMaxSize().padding(pad).nestedScroll(pullConnection)) {
                 when {
                     state.home && !state.searchActive -> HomeContent(
@@ -596,12 +606,13 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
             dialog = null
         }
         DialogState.Sort -> SortSheet(
-            folderName = if (inVirtual) title else state.dir.name.ifEmpty { "/" },
+            folderName = if (state.searchActive) stringResource(R.string.search_results) else if (inVirtual) title else state.dir.name.ifEmpty { "/" },
             initialChain = sortChain,
             initiallyFolderOnly = sortPath in settings.folderSorts,
             foldersFirst = settings.foldersFirst,
             onFoldersFirst = { v -> vm.updateSettings { it.copy(foldersFirst = v) } },
-            onApply = { chain, only -> vm.setSort(sortPath, chain, only) },
+            // Search results keep their own order (best match until you pick one).
+            onApply = { chain, only -> vm.setSort(sortPath, chain, only || state.searchActive) },
             onDismiss = { dialog = null },
         )
         is DialogState.Transfer -> FolderPickerDialog(
@@ -721,6 +732,10 @@ private fun FileList(
               }
           }
       }
+      // After "Go to location": bring the file into view and flash it.
+      val highlight = state.highlight
+      val hlColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
+      fun Modifier.flash(item: FileItem) = if (item.path == highlight) drawWithContent { drawContent(); drawRect(hlColor) } else this
       Box(Modifier.fillMaxSize().enterOnChange(Unit)) {
         if (settings.gridView) {
             val grid = rememberLazyGridState(saved.first, saved.second)
@@ -732,10 +747,14 @@ private fun FileList(
                 }?.index },
                 scrollBy = { grid.scrollBy(it) },
             )
+            LaunchedEffect(highlight, items) {
+                val i = items.indexOfFirst { it.path == highlight }
+                if (highlight != null && i >= 0) { grid.scrollToItem(i); delay(2500); vm.clearHighlight() }
+            }
             LazyVerticalGrid(GridCells.Adaptive(108.dp * LocalIconScale.current), Modifier.fillMaxSize().then(gridDrag), grid, contentPadding = PaddingValues(12.dp, 8.dp, 12.dp, 120.dp)) {
                 items(items, key = { it.path }) { item ->
                     Box(if (motion) Modifier.animateItem(fadeInSpec = tween(ms), placementSpec = tween(ms), fadeOutSpec = tween(ms / 2)) else Modifier) {
-                        FileCell(item, item.path in state.selection, settings.thumbnails, { onClick(item) }, { onLongPress(item) })
+                        Box(Modifier.flash(item)) { FileCell(item, item.path in state.selection, settings.thumbnails, { onClick(item) }, { onLongPress(item) }) }
                     }
                 }
             }
@@ -751,11 +770,16 @@ private fun FileList(
                 hit = { p -> list.layoutInfo.visibleItemsInfo.firstOrNull { info -> p.y >= info.offset && p.y < info.offset + info.size }?.index },
                 scrollBy = { list.scrollBy(it) },
             )
+            LaunchedEffect(highlight, items) {
+                val i = items.indexOfFirst { it.path == highlight }
+                if (highlight != null && i >= 0) { list.scrollToItem(maxOf(0, i - 2)); delay(2500); vm.clearHighlight() }
+            }
             LazyColumn(Modifier.fillMaxSize().then(listDrag), list, contentPadding = PaddingValues(bottom = 120.dp)) {
                 items(items, key = { it.path }) { item ->
                   Box(if (motion) Modifier.animateItem(fadeInSpec = tween(ms), placementSpec = tween(ms), fadeOutSpec = tween(ms / 2)) else Modifier) {
                     // Swipe a row for an action; off while selecting (sideways drags select then) and in Trash.
                     val swipeOn = settings.fileSwipe && state.selection.isEmpty() && state.virtual != Virtual.TrashBin && !vm.pickMode
+                    Box(Modifier.flash(item)) {
                     SwipeToAct(
                         left = settings.fileSwipeLeft?.takeIf { swipeOn && it.fits(item.isDir) },
                         right = settings.fileSwipeRight?.takeIf { swipeOn && it.fits(item.isDir) },
@@ -771,6 +795,7 @@ private fun FileList(
                         onClick = { onClick(item) },
                         onLongClick = { onLongPress(item) },
                     )
+                    }
                     }
                   }
                 }
@@ -921,12 +946,14 @@ private fun SortViewRow(
     grid: Boolean,
     onSort: () -> Unit,
     onGrid: (Boolean) -> Unit,
+    relevance: Boolean = false,
 ) {
     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 10.dp)) {
         Column(Modifier.weight(1f).clickable(onClick = onSort)) {
             Caption(stringResource(R.string.label_sort) + if (folderOnly) " · " + stringResource(R.string.this_folder) else "")
             Row(Modifier.heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
-                chain.forEachIndexed { i, r ->
+                if (relevance) Text(stringResource(R.string.sort_best_match), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                else chain.forEachIndexed { i, r ->
                     Text(
                         stringResource(r.by.label) + if (r.asc) " ↑" else " ↓",
                         style = MaterialTheme.typography.titleSmall,

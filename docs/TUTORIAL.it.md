@@ -9,6 +9,7 @@ PFM (Plain Files Manager) è un gestore file per Android 8.0 e successivi, veloc
 - [Riorganizzare la home](#riorganizzare-la-home)
 - [Sfogliare le cartelle](#sfogliare-le-cartelle)
 - [Ordinamento e viste](#ordinamento-e-viste)
+- [Cerca](#cerca)
 - [Selezionare i file](#selezionare-i-file)
 - [Preferiti e colori delle cartelle](#preferiti-e-colori-delle-cartelle)
 - [File zip](#file-zip)
@@ -69,7 +70,11 @@ Sotto il titolo ci sono due colonne:
 - In fondo al pannello scegli **Ricorda per: Tutte le cartelle**, oppure **Solo “questa cartella”** per dare a una cartella un ordine tutto suo. PFM ricorda sempre la tua scelta.
 - **VISTA** passa da **Elenco** a **Griglia**.
 
-Categorie, File recenti e Cestino hanno le stesse opzioni ORDINA e VISTA, e ognuno ricorda il proprio ordine.
+Categorie, File recenti, Cestino e risultati della ricerca hanno le stesse opzioni ORDINA e VISTA, e ognuno ricorda il proprio ordine. I risultati della ricerca partono dai **più pertinenti** (prima i nomi che iniziano con quello che hai scritto).
+
+## Cerca
+
+La ricerca guarda nella cartella in cui sei e in tutto quello che contiene. La prima ricerca in una cartella elenca i file in sottofondo, così i risultati compaiono mentre scrivi e diventano più veloci a ogni lettera. Per andare dove si trova un risultato, selezionalo e scegli **Vai alla posizione** in **⋮**: PFM apre la sua cartella e lo evidenzia per un attimo. La stessa azione funziona nelle categorie e nei File recenti, e si può assegnare a uno scorrimento su un file.
 
 ## Selezionare i file
 

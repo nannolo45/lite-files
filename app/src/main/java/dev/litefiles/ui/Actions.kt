@@ -10,6 +10,7 @@ import androidx.compose.material.icons.outlined.DriveFileMove
 import androidx.compose.material.icons.outlined.DriveFileRenameOutline
 import androidx.compose.material.icons.outlined.FolderZip
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Share
@@ -34,6 +35,7 @@ fun SelAction.icon(on: Boolean = false): ImageVector = when (this) {
     SelAction.OPEN_WITH -> Icons.Outlined.OpenInNew
     SelAction.COLOR -> Icons.Outlined.Palette
     SelAction.PROPERTIES -> Icons.Outlined.Info
+    SelAction.LOCATE -> Icons.Outlined.FolderOpen
     SelAction.DIVIDER -> Icons.Outlined.Info
 }
 
@@ -53,6 +55,7 @@ fun SelAction.label(): String = stringResource(
         SelAction.OPEN_WITH -> R.string.act_open_with
         SelAction.COLOR -> R.string.act_color
         SelAction.PROPERTIES -> R.string.act_info
+        SelAction.LOCATE -> R.string.act_locate
         SelAction.DIVIDER -> R.string.sel_menu
     },
 )

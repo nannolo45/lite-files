@@ -326,6 +326,9 @@
     <string name="fa_long_press">Tieni premuto un file</string>
     <string name="fa_sel_link">Barra di selezione e menu ⋮</string>
     <string name="fa_sel_link_sub">Scegli cosa mostra la selezione, e dove</string>
+    <string name="act_locate">Vai alla posizione</string>
+    <string name="search_results">Risultati della ricerca</string>
+    <string name="sort_best_match">Più pertinenti</string>
     <plurals name="items">
         <item quantity="one">%d elemento</item>
         <item quantity="other">%d elementi</item>

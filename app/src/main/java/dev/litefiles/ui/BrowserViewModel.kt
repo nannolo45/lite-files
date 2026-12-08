@@ -50,6 +50,8 @@ data class UiState(
     val virtual: Virtual? = null,
     val virtualItems: List<FileItem>? = null,
     val recents: List<FileItem> = emptyList(),
+    /** A file to scroll to and flash briefly, after "Go to location". */
+    val highlight: String? = null,
 )
 
 sealed interface Virtual {
@@ -314,10 +316,58 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
             if (active) it.copy(searchActive = true, selection = emptySet())
             else it.copy(searchActive = false, query = "", searchResults = null, searching = false)
         }
+        if (active) ensureIndex(_state.value.dir)
         if (!active) {
             searchJob?.cancel()
             if (searchReturnsHome) { searchReturnsHome = false; goHome() }
         }
+    }
+
+    /** Open the folder that holds [f] and point at it. */
+    fun reveal(f: File) {
+        val parent = f.parentFile ?: return
+        searchReturnsHome = false
+        searchJob?.cancel()
+        _state.update { it.copy(searchActive = false, query = "", searchResults = null, searching = false) }
+        open(parent)
+        _state.update { it.copy(highlight = f.absolutePath) }
+    }
+
+    fun clearHighlight() = _state.update { it.copy(highlight = null) }
+
+    // ---- search: an in-memory index of the folder's tree, so typing only filters names ----
+    private var index: dev.litefiles.data.SearchIndex? = null
+    private var indexJob: Job? = null
+
+    /** Start (or reuse) the index for the folder being searched. Reused for two minutes, or until files change. */
+    private fun ensureIndex(root: File) {
+        val hidden = settings.value.showHidden
+        val cur = index
+        if (cur != null && cur.root == root && cur.showHidden == hidden &&
+            (!cur.done || System.currentTimeMillis() - cur.builtAt < 120_000)
+        ) return
+        indexJob?.cancel()
+        val idx = dev.litefiles.data.SearchIndex(root, hidden)
+        index = idx
+        indexJob = viewModelScope.launch(Dispatchers.IO) {
+            idx.build({ isActive }) {
+                // While the index grows, refresh the results for what's typed.
+                if (_state.value.query.isNotBlank()) viewModelScope.launch { runQuery() }
+            }
+        }
+    }
+
+    /** Files changed: the next search rebuilds the index. */
+    private fun invalidateIndex() { indexJob?.cancel(); index = null }
+
+    private suspend fun runQuery() {
+        val q = _state.value.query
+        val idx = index ?: return
+        if (q.isBlank()) return
+        val results = withContext(Dispatchers.Default) {
+            idx.find(q, 1000).mapNotNull { p -> File(p).takeIf { it.exists() }?.let(FileOps::toItem) }
+        }
+        if (_state.value.query == q) _state.update { it.copy(searchResults = results, searching = !idx.done) }
     }
 
     fun setQuery(q: String) {
@@ -327,16 +377,11 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { it.copy(searchResults = null, searching = false) }
             return
         }
-        val root = _state.value.dir
+        ensureIndex(_state.value.dir)
         searchJob = viewModelScope.launch {
-            delay(250)
+            delay(120)
             _state.update { it.copy(searching = true) }
-            val results = withContext(Dispatchers.IO) {
-                val res = FileOps.search(root, q, settings.value.showHidden) { isActive }
-                val st = settings.value
-                res.sortedWith(FileOps.comparator(st.sortFor(root.absolutePath), st.foldersFirst))
-            }
-            _state.update { it.copy(searchResults = results, searching = false) }
+            runQuery()
         }
     }
 
@@ -467,6 +512,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             _state.update { it.copy(busy = null, selection = emptySet()) }
+            invalidateIndex()
             result.onSuccess { msg -> msg?.let { say(it) } }
                 .onFailure { e ->
                     say(

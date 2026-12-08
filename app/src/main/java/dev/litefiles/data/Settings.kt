@@ -25,7 +25,7 @@ enum class MotionLevel(@StringRes val label: Int) {
 }
 
 /** Actions for selected items. Those before [DIVIDER] sit in the bottom bar, the rest in the ⋮ menu. */
-enum class SelAction { COPY_TO, MOVE_TO, FAVORITE, SHARE, DELETE, DIVIDER, ZIP, CUT, COPY, RENAME, OPEN_WITH, COLOR, PROPERTIES }
+enum class SelAction { COPY_TO, MOVE_TO, FAVORITE, SHARE, DELETE, DIVIDER, LOCATE, ZIP, CUT, COPY, RENAME, OPEN_WITH, COLOR, PROPERTIES }
 
 /** How bottom-bar buttons are drawn. */
 enum class ButtonStyle(@StringRes val label: Int) {
@@ -62,7 +62,7 @@ enum class FileAction(val sel: SelAction?) {
     SELECT(null),
     SHARE(SelAction.SHARE), DELETE(SelAction.DELETE), FAVORITE(SelAction.FAVORITE), COPY_TO(SelAction.COPY_TO),
     MOVE_TO(SelAction.MOVE_TO), RENAME(SelAction.RENAME), OPEN_WITH(SelAction.OPEN_WITH), ZIP(SelAction.ZIP),
-    COLOR(SelAction.COLOR), PROPERTIES(SelAction.PROPERTIES),
+    COLOR(SelAction.COLOR), PROPERTIES(SelAction.PROPERTIES), LOCATE(SelAction.LOCATE),
 }
 
 /** How easily gestures fire: swipe distance (dp), how straight it must be, pull distance (dp). */
@@ -275,7 +275,12 @@ class SettingsStore private constructor(context: Context) {
             longPressMs = prefs.getInt("longPressMs", d.longPressMs),
             selActions = prefs.getString("selActions", null).let { str ->
                 val known = str?.split(',')?.mapNotNull { n -> SelAction.entries.firstOrNull { it.name == n } }?.distinct().orEmpty()
-                if (known.isEmpty()) d.selActions else known + SelAction.entries.filter { it !in known }
+                if (known.isEmpty()) d.selActions else {
+                    // New actions go first in the ⋮ menu (right after the divider).
+                    val missing = SelAction.entries.filter { it !in known }
+                    val cut = known.indexOf(SelAction.DIVIDER).let { if (it < 0) known.size else it + 1 }
+                    known.take(cut) + missing + known.drop(cut)
+                }
             },
             buttonStyle = enumOr(prefs.getString("buttonStyle", null), d.buttonStyle),
             recentThumbs = prefs.getBoolean("recentThumbs", d.recentThumbs),
