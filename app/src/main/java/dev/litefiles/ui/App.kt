@@ -53,7 +53,7 @@ fun App(vm: BrowserViewModel, activity: MainActivity) {
     var granted by remember { mutableStateOf(activity.hasStoragePermission()) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     // The gesture that opened Settings, if any: doing it again, or its opposite, closes Settings.
-    var settingsBy by remember { mutableStateOf<dev.litefiles.data.GestureTrigger?>(null) }
+    var settingsBy by remember { mutableStateOf<Set<dev.litefiles.data.GestureTrigger>>(emptySet()) }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         val now = activity.hasStoragePermission()
@@ -77,19 +77,19 @@ fun App(vm: BrowserViewModel, activity: MainActivity) {
             when {
                 !granted -> PermissionScreen(activity) { granted = activity.hasStoragePermission() }
                 showSettings -> {
-                    BackHandler { showSettings = false; settingsBy = null }
+                    BackHandler { showSettings = false; settingsBy = emptySet() }
                     val scroll = androidx.compose.foundation.rememberScrollState()
-                    val back = settingsBy?.let { backTriggers(it, settings.gestureBack) }.orEmpty()
+                    val back = settingsBy
                     val closeOnSwipe = Modifier.quickSwipes(
                         settings.gestureSensitivity, enabled = back.isNotEmpty(),
                         // Up only from the end of the page, down only from the top, so normal scrolling never closes it.
                         startOk = { d -> when (d) { SwipeDir.UP -> scroll.value >= scroll.maxValue; SwipeDir.DOWN -> scroll.value == 0; else -> true } },
-                    ) { d -> if (d.triggers().any { it in back }) { showSettings = false; settingsBy = null } }
-                    Box(Modifier.enterOnChange(Unit).then(closeOnSwipe).then(if (back.isNotEmpty()) closeGesture(back, settings.gestureSensitivity) { showSettings = false; settingsBy = null } else Modifier)) {
-                        SettingsScreen(settings, vm::updateSettings, activity::requestDefault, activity::applyLanguage, vm.state.value.dir.absolutePath, scroll) { showSettings = false; settingsBy = null }
+                    ) { d -> if (d.triggers().any { it in back }) { showSettings = false; settingsBy = emptySet() } }
+                    Box(Modifier.enterOnChange(Unit).then(closeOnSwipe).then(if (back.isNotEmpty()) closeGesture(back, settings.gestureSensitivity) { showSettings = false; settingsBy = emptySet() } else Modifier)) {
+                        SettingsScreen(settings, vm::updateSettings, activity::requestDefault, activity::applyLanguage, vm.state.value.dir.absolutePath, scroll) { showSettings = false; settingsBy = emptySet() }
                     }
                 }
-                else -> BrowserScreen(vm, activity, settings, onOpenSettings = { t -> settingsBy = t; showSettings = true })
+                else -> BrowserScreen(vm, activity, settings, onOpenSettings = { back -> settingsBy = back; showSettings = true })
             }
           }
         }

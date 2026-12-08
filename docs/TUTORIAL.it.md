@@ -141,7 +141,7 @@ Ognuno può essere **Seleziona** o un'azione sul file: condividi, elimina, prefe
 
 **Azioni** disponibili: cerca, cartella superiore, torna giù di una cartella, Home, Sfoglia, scheda successiva e scheda precedente (Home → Sfoglia → Cerca), nuova cartella, ordina, elenco/griglia, file nascosti, aggiorna, seleziona tutto, Cestino, vai a un preferito, **apri una cartella o un file specifico** (lo scegli quando selezioni questa azione), il menu laterale e le Impostazioni.
 
-**Tornare indietro:** quando un gesto ti porta da qualche parte (Impostazioni, Cerca, il menu laterale, Cestino, Home, Sfoglia, un'altra scheda o una cartella scelta), un gesto ti riporta dove eri. **Impostazioni > Gesti > Tornare indietro** sceglie quale: lo **stesso gesto**, quello **opposto** (predefinito), **entrambi** oppure **no**. Per esempio, se scorrere in su apre le Impostazioni, scorrendo giù in cima alle Impostazioni le chiudi (oppure scorrendo di nuovo in su alla fine, con "Stesso gesto").
+**Tornare indietro:** quando un gesto ti porta da qualche parte (Impostazioni, Cerca, il menu laterale, Cestino, Home, Sfoglia, un'altra scheda o una cartella scelta), un gesto ti riporta dove eri. Quale si sceglie per ogni gesto: apri il menu del gesto e scegli, sotto **Tornare indietro**, lo **stesso gesto**, quello **opposto** (predefinito), **entrambi** oppure **nessuno**. La riga lo mostra, per esempio *Impostazioni · indietro: opposto*. Per esempio, se scorrere in su apre le Impostazioni, scorrendo giù in cima alle Impostazioni le chiudi (oppure scorrendo di nuovo in su alla fine, con "Stesso gesto").
 
 I gesti sono disattivati mentre selezioni file o riorganizzi la Home. **Ripristina** in fondo riporta ogni gesto al valore predefinito.
 

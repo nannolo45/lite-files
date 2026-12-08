@@ -61,6 +61,7 @@ import dev.litefiles.data.GestureAction
 import dev.litefiles.data.GestureTrigger
 import dev.litefiles.data.GestureSensitivity
 import dev.litefiles.data.GestureBack
+import dev.litefiles.data.opens
 import dev.litefiles.data.DefaultGestures
 import dev.litefiles.data.DefaultHomeGestures
 import dev.litefiles.data.gestureKey
@@ -229,12 +230,6 @@ fun SettingsScreen(
             // Four tabs: Home, folders and lists, the Browse tab, swiping a file. Each has its own sensitivity.
             var tab by remember { mutableStateOf(1) }
             val onHome = tab == 0
-            Choice(stringResource(R.string.gb_title), GestureBack.entries.map { it to it.label }, s.gestureBack) { v -> update { it.copy(gestureBack = v) } }
-            Text(
-                stringResource(R.string.gb_sub), Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Hairline()
             // Shown as Home, Folders, Files, Browse tab (the indices stay 0 home, 1 folders, 2 browse, 3 files).
             GestureTabs(
                 listOf(0 to R.string.gt_home, 1 to R.string.gt_lists, 3 to R.string.gt_file, 2 to R.string.gt_browse).map { (i, r) -> i to stringResource(r) },
@@ -260,7 +255,8 @@ fun SettingsScreen(
                 }
                 Hairline()
             }
-            if (tab != 3) SensitivityChoice()
+            // Same place on every tab: right under the tab's description.
+            SensitivityChoice()
             // "Open a folder or file" asks for its target right away.
             var pickTarget by remember { mutableStateOf<Pair<GestureTrigger, Boolean>?>(null) }
             @Composable
@@ -268,7 +264,10 @@ fun SettingsScreen(
                 var menu by remember(t, home) { mutableStateOf(false) }
                 val current = (if (home) s.homeGestures else s.gestures)[t] ?: GestureAction.NONE
                 val target = s.gestureTargets[gestureKey(t, home)]
-                val sub = if (current == GestureAction.OPEN_PATH && target != null) stringResource(R.string.ga_open_named, java.io.File(target).name.ifEmpty { target }) else stringResource(current.label)
+                val what = if (current == GestureAction.OPEN_PATH && target != null) stringResource(R.string.ga_open_named, java.io.File(target).name.ifEmpty { target }) else stringResource(current.label)
+                // Gestures that take you somewhere also show how you get back, right in the row.
+                val back = s.backFor(t, home)
+                val sub = if (current.opens) stringResource(R.string.gb_row, what, stringResource(back.short)) else what
                 Box {
                     IconListRow(t.icon(), stringResource(t.label), sub) { menu = true }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = RectangleShape) {
@@ -286,6 +285,21 @@ fun SettingsScreen(
                                     if (a == GestureAction.OPEN_PATH) pickTarget = t to home
                                 },
                             )
+                        }
+                        if (current.opens) {
+                            androidx.compose.material3.HorizontalDivider()
+                            Caption(stringResource(R.string.gb_title), Modifier.padding(horizontal = 12.dp, vertical = 6.dp), color = MaterialTheme.colorScheme.primary)
+                            GestureBack.entries.forEach { b ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            stringResource(b.label), style = MaterialTheme.typography.bodyLarge,
+                                            color = if (b == back) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground,
+                                        )
+                                    },
+                                    onClick = { menu = false; update { it.copy(gestureBacks = it.gestureBacks + (gestureKey(t, home) to b)) } },
+                                )
+                            }
                         }
                     }
                 }
@@ -333,7 +347,6 @@ fun SettingsScreen(
                 if (s.fileSwipe) {
                     FileGestureRow(Icons.Outlined.SwipeLeft, stringResource(R.string.fs_left), s.fileSwipeLeft) { a -> update { it.copy(fileSwipeLeft = a) } }
                     FileGestureRow(Icons.Outlined.SwipeRight, stringResource(R.string.fs_right), s.fileSwipeRight) { a -> update { it.copy(fileSwipeRight = a) } }
-                    SensitivityChoice()
                 }
                 // What the selection shows, and where, lives with the selection settings.
                 IconListRow(Icons.Outlined.CheckBox, stringResource(R.string.fa_sel_link), stringResource(R.string.fa_sel_link_sub)) { open.value = 3 }
@@ -345,7 +358,7 @@ fun SettingsScreen(
                     val d = Settings()
                     it.copy(
                         gestures = DefaultGestures, homeGestures = DefaultHomeGestures, fileSwipe = d.fileSwipe,
-                        gestureSensitivity = d.gestureSensitivity, homeGestureSensitivity = d.homeGestureSensitivity, browseSensitivity = d.browseSensitivity,
+                        gestureSensitivity = d.gestureSensitivity, gestureBacks = d.gestureBacks, homeGestureSensitivity = d.homeGestureSensitivity, browseSensitivity = d.browseSensitivity,
                         fileSwipeLeft = d.fileSwipeLeft, fileSwipeRight = d.fileSwipeRight, fileSwipeSensitivity = d.fileSwipeSensitivity,
                         fileLongPress = d.fileLongPress,
                     )

@@ -219,14 +219,13 @@ fun RowScope.BrowseCell(
     canUp: Boolean,
     canDown: Boolean,
     sensitivity: dev.litefiles.data.GestureSensitivity,
+    swipes: Boolean,
     onSwipe: (Boolean) -> Unit,
     onLongClick: (() -> Unit)?,
     onClick: () -> Unit,
 ) {
     val style = LocalButtonStyle.current
     val tint = if (selected) MaterialTheme.colorScheme.onPrimary else Color(0xFFBDBDBD)
-    val offset = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     val swipe by androidx.compose.runtime.rememberUpdatedState(onSwipe)
     val density = androidx.compose.ui.platform.LocalDensity.current
@@ -236,34 +235,29 @@ fun RowScope.BrowseCell(
     Box(
         Modifier.weight(1f).fillMaxHeight()
             .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
-            .pointerInput(triggerPx) {
+            .then(if (!swipes) Modifier else Modifier.pointerInput(triggerPx) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     var total = 0f
                     val drag = awaitHorizontalTouchSlopOrCancellation(down.id) { c, over -> c.consume(); total += over } ?: return@awaitEachGesture
-                    val max = size.width / 3f
                     horizontalDrag(drag.id) { c ->
                         total += c.positionChange().x
                         c.consume()
-                        scope.launch { offset.snapTo((total * 0.6f).coerceIn(-max, max)) }
                     }
                     if (kotlin.math.abs(total) > triggerPx) {
                         haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
                         swipe(total > 0)
                     }
-                    scope.launch { offset.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.6f)) }
                 }
-            }
+            })
             .combinedClickable(role = Role.Button, onClickLabel = text, onLongClick = onLongClick, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        val pull = offset.value
-        val armed = kotlin.math.abs(pull) > triggerPx * 0.6f
         Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             // ‹ = swipe right to go up, › = swipe left to go back down.
-            Text("‹", color = tint.copy(alpha = if (!canUp) 0f else if (armed && pull > 0) 1f else 0.45f), style = MaterialTheme.typography.titleLarge)
+            Text("‹", color = tint.copy(alpha = if (!canUp) 0f else 0.45f), style = MaterialTheme.typography.titleLarge)
             Column(
-                Modifier.weight(1f).graphicsLayer { translationX = pull },
+                Modifier.weight(1f),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 if (showIcon) Icon(androidx.compose.material.icons.Icons.Outlined.Folder, if (showText) null else text, Modifier.size(if (showText) 20.dp else 24.dp), tint = tint)
@@ -273,7 +267,7 @@ fun RowScope.BrowseCell(
                     modifier = Modifier.padding(horizontal = 2.dp, vertical = if (showIcon) 2.dp else 0.dp),
                 )
             }
-            Text("›", color = tint.copy(alpha = if (!canDown) 0f else if (armed && pull < 0) 1f else 0.45f), style = MaterialTheme.typography.titleLarge)
+            Text("›", color = tint.copy(alpha = if (!canDown) 0f else 0.45f), style = MaterialTheme.typography.titleLarge)
         }
     }
 }

@@ -157,7 +157,7 @@ private sealed interface DialogState {
 }
 
 @Composable
-fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settings, onOpenSettings: (GestureTrigger?) -> Unit) {
+fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settings, onOpenSettings: (Set<GestureTrigger>) -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -184,10 +184,10 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
         vm.setSearchActive(true)
     }
     // A gesture that took you somewhere (Search, Trash, Home, a folder): the same or the opposite gesture takes you back.
-    class Jump(val trigger: GestureTrigger, val stillThere: () -> Boolean, val undo: () -> Unit)
+    class Jump(val back: Set<GestureTrigger>, val stillThere: () -> Boolean, val undo: () -> Unit)
     val lastJump = remember { mutableStateOf<Jump?>(null) }
     // The gesture that opened the side menu, if any: the going-back gesture closes it.
-    val menuBy = remember { mutableStateOf<GestureTrigger?>(null) }
+    val menuBy = remember { mutableStateOf<Set<GestureTrigger>>(emptySet()) }
     fun restoreTo(home: Boolean, dir: File, v: Virtual?) = when {
         home -> vm.goHome()
         v is Virtual.Cat -> vm.openCategory(v.category)
@@ -208,7 +208,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
     fun runGesture(t: GestureTrigger) {
         if (vm.state.value.selection.isNotEmpty() || homeEditing.value) return
         lastJump.value?.let { j ->
-            if (t in backTriggers(j.trigger, settings.gestureBack) && j.stillThere()) {
+            if (t in j.back && j.stillThere()) {
                 lastJump.value = null
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                 j.undo()
@@ -216,6 +216,8 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
             }
         }
         val before = vm.state.value
+        // The gestures that undo this one, as set for this gesture in Settings.
+        val backSet = backTriggers(t, settings.backFor(t, before.home))
         val wasHome = before.home; val wasDir = before.dir; val wasVirtual = before.virtual; val wasSearch = before.searchActive
         // Home has its own set; long-press Browse is the same everywhere.
         val map = if (state.home && !t.onBrowseTab) settings.homeGestures else settings.gestures
@@ -248,20 +250,20 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
             GestureAction.SELECT_ALL -> if (inList) vm.selectAll()
             GestureAction.TRASH -> vm.openTrash()
             GestureAction.FAVORITE -> dialog = DialogState.Favorites
-            GestureAction.MENU -> { menuBy.value = t; scope.launch { drawerState.open() } }
-            GestureAction.SETTINGS -> onOpenSettings(t)
+            GestureAction.MENU -> { menuBy.value = backSet; scope.launch { drawerState.open() } }
+            GestureAction.SETTINGS -> onOpenSettings(backSet)
         }
         // Remember where we came from when this gesture moved us somewhere else.
         val now = vm.state.value
         lastJump.value = when (a) {
-            GestureAction.SEARCH -> if (!wasSearch && now.searchActive) Jump(t, { vm.state.value.searchActive }) {
+            GestureAction.SEARCH -> if (!wasSearch && now.searchActive) Jump(backSet, { vm.state.value.searchActive }) {
                 vm.setSearchActive(false); restoreTo(wasHome, wasDir, wasVirtual)
             } else null
             GestureAction.TRASH, GestureAction.HOME, GestureAction.OPEN_PATH, GestureAction.BROWSE, GestureAction.NEXT_TAB, GestureAction.PREV_TAB ->
                 if (now.home != wasHome || now.dir != wasDir || now.virtual != wasVirtual || now.searchActive != wasSearch) {
                     fun spot(u: UiState) = listOf(u.home, u.dir, u.virtual, u.searchActive)
                     val there = spot(now)
-                    Jump(t, { spot(vm.state.value) == there }) {
+                    Jump(backSet, { spot(vm.state.value) == there }) {
                         if (vm.state.value.searchActive) { vm.searchReturnsHome = false; vm.setSearchActive(false) }
                         restoreTo(wasHome, wasDir, wasVirtual)
                         if (wasSearch) { vm.searchReturnsHome = wasHome; vm.setSearchActive(true) }
@@ -400,8 +402,8 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
         null -> if (atTop) rootLabel ?: "/" else state.dir.name.ifEmpty { "/" }
     }
 
-    LaunchedEffect(drawerState.isOpen) { if (!drawerState.isOpen) menuBy.value = null }
-    val menuBack = menuBy.value?.let { backTriggers(it, settings.gestureBack) }.orEmpty()
+    LaunchedEffect(drawerState.isOpen) { if (!drawerState.isOpen) menuBy.value = emptySet() }
+    val menuBack = menuBy.value
     ModalNavigationDrawer(
         modifier = Modifier.quickSwipes(settings.gestureSensitivity, enabled = drawerState.isOpen && menuBack.isNotEmpty()) { dir ->
             if (dir.triggers().any { it in menuBack }) scope.launch { drawerState.close() }
@@ -410,7 +412,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
         // The drawer's own edge swipe is off: opening it is a mappable gesture, so it never fights "swipe right".
         gesturesEnabled = drawerState.isOpen,
         drawerContent = {
-            DrawerContent(vm, state, settings, { onOpenSettings(null) }, { scope.launch { drawerState.close() } }) { dir ->
+            DrawerContent(vm, state, settings, { onOpenSettings(emptySet()) }, { scope.launch { drawerState.close() } }) { dir ->
                 vm.open(dir)
                 scope.launch { drawerState.close() }
             }
@@ -441,7 +443,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                             settings = settings,
                             bookmarked = state.dir.absolutePath in settings.bookmarks,
                             onMenu = { scope.launch { drawerState.open() } },
-                            onSettings = { onOpenSettings(null) },
+                            onSettings = { onOpenSettings(emptySet()) },
                             onSearch = ::startSearch,
                             onNewFolder = { dialog = DialogState.NewFolder },
                             onNewFile = { dialog = DialogState.NewFile },
@@ -536,6 +538,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                                 canUp = inFolder && settings.gestures[GestureTrigger.BROWSE_SWIPE_RIGHT] == GestureAction.UP && state.dir.parentFile != null && root?.absolutePath != state.dir.absolutePath,
                                 canDown = inFolder && settings.gestures[GestureTrigger.BROWSE_SWIPE_LEFT] == GestureAction.DOWN && vm.downTarget() != null,
                                 sensitivity = settings.browseSensitivity,
+                                swipes = settings.gestures[GestureTrigger.BROWSE_SWIPE_LEFT] != GestureAction.NONE || settings.gestures[GestureTrigger.BROWSE_SWIPE_RIGHT] != GestureAction.NONE,
                                 onSwipe = { right -> runGesture(if (right) GestureTrigger.BROWSE_SWIPE_RIGHT else GestureTrigger.BROWSE_SWIPE_LEFT) },
                                 onLongClick = if (settings.gestures[GestureTrigger.BROWSE_LONG_PRESS] != GestureAction.NONE) ({ runGesture(GestureTrigger.BROWSE_LONG_PRESS) }) else null,
                             ) {

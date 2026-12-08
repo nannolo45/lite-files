@@ -77,11 +77,11 @@ enum class GestureSensitivity(
 }
 
 /** After a gesture takes you somewhere, which gesture takes you back. */
-enum class GestureBack(@StringRes val label: Int) {
-    SAME(R.string.gb_same),
-    OPPOSITE(R.string.gb_opposite),
-    BOTH(R.string.gb_both),
-    OFF(R.string.gb_off),
+enum class GestureBack(@StringRes val label: Int, @StringRes val short: Int) {
+    SAME(R.string.gb_same, R.string.gbs_same),
+    OPPOSITE(R.string.gb_opposite, R.string.gbs_opposite),
+    BOTH(R.string.gb_both, R.string.gbs_both),
+    OFF(R.string.gb_off, R.string.gbs_off),
 }
 
 /** What a gesture does. onHome: whether it makes sense on the Home screen. */
@@ -212,6 +212,8 @@ data class Settings(
     val homeGestures: Map<GestureTrigger, GestureAction> = DefaultHomeGestures,
     val homeGestureSensitivity: GestureSensitivity = GestureSensitivity.MEDIUM,
     val gestureBack: GestureBack = GestureBack.OPPOSITE,
+    /** Going back, per gesture (keyed by [gestureKey]); [gestureBack] when not set. */
+    val gestureBacks: Map<String, GestureBack> = emptyMap(),
     /** Swipes on the Browse tab. */
     val browseSensitivity: GestureSensitivity = GestureSensitivity.MEDIUM,
     /** Swipe-to-select after a long-press (and sideways sweeps while selecting). */
@@ -227,6 +229,8 @@ data class Settings(
     /** Folder or file opened by an "open a folder or file" gesture, keyed by [gestureKey]. */
     val gestureTargets: Map<String, String> = emptyMap(),
 ) {
+    fun backFor(t: GestureTrigger, home: Boolean): GestureBack = gestureBacks[gestureKey(t, home)] ?: gestureBack
+
     fun sortFor(path: String): List<SortRule> =
         folderSorts[path] ?: if (path == "#recent") listOf(SortRule(SortBy.DATE, false)) else sortChain
 }
@@ -307,6 +311,10 @@ class SettingsStore private constructor(context: Context) {
             fileSwipe = prefs.getBoolean("fileSwipe", d.fileSwipe),
             homeGestureSensitivity = enumOr(prefs.getString("homeGestureSensitivity", null), d.homeGestureSensitivity),
             gestureBack = enumOr(prefs.getString("gestureBack", null), d.gestureBack),
+            gestureBacks = prefs.getString("gestureBacks", null).orEmpty().lines().mapNotNull { l ->
+                val k = l.substringBefore('\t', ""); val v = GestureBack.entries.firstOrNull { it.name == l.substringAfter('\t', "") }
+                if (k.isEmpty() || v == null) null else k to v
+            }.toMap(),
             browseSensitivity = enumOr(prefs.getString("browseSensitivity", null), d.browseSensitivity),
             gestureTargets = prefs.getString("gestureTargets", null).orEmpty().lines().mapNotNull { l ->
                 val k = l.substringBefore('\t', ""); val v = l.substringAfter('\t', "")
@@ -364,6 +372,7 @@ class SettingsStore private constructor(context: Context) {
             .putBoolean("fileSwipe", s.fileSwipe)
             .putString("homeGestureSensitivity", s.homeGestureSensitivity.name)
             .putString("gestureBack", s.gestureBack.name)
+            .putString("gestureBacks", s.gestureBacks.entries.joinToString("\n") { "${it.key}\t${it.value.name}" })
             .putString("browseSensitivity", s.browseSensitivity.name)
             .putString("gestureTargets", s.gestureTargets.entries.joinToString("\n") { "${it.key}\t${it.value}" })
             .putString("fileSwipeLeft", s.fileSwipeLeft?.name ?: "NONE")
@@ -397,3 +406,9 @@ private fun parseGestures(raw: String?): Map<GestureTrigger, GestureAction> =
 
 /** Key for a gesture's target: Home gestures and the others are separate (Browse-tab ones are shared). */
 fun gestureKey(t: GestureTrigger, home: Boolean): String = if (home && !t.onBrowseTab) "H:${t.name}" else t.name
+
+/** Actions that take you somewhere, so a gesture can take you back. */
+val GestureAction.opens: Boolean get() = this in setOf(
+    GestureAction.SEARCH, GestureAction.HOME, GestureAction.BROWSE, GestureAction.NEXT_TAB, GestureAction.PREV_TAB,
+    GestureAction.TRASH, GestureAction.OPEN_PATH, GestureAction.MENU, GestureAction.SETTINGS,
+)

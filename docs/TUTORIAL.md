@@ -141,7 +141,7 @@ Each can be **Select** or a file action: share, delete, favorite, copy to, move 
 
 **Actions** you can pick: search, go up, go back down, Home, Browse, next tab and previous tab (Home → Browse → Search), new folder, sort, list/grid, hidden files, refresh, select all, Trash, jump to a favorite, **open a specific folder or file** (you choose it when you pick this action), the side menu and Settings.
 
-**Going back:** when a gesture takes you somewhere (Settings, Search, the side menu, Trash, Home, Browse, another tab or a chosen folder), a gesture takes you back where you were. **Settings > Gestures > Going back** picks which one: the **same gesture** again, the **opposite** one (the default), **either**, or **off**. For example, if swipe up opens Settings, swiping down at the top of Settings closes it (or swiping up again at its end, with "Same gesture").
+**Going back:** when a gesture takes you somewhere (Settings, Search, the side menu, Trash, Home, Browse, another tab or a chosen folder), a gesture takes you back where you were. Which one is set per gesture: open the gesture's menu and pick, under **Going back**, the **same gesture** again, the **opposite** one (the default), **either**, or **none**. The row shows it, for example *Settings · back: opposite*. For example, if swipe up opens Settings, swiping down at the top of Settings closes it (or swiping up again at its end, with "Same gesture").
 
 Gestures are off while you are selecting files or rearranging Home. **Reset** at the bottom puts every gesture back to its default.
 
