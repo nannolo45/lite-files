@@ -38,8 +38,6 @@ Home is the start screen. Each part is a section with its own title, separated b
 
 The black bar at the bottom has **Home**, **Browse** and **Search**. Settings is the gear at the top right.
 
-Inside a folder the Browse tab shows the folder's name. **Swipe right on it to go up** a folder and **swipe left to go back down** the way you came; the ‹ › marks show when you can. What a tap, a swipe or a long-press on Browse does can be changed in **Settings > Gestures**.
-
 <br clear="right">
 
 ## Rearranging Home
@@ -57,9 +55,9 @@ Everything is saved as soon as you drop it. If you would rather not use long-pre
 ## Browsing folders
 
 - The big title is the folder you are in. The path above it (the breadcrumbs) can be tapped to jump back to any parent folder.
-- **+** creates a new folder or file. PFM scrolls to the new item.
-- **⋮** has show/hide hidden files, add to favorites, folder color and refresh.
-- The side menu (☰) lists storage, common places, your favorites, Trash and Settings.
+- At the top: **☰** opens the side menu, the **gear** opens Settings, **+** creates a new folder or file (PFM scrolls to it) and **⋮** has show/hide hidden files, add to favorites, folder color and refresh.
+- The side menu lists storage, common places, your favorites, Trash and Settings.
+- **The Browse tab** at the bottom shows the name of the folder you are in. **Swipe right on it to go up** a folder and **swipe left to go back down** the way you came; the ‹ › marks show when you can. What a tap, swipe or long-press on it does can be changed (see [Gestures](#gestures)).
 - Folders refresh by themselves when something changes, such as a finished download.
 
 ## Sorting and views
@@ -74,16 +72,22 @@ Categories, Recent files, Trash and search results have the same SORT and VIEW o
 
 ## Search
 
-Search looks through the folder you are in and everything inside it. The first search in a folder lists its files in the background, so results appear as you type and get faster with every letter. To jump to where a result lives, select it and choose **Go to location** in **⋮**: PFM opens its folder and briefly highlights it. The same action works in categories and Recent files, and can be put on a file swipe.
+- Tap **Search** in the bottom bar (or use a gesture). It looks through the folder you are in and everything inside it; from Home it searches the whole internal storage. Tap Search again, or Back, to close it.
+- The first search in a folder lists its files in the background, so results appear while you type and get faster with every letter.
+- Results start in **best match** order (names that start with what you typed come first). Tap **SORT** to sort them like any list, and **VIEW** for list or grid.
+- **Go to location**: select a result and choose it at the top of **⋮**. PFM opens the file's folder, scrolls to it and highlights it for a moment. It also works in categories and Recent files, and can be put on a long-press or swipe (see [Gestures](#gestures)).
 
 ## Selecting files
 
 - **Long-press** a file or folder to select it. Keep your finger down and **slide over other items** to select them too. The list scrolls when you reach the edge.
-- While selecting, tap items to add or remove them, swipe sideways on an item to add it and everything you then slide over, or drag up or down along the icons on the left. Other up/down drags scroll the list as usual. Each sweep adds to what is already selected, so you can leave gaps.
+- While selecting:
+  - tap items to add or remove them;
+  - **swipe sideways** on an item to add it and everything you then slide over;
+  - or **drag up or down along the icons** on the left.
+  Other up/down drags scroll the list as usual. Each sweep adds to what is already selected, so you can leave gaps.
 - The select-all button selects everything.
-- The bottom bar shows the main actions: **Copy to, Move to, Favorite, Share, Delete**. The rest (Zip, Cut, Copy, Rename, Open with, Color, Info) are in **⋮**.
-- **Settings > Selection actions > Swipe to select** turns sliding to select on or off and sets how deliberate the slide must be.
-- You can choose which actions go in the bar and in which order: **Settings > Selection actions**. Drag ≡ to move an action above or below the line.
+- The bottom bar shows the main actions: **Copy to, Move to, Favorite, Share, Delete**. The rest (Go to location, Zip, Cut, Copy, Rename, Open with, Color, Info) are in **⋮**.
+- **Settings > Selection actions**: choose which actions go in the bar and in which order (drag ≡ above or below the line), and turn **Swipe to select** on or off with its own sensitivity.
 
 ## Favorites and folder colors
 
@@ -102,24 +106,44 @@ Deleted files go to the Trash first, if it is on in **Settings > Files**. From t
 
 ## Gestures
 
-**Settings > Gestures** lets you give an action to each gesture. Home and the other screens (folders, categories, Recent, Trash) have separate sets: pick **Home** or **Folders and lists** at the top. The table shows the defaults for folders and lists; on Home, pull down searches and swipe right opens the side menu.
+**Settings > Gestures** gives an action to each gesture. It has four tabs, each with its own sensitivity (Low is harder to trigger, High easier), and every gesture has a small picture next to it.
+
+**Home** and **Folders** (folders, categories, Recent, Trash and search results) have their own set of these gestures:
+
+| Gesture | Folders default | Home default |
+| --- | --- | --- |
+| Pull down at the top of a list | Search | Search |
+| Swipe up (on the title, an empty spot, or at the end of a list) | Sort | Nothing |
+| Swipe left | Nothing | Nothing |
+| Swipe right | Go up a folder | Side menu |
+| Double-tap an empty spot | Switch list / grid | Nothing |
+
+Swipes work on the title and on empty space (every list ends with some). Side swipes that start at the very edge of the screen are ignored so the system Back gesture keeps working.
+
+**Files** is about a file or folder in a list:
 
 | Gesture | Default |
 | --- | --- |
-| Pull down at the top of a list | Search |
-| Swipe up (on the title, an empty spot, or at the end of a list) | Sort |
-| Swipe left | Nothing |
+| Long-press | Select |
+| Swipe left | Share |
+| Swipe right | Nothing |
+
+Each can be **Select** or a file action: share, delete, favorite, copy to, move to, rename, open with, zip, color, info or go to location. Swipes can be turned off. They don't run while you are selecting, in Trash, or in grid view.
+
+**Browse tab** is about the Browse button at the bottom, the same on every screen:
+
+| Gesture | Default |
+| --- | --- |
+| Tap (inside a folder) | Nothing |
+| Swipe left | Go back down |
 | Swipe right | Go up a folder |
-| Double-tap an empty spot | Switch list / grid |
-| Long-press Browse | Jump to a favorite |
+| Long-press | Jump to a favorite |
 
-Actions include search, go up, go back down, Home, Browse, next tab and previous tab (Home → Browse → Search), new folder, sort, list/grid, hidden files, refresh, select all, Trash, jump to a favorite, **open a specific folder or file** (you pick it when you choose this action), the side menu and Settings. Swipes work on the title and on empty space (every list ends with some), and side swipes that start at the very edge of the screen are ignored so the system Back gesture keeps working. Settings > Gestures has four tabs: **Home**, **Folders** (folders, categories, Recent and Trash), **Files** (long-press and swipes on a file) and **Browse tab** (tap, swipe left, swipe right, long-press on Browse, the same on every screen). Each has its own sensitivity, and each gesture has a small picture next to it.
+**Actions** you can pick: search, go up, go back down, Home, Browse, next tab and previous tab (Home → Browse → Search), new folder, sort, list/grid, hidden files, refresh, select all, Trash, jump to a favorite, **open a specific folder or file** (you choose it when you pick this action), the side menu and Settings.
 
-**Swipe on a file:** in lists you can swipe a file left or right to run an action. Swipe left shares it by default; pick other actions (delete, favorite, copy to, move to, rename, info and more), turn it off or change its sensitivity under **Settings > Gestures > Files**. Long-press selects by default, but it can run any of these actions instead, and **Select** can be put on a swipe.
+**Going back:** when a gesture takes you somewhere (Settings, Search, Trash, Home, Browse, another tab or a chosen folder), doing the same gesture again, or the opposite one, takes you back where you were. For example, if swipe up opens Settings, a pull down at the top of Settings (or another swipe up at its end) closes it.
 
-When a gesture takes you somewhere (Settings, Search, Trash, Home or a chosen folder), doing the same gesture again, or the opposite one, takes you back where you were. For example, if swipe up opens Settings, a pull down at the top of Settings (or another swipe up at its end) closes it.
-
-**Sensitivity** makes gestures harder (Low) or easier (High) to trigger.
+Gestures are off while you are selecting files or rearranging Home. **Reset** at the bottom puts every gesture back to its default.
 
 ## Settings
 
@@ -130,8 +154,8 @@ Settings are grouped. Tap a group to open it; only one is open at a time.
 - **Appearance**: theme, pure black, accent color, whether the app icon follows the accent, animations (Normal, Subtle, Off), compact rows, grid view.
 - **Icons and buttons**: file icon style (Minimal, Detailed, Solid), icon size, bottom bar buttons (Icons, Icons + labels, Labels), thumbnails for lists and Recent files.
 - **Home**: long-press to rearrange and its duration, which sections are shown, how many recent files Home and the full list show.
-- **Gestures**: see above.
-- **Selection actions**: bottom bar and ⋮ menu.
+- **Gestures**: four tabs (Home, Folders, Files, Browse tab), see [Gestures](#gestures).
+- **Selection actions**: swipe to select, bottom bar and ⋮ menu.
 - **Files**: hidden files, folders first, confirm delete, trash.
 - **Language**: system, English or Italiano.
 - **Default app** and **About** (with a link to this page).

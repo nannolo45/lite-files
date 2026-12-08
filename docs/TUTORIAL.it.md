@@ -38,8 +38,6 @@ La Home è la schermata iniziale. Ogni parte è una sezione con un suo titolo, s
 
 La barra nera in basso ha **Home**, **Sfoglia** e **Cerca**. Le Impostazioni sono l'ingranaggio in alto a destra.
 
-Dentro una cartella la scheda Sfoglia mostra il nome della cartella. **Scorri a destra per salire** di una cartella e **a sinistra per tornare giù** da dove eri venuto; i segni ‹ › indicano quando è possibile. Cosa fanno il tocco, lo scorrimento e la pressione prolungata su Sfoglia si può cambiare in **Impostazioni > Gesti**.
-
 <br clear="right">
 
 ## Riorganizzare la home
@@ -57,9 +55,9 @@ Ogni modifica viene salvata appena lasci l'elemento. Se preferisci non usare la 
 ## Sfogliare le cartelle
 
 - Il titolo grande è la cartella in cui ti trovi. Il percorso sopra il titolo si può toccare per tornare a una qualsiasi cartella superiore.
-- **+** crea una nuova cartella o un nuovo file. PFM scorre fino al nuovo elemento.
-- **⋮** contiene mostra/nascondi file nascosti, aggiungi ai preferiti, colore cartella e aggiorna.
-- Il menu laterale (☰) elenca le memorie, i percorsi più comuni, i preferiti, il Cestino e le Impostazioni.
+- In alto: **☰** apre il menu laterale, l'**ingranaggio** apre le Impostazioni, **+** crea una nuova cartella o un nuovo file (PFM scorre fino a lì) e **⋮** contiene mostra/nascondi file nascosti, aggiungi ai preferiti, colore cartella e aggiorna.
+- Il menu laterale elenca le memorie, i percorsi più comuni, i preferiti, il Cestino e le Impostazioni.
+- **La scheda Sfoglia** in basso mostra il nome della cartella in cui sei. **Scorri a destra per salire** di una cartella e **a sinistra per tornare giù** da dove eri venuto; i segni ‹ › indicano quando è possibile. Cosa fanno tocco, scorrimento e pressione prolungata si può cambiare (vedi [Gesti](#gesti)).
 - Le cartelle si aggiornano da sole quando qualcosa cambia, per esempio al termine di un download.
 
 ## Ordinamento e viste
@@ -74,16 +72,22 @@ Categorie, File recenti, Cestino e risultati della ricerca hanno le stesse opzio
 
 ## Cerca
 
-La ricerca guarda nella cartella in cui sei e in tutto quello che contiene. La prima ricerca in una cartella elenca i file in sottofondo, così i risultati compaiono mentre scrivi e diventano più veloci a ogni lettera. Per andare dove si trova un risultato, selezionalo e scegli **Vai alla posizione** in **⋮**: PFM apre la sua cartella e lo evidenzia per un attimo. La stessa azione funziona nelle categorie e nei File recenti, e si può assegnare a uno scorrimento su un file.
+- Tocca **Cerca** nella barra in basso (o usa un gesto). Cerca nella cartella in cui sei e in tutto quello che contiene; dalla Home cerca in tutta la memoria interna. Tocca di nuovo Cerca, o Indietro, per chiudere.
+- La prima ricerca in una cartella elenca i file in sottofondo, così i risultati compaiono mentre scrivi e diventano più veloci a ogni lettera.
+- I risultati partono dai **più pertinenti** (prima i nomi che iniziano con quello che hai scritto). Tocca **ORDINA** per ordinarli come qualsiasi elenco e **VISTA** per elenco o griglia.
+- **Vai alla posizione**: seleziona un risultato e sceglila in cima a **⋮**. PFM apre la cartella del file, scorre fino a lì e lo evidenzia per un attimo. Funziona anche nelle categorie e nei File recenti, e si può assegnare a una pressione prolungata o a uno scorrimento (vedi [Gesti](#gesti)).
 
 ## Selezionare i file
 
 - **Tieni premuto** un file o una cartella per selezionarlo. Tieni il dito appoggiato e **scorri sugli altri elementi** per selezionare anche quelli. L'elenco scorre quando arrivi al bordo.
-- Durante la selezione tocca gli elementi per aggiungerli o toglierli, scorri di lato su un elemento per aggiungerlo insieme a tutto quello su cui passi, oppure trascina su o giù lungo le icone a sinistra. Gli altri trascinamenti su e giù scorrono l'elenco come sempre. Ogni passata si aggiunge a quello che è già selezionato, quindi puoi lasciare dei buchi.
+- Durante la selezione:
+  - tocca gli elementi per aggiungerli o toglierli;
+  - **scorri di lato** su un elemento per aggiungerlo insieme a tutto quello su cui passi dopo;
+  - oppure **trascina su o giù lungo le icone** a sinistra.
+  Gli altri trascinamenti su e giù scorrono l'elenco come sempre. Ogni passata si aggiunge a quello che è già selezionato, quindi puoi lasciare dei buchi.
 - Il pulsante seleziona tutto seleziona ogni elemento.
-- La barra in basso mostra le azioni principali: **Copia in, Sposta in, Preferiti, Condividi, Elimina**. Le altre (Comprimi, Taglia, Copia, Rinomina, Apri con, Colore, Info) sono in **⋮**.
-- **Impostazioni > Azioni sulla selezione > Scorri per selezionare** attiva o disattiva la selezione scorrendo e regola quanto deve essere deciso il movimento.
-- Puoi scegliere quali azioni mettere nella barra e in che ordine: **Impostazioni > Azioni sulla selezione**. Trascina ≡ per spostare un'azione sopra o sotto la linea.
+- La barra in basso mostra le azioni principali: **Copia in, Sposta in, Preferiti, Condividi, Elimina**. Le altre (Vai alla posizione, Comprimi, Taglia, Copia, Rinomina, Apri con, Colore, Info) sono in **⋮**.
+- **Impostazioni > Azioni sulla selezione**: scegli quali azioni mettere nella barra e in che ordine (trascina ≡ sopra o sotto la linea), e attiva o disattiva **Scorri per selezionare** con la sua sensibilità.
 
 ## Preferiti e colori delle cartelle
 
@@ -102,24 +106,44 @@ Se il Cestino è attivo in **Impostazioni > File**, i file eliminati finiscono p
 
 ## Gesti
 
-**Impostazioni > Gesti** ti permette di assegnare un'azione a ogni gesto. La Home e le altre schermate (cartelle, categorie, Recenti, Cestino) hanno gesti separati: scegli **Home** o **Cartelle ed elenchi** in alto. La tabella mostra i valori predefiniti per cartelle ed elenchi; nella Home, trascina giù avvia la ricerca e scorri a destra apre il menu laterale.
+**Impostazioni > Gesti** assegna un'azione a ogni gesto. Ha quattro schede, ognuna con la sua sensibilità (Bassa è più difficile da attivare, Alta più facile), e ogni gesto ha un piccolo disegno accanto.
+
+**Home** e **Cartelle** (cartelle, categorie, Recenti, Cestino e risultati della ricerca) hanno ognuna il proprio insieme di questi gesti:
+
+| Gesto | Cartelle | Home |
+| --- | --- | --- |
+| Trascina giù in cima a un elenco | Cerca | Cerca |
+| Scorri in su (sul titolo, su uno spazio vuoto o alla fine di un elenco) | Ordina | Nulla |
+| Scorri a sinistra | Nulla | Nulla |
+| Scorri a destra | Cartella superiore | Menu laterale |
+| Doppio tocco su uno spazio vuoto | Cambia elenco / griglia | Nulla |
+
+Gli scorrimenti funzionano sul titolo e sugli spazi vuoti (ogni elenco ne ha un po' in fondo). Quelli laterali che partono proprio dal bordo dello schermo vengono ignorati, così il gesto Indietro di sistema continua a funzionare.
+
+**File** riguarda un file o una cartella in un elenco:
 
 | Gesto | Predefinito |
 | --- | --- |
-| Trascina giù in cima a un elenco | Cerca |
-| Scorri in su (sul titolo, su uno spazio vuoto o alla fine di un elenco) | Ordina |
-| Scorri a sinistra | Nulla |
+| Pressione prolungata | Seleziona |
+| Scorri a sinistra | Condividi |
+| Scorri a destra | Nulla |
+
+Ognuno può essere **Seleziona** o un'azione sul file: condividi, elimina, preferiti, copia in, sposta in, rinomina, apri con, comprimi, colore, info o vai alla posizione. Gli scorrimenti si possono disattivare. Non funzionano durante la selezione, nel Cestino o nella vista a griglia.
+
+**Scheda Sfoglia** riguarda il pulsante Sfoglia in basso, uguale in ogni schermata:
+
+| Gesto | Predefinito |
+| --- | --- |
+| Tocco (dentro una cartella) | Nulla |
+| Scorri a sinistra | Torna giù di una cartella |
 | Scorri a destra | Cartella superiore |
-| Doppio tocco su uno spazio vuoto | Cambia elenco / griglia |
-| Tieni premuto Sfoglia | Vai a un preferito |
+| Pressione prolungata | Vai a un preferito |
 
-Tra le azioni ci sono cerca, cartella superiore, torna giù di una cartella, Home, Sfoglia, scheda successiva e scheda precedente (Home → Sfoglia → Cerca), nuova cartella, ordina, elenco/griglia, file nascosti, aggiorna, seleziona tutto, Cestino, vai a un preferito, **apri una cartella o un file specifico** (lo scegli quando selezioni questa azione), il menu laterale e le Impostazioni. Gli scorrimenti funzionano sul titolo e sugli spazi vuoti (ogni elenco ne ha un po' in fondo), mentre quelli laterali che partono proprio dal bordo dello schermo vengono ignorati, così il gesto Indietro di sistema continua a funzionare. Impostazioni > Gesti ha quattro schede: **Home**, **Cartelle** (cartelle, categorie, Recenti e Cestino), **File** (pressione prolungata e scorrimenti su un file) e **Scheda Sfoglia** (tocco, scorri a sinistra, scorri a destra e pressione prolungata su Sfoglia, uguali in ogni schermata). Ognuna ha la sua sensibilità e ogni gesto ha un piccolo disegno accanto.
+**Azioni** disponibili: cerca, cartella superiore, torna giù di una cartella, Home, Sfoglia, scheda successiva e scheda precedente (Home → Sfoglia → Cerca), nuova cartella, ordina, elenco/griglia, file nascosti, aggiorna, seleziona tutto, Cestino, vai a un preferito, **apri una cartella o un file specifico** (lo scegli quando selezioni questa azione), il menu laterale e le Impostazioni.
 
-**Scorri su un file:** negli elenchi puoi scorrere un file a sinistra o a destra per eseguire un'azione. Di base, scorrere a sinistra lo condivide; puoi scegliere altre azioni (elimina, preferiti, copia in, sposta in, rinomina, info e altre), disattivarlo o cambiarne la sensibilità in **Impostazioni > Gesti > File**. Di base la pressione prolungata seleziona, ma può eseguire una qualsiasi di queste azioni, e **Seleziona** si può assegnare a uno scorrimento.
+**Tornare indietro:** quando un gesto ti porta da qualche parte (Impostazioni, Cerca, Cestino, Home, Sfoglia, un'altra scheda o una cartella scelta), ripetendo lo stesso gesto, o quello opposto, torni dove eri. Per esempio, se scorrere in su apre le Impostazioni, trascinando giù in cima alle Impostazioni (o scorrendo di nuovo in su alla fine) le chiudi.
 
-Quando un gesto ti porta da qualche parte (Impostazioni, Cerca, Cestino, Home o una cartella scelta), ripetendo lo stesso gesto, o quello opposto, torni dove eri. Per esempio, se scorrere in su apre le Impostazioni, trascinando giù in cima alle Impostazioni (o scorrendo di nuovo in su alla fine) le chiudi.
-
-La **Sensibilità** rende i gesti più difficili (Bassa) o più facili (Alta) da attivare. I gesti sono disattivati mentre selezioni file o riorganizzi la Home.
+I gesti sono disattivati mentre selezioni file o riorganizzi la Home. **Ripristina** in fondo riporta ogni gesto al valore predefinito.
 
 ## Impostazioni
 
@@ -130,8 +154,8 @@ Le impostazioni sono divise in gruppi. Tocca un gruppo per aprirlo; ne resta ape
 - **Aspetto**: tema, nero puro, colore di accento, icona dell'app che segue l'accento, animazioni (Normali, Leggere, Disattivate), righe compatte, vista a griglia.
 - **Icone e pulsanti**: stile delle icone dei file (Minimali, Dettagliate, Piene), dimensione delle icone, pulsanti della barra in basso (Icone, Icone + testo, Testo), miniature negli elenchi e nei File recenti.
 - **Home**: tieni premuto per riorganizzare e la sua durata, quali sezioni mostrare, quanti file recenti mostrano la Home e l'elenco completo.
-- **Gesti**: vedi sopra.
-- **Azioni sulla selezione**: barra in basso e menu ⋮.
+- **Gesti**: quattro schede (Home, Cartelle, File, Scheda Sfoglia), vedi [Gesti](#gesti).
+- **Azioni sulla selezione**: scorri per selezionare, barra in basso e menu ⋮.
 - **File**: file nascosti, prima le cartelle, conferma eliminazione, cestino.
 - **Lingua**: sistema, English o Italiano.
 - **App predefinita** e **Informazioni** (con un link a questa pagina).
