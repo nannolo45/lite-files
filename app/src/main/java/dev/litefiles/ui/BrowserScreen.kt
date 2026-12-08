@@ -176,7 +176,9 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
     val homeEditing = remember { mutableStateOf(false) }
     fun runGesture(t: GestureTrigger) {
         if (vm.state.value.selection.isNotEmpty() || homeEditing.value) return
-        val a = settings.gestures[t] ?: GestureAction.NONE
+        // Home has its own set; long-press Browse is the same everywhere.
+        val map = if (state.home && t != GestureTrigger.BROWSE_LONG_PRESS) settings.homeGestures else settings.gestures
+        val a = map[t] ?: GestureAction.NONE
         if (a == GestureAction.NONE) return
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         val inList = !state.home
@@ -203,7 +205,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
     }
     val density = LocalDensity.current
     val sens = settings.gestureSensitivity
-    val pullConnection = remember(settings.gestures, sens, state.home, state.virtual, state.dir) {
+    val pullConnection = remember(settings.gestures, settings.homeGestures, sens, state.home, state.virtual, state.dir) {
         object : NestedScrollConnection {
             var pulled = 0f
             var fired = false
@@ -223,7 +225,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
         }
     }
     val titleGestures = Modifier
-        .pointerInput(settings.gestures, sens, state.home, state.virtual, state.dir) {
+        .pointerInput(settings.gestures, settings.homeGestures, sens, state.home, state.virtual, state.dir) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
                 val edge = 32.dp.toPx()
@@ -252,7 +254,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                 }
             }
         }
-        .pointerInput(settings.gestures, sens, state.home, state.virtual, state.dir) {
+        .pointerInput(settings.gestures, settings.homeGestures, sens, state.home, state.virtual, state.dir) {
             detectTapGestures(onDoubleTap = { runGesture(GestureTrigger.TITLE_DOUBLE_TAP) })
         }
 
@@ -587,6 +589,7 @@ private fun FileList(vm: BrowserViewModel, state: UiState, items: List<FileItem>
       // A long-press selects the item (never unselects it) and starts a drag-select from it that adds to the selection.
       fun startDragSelect(item: FileItem) {
           if (item.path !in vm.state.value.selection) vm.toggleSelect(item)
+          if (!settings.dragSelect) return
           anchor.value = currentItems.indexOfFirst { it.path == item.path }.takeIf { it >= 0 }
           base.value = vm.state.value.selection + item.path
       }
@@ -596,7 +599,7 @@ private fun FileList(vm: BrowserViewModel, state: UiState, items: List<FileItem>
        * - while selecting, a sideways drag that starts on an item does the same, from that item.
        * Vertical drags are left alone so the list still scrolls.
        */
-      fun dragSelectModifier(hit: (Offset) -> Int?, scrollBy: suspend (Float) -> Unit) = Modifier.pointerInput(Unit) {
+      fun dragSelectModifier(hit: (Offset) -> Int?, scrollBy: suspend (Float) -> Unit) = Modifier.pointerInput(settings.dragSelect, settings.dragSelectSensitivity) {
           awaitPointerEventScope {
               while (true) {
                   val first = awaitPointerEvent(PointerEventPass.Initial)
@@ -614,11 +617,12 @@ private fun FileList(vm: BrowserViewModel, state: UiState, items: List<FileItem>
                           val slop = viewConfiguration.touchSlop
                           // While selecting: a sideways drag anywhere, or any drag that starts on the icon column, selects.
                           // Deliberate movement only: well past the touch slop, and clearly sideways for a sideways start.
-                          val start = 24.dp.toPx()
+                          val ds = settings.dragSelectSensitivity
+                          val start = ds.selectDp.dp.toPx()
                           val onIcons = !settings.gridView && down.position.x < 72.dp.toPx()
-                          val sideways = abs(d.x) > start && abs(d.x) > abs(d.y) * 2.5f
+                          val sideways = abs(d.x) > start && abs(d.x) > abs(d.y) * ds.selectRatio
                           val moved = abs(d.y) > start && abs(d.y) > abs(d.x) * 2f
-                          if ((sideways || (onIcons && moved)) && startIdx != null && vm.state.value.selection.isNotEmpty()) {
+                          if (settings.dragSelect && (sideways || (onIcons && moved)) && startIdx != null && vm.state.value.selection.isNotEmpty()) {
                               val list = currentItems
                               if (startIdx in list.indices) {
                                   base.value = vm.state.value.selection + list[startIdx].path

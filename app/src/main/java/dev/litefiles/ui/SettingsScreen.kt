@@ -51,6 +51,7 @@ import dev.litefiles.data.GestureAction
 import dev.litefiles.data.GestureTrigger
 import dev.litefiles.data.GestureSensitivity
 import dev.litefiles.data.DefaultGestures
+import dev.litefiles.data.DefaultHomeGestures
 import androidx.compose.material.icons.outlined.Swipe
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -217,15 +218,24 @@ fun SettingsScreen(
                 s.gestureSensitivity,
             ) { v -> update { it.copy(gestureSensitivity = v) } }
             Hairline()
-            GestureTrigger.entries.forEach { t ->
-                var menu by remember { mutableStateOf(false) }
-                val current = s.gestures[t] ?: GestureAction.NONE
+            // Home and the other screens (folders, categories, Recent, Trash) each have their own gestures.
+            var onHome by remember { mutableStateOf(false) }
+            Choice(
+                stringResource(R.string.g_where),
+                listOf(true to R.string.g_where_home, false to R.string.g_where_lists),
+                onHome,
+            ) { v -> onHome = v }
+            Hairline()
+            @Composable
+            fun GestureRow(t: GestureTrigger, home: Boolean) {
+                var menu by remember(t, home) { mutableStateOf(false) }
+                val current = (if (home) s.homeGestures else s.gestures)[t] ?: GestureAction.NONE
                 Box {
                     ListRow(stringResource(t.label), stringResource(current.label), onClick = { menu = true }) {
                         Text("▾", style = MaterialTheme.typography.titleLarge)
                     }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = RectangleShape) {
-                        GestureAction.entries.forEach { a ->
+                        GestureAction.entries.filter { !home || it.onHome }.forEach { a ->
                             DropdownMenuItem(
                                 text = {
                                     Text(
@@ -233,16 +243,33 @@ fun SettingsScreen(
                                         color = if (a == current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground,
                                     )
                                 },
-                                onClick = { menu = false; update { it.copy(gestures = it.gestures + (t to a)) } },
+                                onClick = {
+                                    menu = false
+                                    update { if (home) it.copy(homeGestures = it.homeGestures + (t to a)) else it.copy(gestures = it.gestures + (t to a)) }
+                                },
                             )
                         }
                     }
                 }
                 Hairline()
             }
-            TextAction(stringResource(R.string.reset), modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp)) { update { it.copy(gestures = DefaultGestures) } }
+            GestureTrigger.entries.filter { it != GestureTrigger.BROWSE_LONG_PRESS }.forEach { t -> GestureRow(t, onHome) }
+            Caption(stringResource(R.string.g_everywhere), Modifier.padding(start = 20.dp, top = 12.dp, bottom = 4.dp), color = MaterialTheme.colorScheme.primary)
+            GestureRow(GestureTrigger.BROWSE_LONG_PRESS, false)
+            TextAction(stringResource(R.string.reset), modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp)) {
+                update { it.copy(gestures = DefaultGestures, homeGestures = DefaultHomeGestures) }
+            }
         }
         Group(3, Icons.Outlined.CheckBox, stringResource(R.string.sec_selection), stringResource(R.string.sum_selection), open) {
+            Toggle(stringResource(R.string.drag_select), stringResource(R.string.drag_select_sub), s.dragSelect) { v -> update { it.copy(dragSelect = v) } }
+            if (s.dragSelect) {
+                Choice(
+                    stringResource(R.string.drag_select_sens),
+                    GestureSensitivity.entries.map { it to it.label },
+                    s.dragSelectSensitivity,
+                ) { v -> update { it.copy(dragSelectSensitivity = v) } }
+                Hairline()
+            }
             Text(
                 stringResource(R.string.sel_hint), Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,

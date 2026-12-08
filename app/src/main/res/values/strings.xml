@@ -286,6 +286,13 @@
     <string name="tutorial">Tutorial</string>
     <string name="tutorial_sub">How to use PFM, with screenshots (opens in your browser)</string>
     <string name="sum_about">Version, tutorial</string>
+    <string name="g_where">Gestures for</string>
+    <string name="g_where_home">Home</string>
+    <string name="g_where_lists">Folders and lists</string>
+    <string name="g_everywhere">Everywhere</string>
+    <string name="drag_select">Swipe to select</string>
+    <string name="drag_select_sub">After a long-press, slide over files to select them. While selecting, slide sideways to add more.</string>
+    <string name="drag_select_sens">Swipe to select sensitivity</string>
     <plurals name="items">
         <item quantity="one">%d item</item>
         <item quantity="other">%d items</item>

@@ -75,6 +75,7 @@ Categorie, File recenti e Cestino hanno le stesse opzioni ORDINA e VISTA, e ognu
 - Durante la selezione tocca gli elementi per aggiungerli o toglierli, oppure scorri di lato su una riga (o in giù sulla colonna delle icone) per iniziare un'altra passata. Ogni passata si aggiunge a quello che è già selezionato, quindi puoi lasciare dei buchi.
 - Il pulsante seleziona tutto seleziona ogni elemento.
 - La barra in basso mostra le azioni principali: **Copia in, Sposta in, Preferiti, Condividi, Elimina**. Le altre (Comprimi, Taglia, Copia, Rinomina, Apri con, Colore, Info) sono in **⋮**.
+- **Impostazioni > Azioni sulla selezione > Scorri per selezionare** attiva o disattiva la selezione scorrendo e regola quanto deve essere deciso il movimento.
 - Puoi scegliere quali azioni mettere nella barra e in che ordine: **Impostazioni > Azioni sulla selezione**. Trascina ≡ per spostare un'azione sopra o sotto la linea.
 
 ## Preferiti e colori delle cartelle
@@ -94,7 +95,7 @@ Se il Cestino è attivo in **Impostazioni > File**, i file eliminati finiscono p
 
 ## Gesti
 
-**Impostazioni > Gesti** ti permette di assegnare un'azione a ogni gesto:
+**Impostazioni > Gesti** ti permette di assegnare un'azione a ogni gesto. La Home e le altre schermate (cartelle, categorie, Recenti, Cestino) hanno gesti separati: scegli **Home** o **Cartelle ed elenchi** in alto. La tabella mostra i valori predefiniti per cartelle ed elenchi; nella Home, trascina giù avvia la ricerca e scorri a destra apre il menu laterale.
 
 | Gesto | Predefinito |
 | --- | --- |

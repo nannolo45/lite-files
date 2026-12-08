@@ -285,6 +285,13 @@
     <string name="tutorial">Guida</string>
     <string name="tutorial_sub">Come usare PFM, con screenshot (si apre nel browser)</string>
     <string name="sum_about">Versione, guida</string>
+    <string name="g_where">Gesti per</string>
+    <string name="g_where_home">Home</string>
+    <string name="g_where_lists">Cartelle ed elenchi</string>
+    <string name="g_everywhere">Ovunque</string>
+    <string name="drag_select">Scorri per selezionare</string>
+    <string name="drag_select_sub">Dopo una pressione prolungata, scorri sui file per selezionarli. Durante la selezione, scorri di lato per aggiungerne altri.</string>
+    <string name="drag_select_sens">Sensibilità di scorri per selezionare</string>
     <plurals name="items">
         <item quantity="one">%d elemento</item>
         <item quantity="other">%d elementi</item>

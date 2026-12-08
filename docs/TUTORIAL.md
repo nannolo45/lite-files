@@ -75,6 +75,7 @@ Categories, Recent files and Trash have the same SORT and VIEW options, and each
 - While selecting, tap items to add or remove them, or slide sideways across a row (or down the icon column) to start another sweep. Each sweep adds to what is already selected, so you can leave gaps.
 - The select-all button selects everything.
 - The bottom bar shows the main actions: **Copy to, Move to, Favorite, Share, Delete**. The rest (Zip, Cut, Copy, Rename, Open with, Color, Info) are in **⋮**.
+- **Settings > Selection actions > Swipe to select** turns sliding to select on or off and sets how deliberate the slide must be.
 - You can choose which actions go in the bar and in which order: **Settings > Selection actions**. Drag ≡ to move an action above or below the line.
 
 ## Favorites and folder colors
@@ -94,7 +95,7 @@ Deleted files go to the Trash first, if it is on in **Settings > Files**. From t
 
 ## Gestures
 
-**Settings > Gestures** lets you give an action to each gesture:
+**Settings > Gestures** lets you give an action to each gesture. Home and the other screens (folders, categories, Recent, Trash) have separate sets: pick **Home** or **Folders and lists** at the top. The table shows the defaults for folders and lists; on Home, pull down searches and swipe right opens the side menu.
 
 | Gesture | Default |
 | --- | --- |

@@ -52,24 +52,28 @@ enum class GestureTrigger(@StringRes val label: Int) {
 }
 
 /** How easily gestures fire: swipe distance (dp), how straight it must be, pull distance (dp). */
-enum class GestureSensitivity(@StringRes val label: Int, val swipeDp: Int, val straightness: Float, val pullDp: Int) {
-    LOW(R.string.sens_low, 160, 2.5f, 200),
-    MEDIUM(R.string.sens_medium, 120, 2f, 150),
-    HIGH(R.string.sens_high, 80, 1.5f, 100),
+enum class GestureSensitivity(
+    @StringRes val label: Int, val swipeDp: Int, val straightness: Float, val pullDp: Int,
+    /** Swipe-to-select: how far (dp) and how sideways a drag must be before it starts selecting. */
+    val selectDp: Int, val selectRatio: Float,
+) {
+    LOW(R.string.sens_low, 160, 2.5f, 200, 40, 3f),
+    MEDIUM(R.string.sens_medium, 120, 2f, 150, 24, 2.5f),
+    HIGH(R.string.sens_high, 80, 1.5f, 100, 14, 1.8f),
 }
 
-/** What a gesture does. */
-enum class GestureAction(@StringRes val label: Int) {
+/** What a gesture does. onHome: whether it makes sense on the Home screen. */
+enum class GestureAction(@StringRes val label: Int, val onHome: Boolean = true) {
     NONE(R.string.ga_none),
     SEARCH(R.string.search),
-    UP(R.string.ga_up),
-    HOME(R.string.nav_home),
-    NEW_FOLDER(R.string.menu_new_folder),
-    SORT(R.string.label_sort),
-    TOGGLE_VIEW(R.string.ga_toggle_view),
+    UP(R.string.ga_up, onHome = false),
+    HOME(R.string.nav_home, onHome = false),
+    NEW_FOLDER(R.string.menu_new_folder, onHome = false),
+    SORT(R.string.label_sort, onHome = false),
+    TOGGLE_VIEW(R.string.ga_toggle_view, onHome = false),
     SHOW_HIDDEN(R.string.ga_show_hidden),
     REFRESH(R.string.menu_refresh),
-    SELECT_ALL(R.string.select_all),
+    SELECT_ALL(R.string.select_all, onHome = false),
     TRASH(R.string.trash),
     FAVORITE(R.string.ga_favorite),
     MENU(R.string.ga_menu),
@@ -83,6 +87,15 @@ val DefaultGestures: Map<GestureTrigger, GestureAction> = mapOf(
     GestureTrigger.TITLE_SWIPE_RIGHT to GestureAction.UP,
     GestureTrigger.TITLE_DOUBLE_TAP to GestureAction.TOGGLE_VIEW,
     GestureTrigger.BROWSE_LONG_PRESS to GestureAction.FAVORITE,
+)
+
+/** Gestures on the Home screen (long-press Browse is shared and lives in [DefaultGestures]). */
+val DefaultHomeGestures: Map<GestureTrigger, GestureAction> = mapOf(
+    GestureTrigger.PULL_DOWN to GestureAction.SEARCH,
+    GestureTrigger.TITLE_SWIPE_UP to GestureAction.NONE,
+    GestureTrigger.TITLE_SWIPE_LEFT to GestureAction.NONE,
+    GestureTrigger.TITLE_SWIPE_RIGHT to GestureAction.MENU,
+    GestureTrigger.TITLE_DOUBLE_TAP to GestureAction.NONE,
 )
 
 /** Blocks on the Home screen, in the user's order. */
@@ -166,6 +179,10 @@ data class Settings(
     val iconSize: IconSize = IconSize.MEDIUM,
     val gestures: Map<GestureTrigger, GestureAction> = DefaultGestures,
     val gestureSensitivity: GestureSensitivity = GestureSensitivity.MEDIUM,
+    val homeGestures: Map<GestureTrigger, GestureAction> = DefaultHomeGestures,
+    /** Swipe-to-select after a long-press (and sideways sweeps while selecting). */
+    val dragSelect: Boolean = true,
+    val dragSelectSensitivity: GestureSensitivity = GestureSensitivity.MEDIUM,
 ) {
     fun sortFor(path: String): List<SortRule> =
         folderSorts[path] ?: if (path == "#recent") listOf(SortRule(SortBy.DATE, false)) else sortChain
@@ -236,11 +253,10 @@ class SettingsStore private constructor(context: Context) {
             recentAll = prefs.getInt("recentAll", d.recentAll),
             iconSize = enumOr(prefs.getString("iconSize", null), d.iconSize),
             gestureSensitivity = enumOr(prefs.getString("gestureSensitivity", null), d.gestureSensitivity),
-            gestures = d.gestures + (prefs.getString("gestures", null)?.split(',')?.mapNotNull { pair ->
-                val t = GestureTrigger.entries.firstOrNull { it.name == pair.substringBefore(':') } ?: return@mapNotNull null
-                val a = GestureAction.entries.firstOrNull { it.name == pair.substringAfter(':') } ?: return@mapNotNull null
-                t to a
-            }?.toMap() ?: emptyMap()),
+            gestures = d.gestures + parseGestures(prefs.getString("gestures", null)),
+            homeGestures = d.homeGestures + parseGestures(prefs.getString("homeGestures", null)).filterValues { it.onHome },
+            dragSelect = prefs.getBoolean("dragSelect", d.dragSelect),
+            dragSelectSensitivity = enumOr(prefs.getString("dragSelectSensitivity", null), d.dragSelectSensitivity),
         )
     }
 
@@ -283,6 +299,9 @@ class SettingsStore private constructor(context: Context) {
             .putString("iconSize", s.iconSize.name)
             .putString("gestureSensitivity", s.gestureSensitivity.name)
             .putString("gestures", s.gestures.entries.joinToString(",") { "${it.key.name}:${it.value.name}" })
+            .putString("homeGestures", s.homeGestures.entries.joinToString(",") { "${it.key.name}:${it.value.name}" })
+            .putBoolean("dragSelect", s.dragSelect)
+            .putString("dragSelectSensitivity", s.dragSelectSensitivity.name)
             .putString("folderColors", s.folderColors.entries.joinToString("\n") { "${it.key}\t${it.value.toString(16)}" })
             .remove("sortBy").remove("sortAsc")
             .commit()
@@ -299,3 +318,10 @@ class SettingsStore private constructor(context: Context) {
             }
     }
 }
+
+private fun parseGestures(raw: String?): Map<GestureTrigger, GestureAction> =
+    raw?.split(',')?.mapNotNull { pair ->
+        val t = GestureTrigger.entries.firstOrNull { it.name == pair.substringBefore(':') } ?: return@mapNotNull null
+        val a = GestureAction.entries.firstOrNull { it.name == pair.substringAfter(':') } ?: return@mapNotNull null
+        t to a
+    }?.toMap() ?: emptyMap()
