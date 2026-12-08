@@ -193,6 +193,16 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
         v == Virtual.TrashBin -> vm.openTrash()
         else -> vm.open(dir)
     }
+    fun currentTab(): Int = vm.state.value.let { if (it.searchActive) 2 else if (it.home) 0 else 1 }
+    fun goTab(tab: Int) {
+        val now = vm.state.value
+        if (tab != 2 && now.searchActive) { vm.searchReturnsHome = false; vm.setSearchActive(false) }
+        when (tab) {
+            0 -> vm.goHome()
+            1 -> if (now.home || now.virtual != null) vm.browse()
+            else -> if (!now.searchActive) startSearch()
+        }
+    }
     fun runGesture(t: GestureTrigger) {
         if (vm.state.value.selection.isNotEmpty() || homeEditing.value) return
         lastJump.value?.let { j ->
@@ -223,7 +233,11 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                     else -> android.widget.Toast.makeText(activity, R.string.target_missing, android.widget.Toast.LENGTH_SHORT).show()
                 }
             }
-            GestureAction.HOME -> vm.goHome()
+            GestureAction.HOME -> goTab(0)
+            GestureAction.BROWSE -> goTab(1)
+            // Tabs in bottom-bar order: Home, Browse, Search, round and round.
+            GestureAction.NEXT_TAB -> goTab((currentTab() + 1) % 3)
+            GestureAction.PREV_TAB -> goTab((currentTab() + 2) % 3)
             GestureAction.NEW_FOLDER -> if (inList && state.virtual == null) dialog = DialogState.NewFolder
             GestureAction.SORT -> if (inList) dialog = DialogState.Sort
             GestureAction.TOGGLE_VIEW -> vm.updateSettings { it.copy(gridView = !it.gridView) }
@@ -241,10 +255,15 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
             GestureAction.SEARCH -> if (!wasSearch && now.searchActive) Jump(t, { vm.state.value.searchActive }) {
                 vm.setSearchActive(false); restoreTo(wasHome, wasDir, wasVirtual)
             } else null
-            GestureAction.TRASH, GestureAction.HOME, GestureAction.OPEN_PATH ->
-                if (now.home != wasHome || now.dir != wasDir || now.virtual != wasVirtual) {
-                    val there = Triple(now.home, now.dir, now.virtual)
-                    Jump(t, { vm.state.value.let { Triple(it.home, it.dir, it.virtual) } == there }) { restoreTo(wasHome, wasDir, wasVirtual) }
+            GestureAction.TRASH, GestureAction.HOME, GestureAction.OPEN_PATH, GestureAction.BROWSE, GestureAction.NEXT_TAB, GestureAction.PREV_TAB ->
+                if (now.home != wasHome || now.dir != wasDir || now.virtual != wasVirtual || now.searchActive != wasSearch) {
+                    fun spot(u: UiState) = listOf(u.home, u.dir, u.virtual, u.searchActive)
+                    val there = spot(now)
+                    Jump(t, { spot(vm.state.value) == there }) {
+                        if (vm.state.value.searchActive) { vm.searchReturnsHome = false; vm.setSearchActive(false) }
+                        restoreTo(wasHome, wasDir, wasVirtual)
+                        if (wasSearch) { vm.searchReturnsHome = wasHome; vm.setSearchActive(true) }
+                    }
                 } else null
             else -> null
         }
@@ -695,16 +714,17 @@ private fun FileList(
                       if (active == null && undecided) {
                           val d = ch.position - down.position
                           val slop = viewConfiguration.touchSlop
-                          // While selecting, any drag that starts on an item selects from it, up, down or sideways, so a
-                          // long-press, lift, then a new swipe adds more. Drags that start in the strip on the right still scroll.
-                          val ds = settings.dragSelectSensitivity
-                          val start = slop * when (ds) { dev.litefiles.data.GestureSensitivity.LOW -> 2f; dev.litefiles.data.GestureSensitivity.MEDIUM -> 1.3f; else -> 1f }
-                          val inScrollStrip = down.position.x > size.width - 64.dp.toPx()
-                          val claims = settings.dragSelect && !inScrollStrip && startIdx != null && vm.state.value.selection.isNotEmpty()
-                          // Past the touch slop but not yet decided: hold the list still so it doesn't start scrolling.
-                          if (claims && (abs(d.x) > slop || abs(d.y) > slop)) ch.consume()
-                          if (abs(d.x) > start || abs(d.y) > start) {
-                              if (settings.dragSelect && !inScrollStrip && startIdx != null && vm.state.value.selection.isNotEmpty()) {
+                          // While selecting: a sideways swipe on a row, or a drag in any direction that starts on the
+                          // icon column, adds files. Other up/down drags scroll the list as usual.
+                          val onIcons = !settings.gridView && down.position.x < 72.dp.toPx()
+                          val selectingNow = settings.dragSelect && startIdx != null && vm.state.value.selection.isNotEmpty()
+                          if (abs(d.x) > slop || abs(d.y) > slop) {
+                              val sideways = abs(d.x) > abs(d.y) * when (settings.dragSelectSensitivity) {
+                                  dev.litefiles.data.GestureSensitivity.LOW -> 1.6f
+                                  dev.litefiles.data.GestureSensitivity.MEDIUM -> 1.1f
+                                  else -> 0.8f
+                              }
+                              if (selectingNow && (sideways || onIcons)) {
                                   val list = currentItems
                                   if (startIdx in list.indices) {
                                       base.value = vm.state.value.selection + list[startIdx].path
@@ -713,7 +733,7 @@ private fun FileList(
                                   }
                               }
                               undecided = false
-                          } else if (!(settings.dragSelect && vm.state.value.selection.isNotEmpty()) && (abs(d.x) > slop || abs(d.y) > slop)) undecided = false
+                          }
                       }
                       val a = active ?: continue
                       ch.consume()

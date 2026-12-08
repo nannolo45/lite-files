@@ -329,6 +329,9 @@
     <string name="act_locate">Vai alla posizione</string>
     <string name="search_results">Risultati della ricerca</string>
     <string name="sort_best_match">Più pertinenti</string>
+    <string name="ga_browse">Sfoglia</string>
+    <string name="ga_next_tab">Scheda successiva (Home → Sfoglia → Cerca)</string>
+    <string name="ga_prev_tab">Scheda precedente</string>
     <plurals name="items">
         <item quantity="one">%d elemento</item>
         <item quantity="other">%d elementi</item>

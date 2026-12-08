@@ -330,6 +330,9 @@
     <string name="act_locate">Go to location</string>
     <string name="search_results">Search results</string>
     <string name="sort_best_match">Best match</string>
+    <string name="ga_browse">Browse</string>
+    <string name="ga_next_tab">Next tab (Home → Browse → Search)</string>
+    <string name="ga_prev_tab">Previous tab</string>
     <plurals name="items">
         <item quantity="one">%d item</item>
         <item quantity="other">%d items</item>
