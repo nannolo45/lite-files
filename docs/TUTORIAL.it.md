@@ -74,7 +74,7 @@ Categorie, File recenti e Cestino hanno le stesse opzioni ORDINA e VISTA, e ognu
 ## Selezionare i file
 
 - **Tieni premuto** un file o una cartella per selezionarlo. Tieni il dito appoggiato e **scorri sugli altri elementi** per selezionare anche quelli. L'elenco scorre quando arrivi al bordo.
-- Durante la selezione tocca gli elementi per aggiungerli o toglierli, oppure scorri di lato su una riga per aggiungerla subito e continua a scorrere per aggiungerne altre (funziona anche scorrendo in giù sulla colonna delle icone). Ogni passata si aggiunge a quello che è già selezionato, quindi puoi lasciare dei buchi.
+- Durante la selezione tocca gli elementi per aggiungerli o toglierli, oppure inizia un nuovo scorrimento su un elemento, in qualsiasi direzione, per aggiungerlo insieme a tutto quello su cui passi. Per scorrere l'elenco durante la selezione, trascina lungo il bordo destro (dove ci sono le dimensioni). Ogni passata si aggiunge a quello che è già selezionato, quindi puoi lasciare dei buchi.
 - Il pulsante seleziona tutto seleziona ogni elemento.
 - La barra in basso mostra le azioni principali: **Copia in, Sposta in, Preferiti, Condividi, Elimina**. Le altre (Comprimi, Taglia, Copia, Rinomina, Apri con, Colore, Info) sono in **⋮**.
 - **Impostazioni > Azioni sulla selezione > Scorri per selezionare** attiva o disattiva la selezione scorrendo e regola quanto deve essere deciso il movimento.
@@ -111,6 +111,8 @@ Se il Cestino è attivo in **Impostazioni > File**, i file eliminati finiscono p
 Tra le azioni ci sono cerca, cartella superiore, torna giù di una cartella, Home, nuova cartella, ordina, elenco/griglia, file nascosti, aggiorna, seleziona tutto, Cestino, vai a un preferito, **apri una cartella o un file specifico** (lo scegli quando selezioni questa azione), il menu laterale e le Impostazioni. Gli scorrimenti funzionano sul titolo e sugli spazi vuoti (ogni elenco ne ha un po' in fondo), mentre quelli laterali che partono proprio dal bordo dello schermo vengono ignorati, così il gesto Indietro di sistema continua a funzionare. Impostazioni > Gesti ha quattro schede: **Home**, **Cartelle** (cartelle, categorie, Recenti e Cestino), **File** (pressione prolungata e scorrimenti su un file) e **Scheda Sfoglia** (tocco, scorri a sinistra, scorri a destra e pressione prolungata su Sfoglia, uguali in ogni schermata). Ognuna ha la sua sensibilità e ogni gesto ha un piccolo disegno accanto.
 
 **Scorri su un file:** negli elenchi puoi scorrere un file a sinistra o a destra per eseguire un'azione. Di base, scorrere a sinistra lo condivide; puoi scegliere altre azioni (elimina, preferiti, copia in, sposta in, rinomina, info e altre), disattivarlo o cambiarne la sensibilità in **Impostazioni > Gesti > File**. Di base la pressione prolungata seleziona, ma può eseguire una qualsiasi di queste azioni, e **Seleziona** si può assegnare a uno scorrimento.
+
+Quando un gesto ti porta da qualche parte (Impostazioni, Cerca, Cestino, Home o una cartella scelta), ripetendo lo stesso gesto, o quello opposto, torni dove eri. Per esempio, se scorrere in su apre le Impostazioni, trascinando giù in cima alle Impostazioni (o scorrendo di nuovo in su alla fine) le chiudi.
 
 La **Sensibilità** rende i gesti più difficili (Bassa) o più facili (Alta) da attivare. I gesti sono disattivati mentre selezioni file o riorganizzi la Home.
 

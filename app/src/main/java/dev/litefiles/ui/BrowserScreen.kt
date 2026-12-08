@@ -155,7 +155,7 @@ private sealed interface DialogState {
 }
 
 @Composable
-fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settings, onOpenSettings: () -> Unit) {
+fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settings, onOpenSettings: (GestureTrigger?) -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -181,8 +181,28 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
         if (state.home || state.virtual != null) vm.open(root ?: state.roots.firstOrNull()?.dir ?: Environment.getExternalStorageDirectory())
         vm.setSearchActive(true)
     }
+    // A gesture that took you somewhere (Search, Trash, Home, a folder): the same or the opposite gesture takes you back.
+    class Jump(val trigger: GestureTrigger, val stillThere: () -> Boolean, val undo: () -> Unit)
+    val lastJump = remember { mutableStateOf<Jump?>(null) }
+    fun restoreTo(home: Boolean, dir: File, v: Virtual?) = when {
+        home -> vm.goHome()
+        v is Virtual.Cat -> vm.openCategory(v.category)
+        v == Virtual.Recent -> vm.openRecent()
+        v == Virtual.TrashBin -> vm.openTrash()
+        else -> vm.open(dir)
+    }
     fun runGesture(t: GestureTrigger) {
         if (vm.state.value.selection.isNotEmpty() || homeEditing.value) return
+        lastJump.value?.let { j ->
+            if ((t == j.trigger || j.trigger.opposite() == t) && j.stillThere()) {
+                lastJump.value = null
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                j.undo()
+                return
+            }
+        }
+        val before = vm.state.value
+        val wasHome = before.home; val wasDir = before.dir; val wasVirtual = before.virtual; val wasSearch = before.searchActive
         // Home has its own set; long-press Browse is the same everywhere.
         val map = if (state.home && !t.onBrowseTab) settings.homeGestures else settings.gestures
         val a = map[t] ?: GestureAction.NONE
@@ -211,7 +231,20 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
             GestureAction.TRASH -> vm.openTrash()
             GestureAction.FAVORITE -> dialog = DialogState.Favorites
             GestureAction.MENU -> scope.launch { drawerState.open() }
-            GestureAction.SETTINGS -> onOpenSettings()
+            GestureAction.SETTINGS -> onOpenSettings(t)
+        }
+        // Remember where we came from when this gesture moved us somewhere else.
+        val now = vm.state.value
+        lastJump.value = when (a) {
+            GestureAction.SEARCH -> if (!wasSearch && now.searchActive) Jump(t, { vm.state.value.searchActive }) {
+                vm.setSearchActive(false); restoreTo(wasHome, wasDir, wasVirtual)
+            } else null
+            GestureAction.TRASH, GestureAction.HOME, GestureAction.OPEN_PATH ->
+                if (now.home != wasHome || now.dir != wasDir || now.virtual != wasVirtual) {
+                    val there = Triple(now.home, now.dir, now.virtual)
+                    Jump(t, { vm.state.value.let { Triple(it.home, it.dir, it.virtual) } == there }) { restoreTo(wasHome, wasDir, wasVirtual) }
+                } else null
+            else -> null
         }
     }
     val density = LocalDensity.current
@@ -346,7 +379,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
         // The drawer's own edge swipe is off: opening it is a mappable gesture, so it never fights "swipe right".
         gesturesEnabled = drawerState.isOpen,
         drawerContent = {
-            DrawerContent(vm, state, settings, onOpenSettings, { scope.launch { drawerState.close() } }) { dir ->
+            DrawerContent(vm, state, settings, { onOpenSettings(null) }, { scope.launch { drawerState.close() } }) { dir ->
                 vm.open(dir)
                 scope.launch { drawerState.close() }
             }
@@ -377,7 +410,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                             settings = settings,
                             bookmarked = state.dir.absolutePath in settings.bookmarks,
                             onMenu = { scope.launch { drawerState.open() } },
-                            onSettings = onOpenSettings,
+                            onSettings = { onOpenSettings(null) },
                             onSearch = ::startSearch,
                             onNewFolder = { dialog = DialogState.NewFolder },
                             onNewFile = { dialog = DialogState.NewFile },
@@ -651,23 +684,25 @@ private fun FileList(
                       if (active == null && undecided) {
                           val d = ch.position - down.position
                           val slop = viewConfiguration.touchSlop
-                          // While selecting: a sideways drag anywhere, or any drag that starts on the icon column, selects.
-                          // Deliberate movement only: well past the touch slop, and clearly sideways for a sideways start.
+                          // While selecting, any drag that starts on an item selects from it, up, down or sideways, so a
+                          // long-press, lift, then a new swipe adds more. Drags that start in the strip on the right still scroll.
                           val ds = settings.dragSelectSensitivity
-                          val start = ds.selectDp.dp.toPx()
-                          val onIcons = !settings.gridView && down.position.x < 72.dp.toPx()
-                          // While selecting, a sideways swipe on a row adds it straight away (half the usual distance, mostly sideways).
-                          val sideways = abs(d.x) > maxOf(slop, start * 0.5f) && abs(d.x) > abs(d.y) * 1.2f
-                          val moved = abs(d.y) > start && abs(d.y) > abs(d.x) * 2f
-                          if (settings.dragSelect && (sideways || (onIcons && moved)) && startIdx != null && vm.state.value.selection.isNotEmpty()) {
-                              val list = currentItems
-                              if (startIdx in list.indices) {
-                                  base.value = vm.state.value.selection + list[startIdx].path
-                                  active = startIdx
-                                  vm.setSelection(base.value)
+                          val start = slop * when (ds) { dev.litefiles.data.GestureSensitivity.LOW -> 2f; dev.litefiles.data.GestureSensitivity.MEDIUM -> 1.3f; else -> 1f }
+                          val inScrollStrip = down.position.x > size.width - 64.dp.toPx()
+                          val claims = settings.dragSelect && !inScrollStrip && startIdx != null && vm.state.value.selection.isNotEmpty()
+                          // Past the touch slop but not yet decided: hold the list still so it doesn't start scrolling.
+                          if (claims && (abs(d.x) > slop || abs(d.y) > slop)) ch.consume()
+                          if (abs(d.x) > start || abs(d.y) > start) {
+                              if (settings.dragSelect && !inScrollStrip && startIdx != null && vm.state.value.selection.isNotEmpty()) {
+                                  val list = currentItems
+                                  if (startIdx in list.indices) {
+                                      base.value = vm.state.value.selection + list[startIdx].path
+                                      active = startIdx
+                                      vm.setSelection(base.value)
+                                  }
                               }
                               undecided = false
-                          } else if (abs(d.y) > start || abs(d.x) > start || (!onIcons && abs(d.y) > slop)) undecided = false
+                          } else if (!(settings.dragSelect && vm.state.value.selection.isNotEmpty()) && (abs(d.x) > slop || abs(d.y) > slop)) undecided = false
                       }
                       val a = active ?: continue
                       ch.consume()
@@ -1018,4 +1053,15 @@ private fun DrawerRow(
             if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+}
+
+/** The gesture that undoes this one: swipe up and pull down, left and right; taps undo themselves. */
+fun GestureTrigger.opposite(): GestureTrigger = when (this) {
+    GestureTrigger.PULL_DOWN -> GestureTrigger.TITLE_SWIPE_UP
+    GestureTrigger.TITLE_SWIPE_UP -> GestureTrigger.PULL_DOWN
+    GestureTrigger.TITLE_SWIPE_LEFT -> GestureTrigger.TITLE_SWIPE_RIGHT
+    GestureTrigger.TITLE_SWIPE_RIGHT -> GestureTrigger.TITLE_SWIPE_LEFT
+    GestureTrigger.BROWSE_SWIPE_LEFT -> GestureTrigger.BROWSE_SWIPE_RIGHT
+    GestureTrigger.BROWSE_SWIPE_RIGHT -> GestureTrigger.BROWSE_SWIPE_LEFT
+    else -> this
 }

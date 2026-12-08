@@ -74,7 +74,7 @@ Categories, Recent files and Trash have the same SORT and VIEW options, and each
 ## Selecting files
 
 - **Long-press** a file or folder to select it. Keep your finger down and **slide over other items** to select them too. The list scrolls when you reach the edge.
-- While selecting, tap items to add or remove them, or swipe sideways on a row to add it straight away and keep sliding to add more (sliding down the icon column works too). Each sweep adds to what is already selected, so you can leave gaps.
+- While selecting, tap items to add or remove them, or start a new swipe on any item, in any direction, to add it and everything you slide over. To scroll while selecting, drag along the right edge (where the sizes are). Each sweep adds to what is already selected, so you can leave gaps.
 - The select-all button selects everything.
 - The bottom bar shows the main actions: **Copy to, Move to, Favorite, Share, Delete**. The rest (Zip, Cut, Copy, Rename, Open with, Color, Info) are in **⋮**.
 - **Settings > Selection actions > Swipe to select** turns sliding to select on or off and sets how deliberate the slide must be.
@@ -111,6 +111,8 @@ Deleted files go to the Trash first, if it is on in **Settings > Files**. From t
 Actions include search, go up, go back down, Home, new folder, sort, list/grid, hidden files, refresh, select all, Trash, jump to a favorite, **open a specific folder or file** (you pick it when you choose this action), the side menu and Settings. Swipes work on the title and on empty space (every list ends with some), and side swipes that start at the very edge of the screen are ignored so the system Back gesture keeps working. Settings > Gestures has four tabs: **Home**, **Folders** (folders, categories, Recent and Trash), **Files** (long-press and swipes on a file) and **Browse tab** (tap, swipe left, swipe right, long-press on Browse, the same on every screen). Each has its own sensitivity, and each gesture has a small picture next to it.
 
 **Swipe on a file:** in lists you can swipe a file left or right to run an action. Swipe left shares it by default; pick other actions (delete, favorite, copy to, move to, rename, info and more), turn it off or change its sensitivity under **Settings > Gestures > Files**. Long-press selects by default, but it can run any of these actions instead, and **Select** can be put on a swipe.
+
+When a gesture takes you somewhere (Settings, Search, Trash, Home or a chosen folder), doing the same gesture again, or the opposite one, takes you back where you were. For example, if swipe up opens Settings, a pull down at the top of Settings (or another swipe up at its end) closes it.
 
 **Sensitivity** makes gestures harder (Low) or easier (High) to trigger.
 
