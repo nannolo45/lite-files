@@ -615,6 +615,12 @@ private fun FileList(
       val scope = rememberCoroutineScope()
       // Always read the live selection: row lambdas can outlive a recomposition.
       // A long-press selects the item (never unselects it) and starts a drag-select from it that adds to the selection.
+      fun startDragSelect(item: FileItem) {
+          if (item.path !in vm.state.value.selection) vm.toggleSelect(item)
+          if (!settings.dragSelect) return
+          anchor.value = currentItems.indexOfFirst { it.path == item.path }.takeIf { it >= 0 }
+          base.value = vm.state.value.selection + item.path
+      }
       // Long-press: select (the default), or another action chosen in Settings > Gestures > Files.
       fun onLongPress(item: FileItem) {
           val a = settings.fileLongPress
@@ -622,12 +628,6 @@ private fun FileList(
               vm.state.value.selection.isNotEmpty() || a == dev.litefiles.data.FileAction.SELECT || vm.state.value.virtual == Virtual.TrashBin -> startDragSelect(item)
               a != null && a.fits(item.isDir) -> onSwipe(item, a)
           }
-      }
-      fun startDragSelect(item: FileItem) {
-          if (item.path !in vm.state.value.selection) vm.toggleSelect(item)
-          if (!settings.dragSelect) return
-          anchor.value = currentItems.indexOfFirst { it.path == item.path }.takeIf { it >= 0 }
-          base.value = vm.state.value.selection + item.path
       }
       /*
        * Drag-select, watched before the list and rows see the touch:
