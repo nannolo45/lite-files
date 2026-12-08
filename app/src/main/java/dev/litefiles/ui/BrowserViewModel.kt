@@ -188,8 +188,16 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         str(R.string.msg_trash_emptied, items(n))
     }
 
+    /**
+     * The deepest folder of the current walk up the tree, so "down" can go back into it.
+     * Opening a folder that isn't on the way to it starts a new walk.
+     */
+    private var trail: File? = null
+
     fun open(dir: File) {
         if (!dir.isDirectory) return
+        val t = trail
+        if (t == null || !(t.absolutePath == dir.absolutePath || t.absolutePath.startsWith(dir.absolutePath.trimEnd('/') + "/"))) trail = dir
         _state.update {
             it.copy(
                 dir = dir, selection = emptySet(), searchActive = false, query = "", searchResults = null,
@@ -260,6 +268,24 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         val parent = s.dir.parentFile ?: return false
         if (!parent.canRead() && root == null) return false
         open(parent)
+        return true
+    }
+
+    /** The child folder on the way back down to where the walk up started, if any. */
+    fun downTarget(): File? {
+        val s = _state.value
+        if (s.home || s.virtual != null) return null
+        val t = trail ?: return null
+        val base = s.dir.absolutePath.trimEnd('/') + "/"
+        if (!t.absolutePath.startsWith(base)) return null
+        val next = t.absolutePath.removePrefix(base).substringBefore('/')
+        return File(s.dir, next).takeIf { next.isNotEmpty() && it.isDirectory }
+    }
+
+    /** Go back down one level, toward the folder the walk up started from. */
+    fun down(): Boolean {
+        val d = downTarget() ?: return false
+        open(d)
         return true
     }
 

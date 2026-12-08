@@ -73,7 +73,7 @@ fun App(vm: BrowserViewModel, activity: MainActivity) {
                 showSettings -> {
                     BackHandler { showSettings = false }
                     Box(Modifier.enterOnChange(Unit)) {
-                        SettingsScreen(settings, vm::updateSettings, activity::requestDefault, activity::applyLanguage) { showSettings = false }
+                        SettingsScreen(settings, vm::updateSettings, activity::requestDefault, activity::applyLanguage, vm.state.value.dir.absolutePath) { showSettings = false }
                     }
                 }
                 else -> BrowserScreen(vm, activity, settings, onOpenSettings = { showSettings = true })

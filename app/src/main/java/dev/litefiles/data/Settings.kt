@@ -49,7 +49,19 @@ enum class GestureTrigger(@StringRes val label: Int) {
     TITLE_SWIPE_RIGHT(R.string.g_swipe_right),
     TITLE_DOUBLE_TAP(R.string.g_title_double),
     BROWSE_LONG_PRESS(R.string.g_browse_long),
+    BROWSE_TAP(R.string.g_browse_tap),
+    BROWSE_SWIPE_LEFT(R.string.g_browse_left),
+    BROWSE_SWIPE_RIGHT(R.string.g_browse_right);
+
+    /** Made on the Browse tab: the same on every screen. */
+    val onBrowseTab: Boolean get() = name.startsWith("BROWSE_")
 }
+
+/** Actions a swipe on a file can run (null = nothing). */
+val FileSwipeActions = listOf(
+    SelAction.SHARE, SelAction.DELETE, SelAction.FAVORITE, SelAction.COPY_TO, SelAction.MOVE_TO,
+    SelAction.RENAME, SelAction.OPEN_WITH, SelAction.ZIP, SelAction.COLOR, SelAction.PROPERTIES,
+)
 
 /** How easily gestures fire: swipe distance (dp), how straight it must be, pull distance (dp). */
 enum class GestureSensitivity(
@@ -67,6 +79,7 @@ enum class GestureAction(@StringRes val label: Int, val onHome: Boolean = true) 
     NONE(R.string.ga_none),
     SEARCH(R.string.search),
     UP(R.string.ga_up, onHome = false),
+    DOWN(R.string.ga_down, onHome = false),
     HOME(R.string.nav_home, onHome = false),
     NEW_FOLDER(R.string.menu_new_folder, onHome = false),
     SORT(R.string.label_sort, onHome = false),
@@ -76,6 +89,7 @@ enum class GestureAction(@StringRes val label: Int, val onHome: Boolean = true) 
     SELECT_ALL(R.string.select_all, onHome = false),
     TRASH(R.string.trash),
     FAVORITE(R.string.ga_favorite),
+    OPEN_PATH(R.string.ga_open_path),
     MENU(R.string.ga_menu),
     SETTINGS(R.string.nav_settings),
 }
@@ -87,6 +101,9 @@ val DefaultGestures: Map<GestureTrigger, GestureAction> = mapOf(
     GestureTrigger.TITLE_SWIPE_RIGHT to GestureAction.UP,
     GestureTrigger.TITLE_DOUBLE_TAP to GestureAction.TOGGLE_VIEW,
     GestureTrigger.BROWSE_LONG_PRESS to GestureAction.FAVORITE,
+    GestureTrigger.BROWSE_TAP to GestureAction.NONE,
+    GestureTrigger.BROWSE_SWIPE_LEFT to GestureAction.DOWN,
+    GestureTrigger.BROWSE_SWIPE_RIGHT to GestureAction.UP,
 )
 
 /** Gestures on the Home screen (long-press Browse is shared and lives in [DefaultGestures]). */
@@ -183,6 +200,13 @@ data class Settings(
     /** Swipe-to-select after a long-press (and sideways sweeps while selecting). */
     val dragSelect: Boolean = true,
     val dragSelectSensitivity: GestureSensitivity = GestureSensitivity.MEDIUM,
+    /** Swipe a file in a list to run an action. */
+    val fileSwipe: Boolean = true,
+    val fileSwipeLeft: SelAction? = SelAction.SHARE,
+    val fileSwipeRight: SelAction? = null,
+    val fileSwipeSensitivity: GestureSensitivity = GestureSensitivity.MEDIUM,
+    /** Folder or file opened by an "open a folder or file" gesture, keyed by [gestureKey]. */
+    val gestureTargets: Map<String, String> = emptyMap(),
 ) {
     fun sortFor(path: String): List<SortRule> =
         folderSorts[path] ?: if (path == "#recent") listOf(SortRule(SortBy.DATE, false)) else sortChain
@@ -256,6 +280,14 @@ class SettingsStore private constructor(context: Context) {
             gestures = d.gestures + parseGestures(prefs.getString("gestures", null)),
             homeGestures = d.homeGestures + parseGestures(prefs.getString("homeGestures", null)).filterValues { it.onHome },
             dragSelect = prefs.getBoolean("dragSelect", d.dragSelect),
+            fileSwipe = prefs.getBoolean("fileSwipe", d.fileSwipe),
+            gestureTargets = prefs.getString("gestureTargets", null).orEmpty().lines().mapNotNull { l ->
+                val k = l.substringBefore('\t', ""); val v = l.substringAfter('\t', "")
+                if (k.isEmpty() || v.isEmpty()) null else k to v
+            }.toMap(),
+            fileSwipeLeft = prefs.getString("fileSwipeLeft", null).let { v -> if (v == null) d.fileSwipeLeft else FileSwipeActions.firstOrNull { it.name == v } },
+            fileSwipeRight = prefs.getString("fileSwipeRight", null).let { v -> if (v == null) d.fileSwipeRight else FileSwipeActions.firstOrNull { it.name == v } },
+            fileSwipeSensitivity = enumOr(prefs.getString("fileSwipeSensitivity", null), d.fileSwipeSensitivity),
             dragSelectSensitivity = enumOr(prefs.getString("dragSelectSensitivity", null), d.dragSelectSensitivity),
         )
     }
@@ -301,6 +333,11 @@ class SettingsStore private constructor(context: Context) {
             .putString("gestures", s.gestures.entries.joinToString(",") { "${it.key.name}:${it.value.name}" })
             .putString("homeGestures", s.homeGestures.entries.joinToString(",") { "${it.key.name}:${it.value.name}" })
             .putBoolean("dragSelect", s.dragSelect)
+            .putBoolean("fileSwipe", s.fileSwipe)
+            .putString("gestureTargets", s.gestureTargets.entries.joinToString("\n") { "${it.key}\t${it.value}" })
+            .putString("fileSwipeLeft", s.fileSwipeLeft?.name ?: "NONE")
+            .putString("fileSwipeRight", s.fileSwipeRight?.name ?: "NONE")
+            .putString("fileSwipeSensitivity", s.fileSwipeSensitivity.name)
             .putString("dragSelectSensitivity", s.dragSelectSensitivity.name)
             .putString("folderColors", s.folderColors.entries.joinToString("\n") { "${it.key}\t${it.value.toString(16)}" })
             .remove("sortBy").remove("sortAsc")
@@ -325,3 +362,6 @@ private fun parseGestures(raw: String?): Map<GestureTrigger, GestureAction> =
         val a = GestureAction.entries.firstOrNull { it.name == pair.substringAfter(':') } ?: return@mapNotNull null
         t to a
     }?.toMap() ?: emptyMap()
+
+/** Key for a gesture's target: Home gestures and the others are separate (Browse-tab ones are shared). */
+fun gestureKey(t: GestureTrigger, home: Boolean): String = if (home && !t.onBrowseTab) "H:${t.name}" else t.name

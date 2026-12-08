@@ -52,6 +52,7 @@ import dev.litefiles.data.GestureTrigger
 import dev.litefiles.data.GestureSensitivity
 import dev.litefiles.data.DefaultGestures
 import dev.litefiles.data.DefaultHomeGestures
+import dev.litefiles.data.gestureKey
 import androidx.compose.material.icons.outlined.Swipe
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -86,6 +87,7 @@ fun SettingsScreen(
     update: ((Settings) -> Settings) -> Unit,
     onSetDefault: () -> Unit,
     onLanguage: (String) -> Unit,
+    currentDir: String,
     onBack: () -> Unit,
 ) {
     val ctx = LocalContext.current
@@ -226,12 +228,16 @@ fun SettingsScreen(
                 onHome,
             ) { v -> onHome = v }
             Hairline()
+            // "Open a folder or file" asks for its target right away.
+            var pickTarget by remember { mutableStateOf<Pair<GestureTrigger, Boolean>?>(null) }
             @Composable
             fun GestureRow(t: GestureTrigger, home: Boolean) {
                 var menu by remember(t, home) { mutableStateOf(false) }
                 val current = (if (home) s.homeGestures else s.gestures)[t] ?: GestureAction.NONE
+                val target = s.gestureTargets[gestureKey(t, home)]
+                val sub = if (current == GestureAction.OPEN_PATH && target != null) stringResource(R.string.ga_open_named, java.io.File(target).name.ifEmpty { target }) else stringResource(current.label)
                 Box {
-                    ListRow(stringResource(t.label), stringResource(current.label), onClick = { menu = true }) {
+                    ListRow(stringResource(t.label), sub, onClick = { menu = true }) {
                         Text("▾", style = MaterialTheme.typography.titleLarge)
                     }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = RectangleShape) {
@@ -246,6 +252,7 @@ fun SettingsScreen(
                                 onClick = {
                                     menu = false
                                     update { if (home) it.copy(homeGestures = it.homeGestures + (t to a)) else it.copy(gestures = it.gestures + (t to a)) }
+                                    if (a == GestureAction.OPEN_PATH) pickTarget = t to home
                                 },
                             )
                         }
@@ -253,11 +260,64 @@ fun SettingsScreen(
                 }
                 Hairline()
             }
-            GestureTrigger.entries.filter { it != GestureTrigger.BROWSE_LONG_PRESS }.forEach { t -> GestureRow(t, onHome) }
-            Caption(stringResource(R.string.g_everywhere), Modifier.padding(start = 20.dp, top = 12.dp, bottom = 4.dp), color = MaterialTheme.colorScheme.primary)
-            GestureRow(GestureTrigger.BROWSE_LONG_PRESS, false)
+            GestureTrigger.entries.filter { !it.onBrowseTab }.forEach { t -> GestureRow(t, onHome) }
+            Caption(stringResource(R.string.g_browse_tab), Modifier.padding(start = 20.dp, top = 12.dp, bottom = 4.dp), color = MaterialTheme.colorScheme.primary)
+            GestureTrigger.entries.filter { it.onBrowseTab }.forEach { t -> GestureRow(t, false) }
+            pickTarget?.let { (t, home) ->
+                GestureTargetDialog(
+                    initial = s.gestureTargets[gestureKey(t, home)] ?: currentDir,
+                    currentDir = currentDir,
+                    favorites = s.bookmarks,
+                    onDismiss = { pickTarget = null },
+                ) { path ->
+                    pickTarget = null
+                    update { it.copy(gestureTargets = it.gestureTargets + (gestureKey(t, home) to path)) }
+                }
+            }
+            // Swipe a file in a list.
+            Caption(stringResource(R.string.fs_title), Modifier.padding(start = 20.dp, top = 12.dp, bottom = 4.dp), color = MaterialTheme.colorScheme.primary)
+            Toggle(stringResource(R.string.fs_on), stringResource(R.string.fs_on_sub), s.fileSwipe) { v -> update { it.copy(fileSwipe = v) } }
+            if (s.fileSwipe) {
+                @Composable
+                fun SwipeRow(title: String, current: dev.litefiles.data.SelAction?, set: (dev.litefiles.data.SelAction?) -> Unit) {
+                    var menu by remember { mutableStateOf(false) }
+                    Box {
+                        ListRow(title, current?.label() ?: stringResource(R.string.ga_none), onClick = { menu = true }) {
+                            Text("▾", style = MaterialTheme.typography.titleLarge)
+                        }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = RectangleShape) {
+                            (listOf(null) + dev.litefiles.data.FileSwipeActions).forEach { a ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            a?.label() ?: stringResource(R.string.ga_none), style = MaterialTheme.typography.bodyLarge,
+                                            color = if (a == current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground,
+                                        )
+                                    },
+                                    onClick = { menu = false; set(a) },
+                                )
+                            }
+                        }
+                    }
+                    Hairline()
+                }
+                SwipeRow(stringResource(R.string.fs_left), s.fileSwipeLeft) { a -> update { it.copy(fileSwipeLeft = a) } }
+                SwipeRow(stringResource(R.string.fs_right), s.fileSwipeRight) { a -> update { it.copy(fileSwipeRight = a) } }
+                Choice(
+                    stringResource(R.string.sensitivity),
+                    GestureSensitivity.entries.map { it to it.label },
+                    s.fileSwipeSensitivity,
+                ) { v -> update { it.copy(fileSwipeSensitivity = v) } }
+                Hairline()
+            }
             TextAction(stringResource(R.string.reset), modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp)) {
-                update { it.copy(gestures = DefaultGestures, homeGestures = DefaultHomeGestures) }
+                update {
+                    val d = Settings()
+                    it.copy(
+                        gestures = DefaultGestures, homeGestures = DefaultHomeGestures, fileSwipe = d.fileSwipe,
+                        fileSwipeLeft = d.fileSwipeLeft, fileSwipeRight = d.fileSwipeRight, fileSwipeSensitivity = d.fileSwipeSensitivity,
+                    )
+                }
             }
         }
         Group(3, Icons.Outlined.CheckBox, stringResource(R.string.sec_selection), stringResource(R.string.sum_selection), open) {
@@ -401,6 +461,33 @@ private fun <T> Choice(
             options.forEach { (value, _) ->
                 TextAction(labelFor(value), selected = value == selected) { onPick(value) }
             }
+        }
+    }
+}
+
+/** Choose what an "open a folder or file" gesture opens: the folder you were in, a favorite, or any path. */
+@Composable
+private fun GestureTargetDialog(initial: String, currentDir: String, favorites: List<String>, onDismiss: () -> Unit, onPick: (String) -> Unit) {
+    var path by remember { mutableStateOf(initial) }
+    val valid = path.isNotBlank() && java.io.File(path).exists()
+    SwissDialog(stringResource(R.string.target_title), onDismiss, stringResource(R.string.target_use) to { if (valid) onPick(path.trimEnd('/').ifEmpty { "/" }) }, confirmEnabled = valid) {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            @Composable
+            fun Option(label: String, p: String) {
+                ListRow(label, p, onClick = { path = p }) {
+                    if (path == p) Text("●", color = MaterialTheme.colorScheme.primary)
+                }
+                Hairline()
+            }
+            Caption(stringResource(R.string.target_quick), Modifier.padding(bottom = 4.dp))
+            Option(stringResource(R.string.target_current), currentDir)
+            favorites.forEach { f -> Option(java.io.File(f).name.ifEmpty { f }, f) }
+            Caption(stringResource(R.string.target_path), Modifier.padding(top = 12.dp, bottom = 4.dp))
+            androidx.compose.material3.OutlinedTextField(
+                value = path, onValueChange = { path = it }, singleLine = true, shape = RectangleShape,
+                modifier = Modifier.fillMaxWidth(), isError = path.isNotBlank() && !valid,
+                supportingText = { Text(stringResource(R.string.target_path_hint), style = MaterialTheme.typography.bodySmall) },
+            )
         }
     }
 }

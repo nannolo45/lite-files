@@ -35,7 +35,9 @@ La Home è la schermata iniziale. Ogni parte è una sezione con un suo titolo, s
 - **File recenti**: gli ultimi file del telefono. **Tutti →** apre l'elenco completo, che puoi ordinare come qualsiasi cartella.
 - **Cestino**: i file eliminati, conservati per il numero di giorni che scegli.
 
-La barra nera in basso passa da **Home** a **Sfoglia** a **Impostazioni**.
+La barra nera in basso ha **Home**, **Sfoglia** e **Cerca**. Le Impostazioni sono l'ingranaggio in alto a destra.
+
+Dentro una cartella la scheda Sfoglia mostra il nome della cartella. **Scorri a destra per salire** di una cartella e **a sinistra per tornare giù** da dove eri venuto; i segni ‹ › indicano quando è possibile. Cosa fanno il tocco, lo scorrimento e la pressione prolungata su Sfoglia si può cambiare in **Impostazioni > Gesti**.
 
 <br clear="right">
 
@@ -85,7 +87,7 @@ Categorie, File recenti e Cestino hanno le stesse opzioni ORDINA e VISTA, e ognu
 
 ## File zip
 
-- Tocca un file `.zip` per **estrarlo**, in una nuova cartella oppure lì dove si trova.
+- Tocca un file `.zip` per **estrarlo**: in una nuova cartella (la scelta evidenziata), direttamente nella cartella attuale, oppure lascialo a un'altra app.
 - Seleziona dei file e scegli **Comprimi** per creare uno zip.
 - Si possono estrarre anche gli zip aperti da altre app (per esempio da un download).
 
@@ -106,7 +108,11 @@ Se il Cestino è attivo in **Impostazioni > File**, i file eliminati finiscono p
 | Doppio tocco su uno spazio vuoto | Cambia elenco / griglia |
 | Tieni premuto Sfoglia | Vai a un preferito |
 
-Tra le azioni ci sono cerca, cartella superiore, Home, nuova cartella, ordina, elenco/griglia, file nascosti, aggiorna, seleziona tutto, Cestino, vai a un preferito, il menu laterale e le Impostazioni. Gli scorrimenti funzionano sul titolo e sugli spazi vuoti (ogni elenco ne ha un po' in fondo), mentre quelli laterali che partono proprio dal bordo dello schermo vengono ignorati, così il gesto Indietro di sistema continua a funzionare. La **Sensibilità** rende i gesti più difficili (Bassa) o più facili (Alta) da attivare. I gesti sono disattivati mentre selezioni file o riorganizzi la Home.
+Tra le azioni ci sono cerca, cartella superiore, torna giù di una cartella, Home, nuova cartella, ordina, elenco/griglia, file nascosti, aggiorna, seleziona tutto, Cestino, vai a un preferito, **apri una cartella o un file specifico** (lo scegli quando selezioni questa azione), il menu laterale e le Impostazioni. Gli scorrimenti funzionano sul titolo e sugli spazi vuoti (ogni elenco ne ha un po' in fondo), mentre quelli laterali che partono proprio dal bordo dello schermo vengono ignorati, così il gesto Indietro di sistema continua a funzionare. La scheda Sfoglia ha i suoi gesti (tocco, scorri a sinistra, scorri a destra, pressione prolungata), uguali in ogni schermata.
+
+**Scorri su un file:** negli elenchi puoi scorrere un file a sinistra o a destra per eseguire un'azione. Di base, scorrere a sinistra lo condivide; puoi scegliere altre azioni (elimina, preferiti, copia in, sposta in, rinomina, info e altre), disattivarlo o cambiarne la sensibilità in **Impostazioni > Gesti > Scorri su un file**.
+
+La **Sensibilità** rende i gesti più difficili (Bassa) o più facili (Alta) da attivare. I gesti sono disattivati mentre selezioni file o riorganizzi la Home.
 
 ## Impostazioni
 

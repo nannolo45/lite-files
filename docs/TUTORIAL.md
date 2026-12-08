@@ -35,7 +35,9 @@ Home is the start screen. Each part is a section with its own title, separated b
 - **Recent files**: the latest files on your phone. **All →** opens the full list, which you can sort like any folder.
 - **Trash**: files you deleted, kept for the number of days you choose.
 
-The black bar at the bottom switches between **Home**, **Browse** and **Settings**.
+The black bar at the bottom has **Home**, **Browse** and **Search**. Settings is the gear at the top right.
+
+Inside a folder the Browse tab shows the folder's name. **Swipe right on it to go up** a folder and **swipe left to go back down** the way you came; the ‹ › marks show when you can. What a tap, a swipe or a long-press on Browse does can be changed in **Settings > Gestures**.
 
 <br clear="right">
 
@@ -85,7 +87,7 @@ Categories, Recent files and Trash have the same SORT and VIEW options, and each
 
 ## Zip files
 
-- Tap a `.zip` file to **extract** it, either into a new folder or right where it is.
+- Tap a `.zip` file to **extract** it: into a new folder (the highlighted choice), straight into the current folder, or hand it to another app.
 - Select files and choose **Zip** to compress them.
 - Zip files opened from other apps (for example a download) can be extracted too.
 
@@ -106,7 +108,11 @@ Deleted files go to the Trash first, if it is on in **Settings > Files**. From t
 | Double-tap an empty spot | Switch list / grid |
 | Long-press Browse | Jump to a favorite |
 
-Actions include search, go up, Home, new folder, sort, list/grid, hidden files, refresh, select all, Trash, jump to a favorite, the side menu and Settings. Swipes work on the title and on empty space (every list ends with some), and side swipes that start at the very edge of the screen are ignored so the system Back gesture keeps working. **Sensitivity** makes gestures harder (Low) or easier (High) to trigger.
+Actions include search, go up, go back down, Home, new folder, sort, list/grid, hidden files, refresh, select all, Trash, jump to a favorite, **open a specific folder or file** (you pick it when you choose this action), the side menu and Settings. Swipes work on the title and on empty space (every list ends with some), and side swipes that start at the very edge of the screen are ignored so the system Back gesture keeps working. The Browse tab has its own gestures (tap, swipe left, swipe right, long-press), the same on every screen.
+
+**Swipe on a file:** in lists you can swipe a file left or right to run an action. Swipe left shares it by default; pick other actions (delete, favorite, copy to, move to, rename, info and more), turn it off or change its sensitivity under **Settings > Gestures > Swipe on a file**.
+
+**Sensitivity** makes gestures harder (Low) or easier (High) to trigger.
 
 ## Settings
 

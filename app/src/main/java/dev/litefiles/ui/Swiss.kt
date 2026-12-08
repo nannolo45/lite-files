@@ -2,6 +2,16 @@
 
 package dev.litefiles.ui
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.horizontalDrag
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.getValue
+import androidx.compose.material.icons.outlined.Folder
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -197,3 +207,73 @@ val SwissRowArrangement = Arrangement.spacedBy(12.dp)
 
 @Suppress("unused")
 private fun Modifier.minTouch() = this.widthIn(min = 48.dp)
+
+/**
+ * The Browse cell: shows the open folder's name, with ‹ › hints when you can walk up or back down.
+ * A sideways swipe on it runs [onSwipe] (true = swiped right); the label follows the finger.
+ */
+@Composable
+fun RowScope.BrowseCell(
+    text: String,
+    selected: Boolean,
+    canUp: Boolean,
+    canDown: Boolean,
+    sensitivity: dev.litefiles.data.GestureSensitivity,
+    onSwipe: (Boolean) -> Unit,
+    onLongClick: (() -> Unit)?,
+    onClick: () -> Unit,
+) {
+    val style = LocalButtonStyle.current
+    val tint = if (selected) MaterialTheme.colorScheme.onPrimary else Color(0xFFBDBDBD)
+    val offset = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val swipe by androidx.compose.runtime.rememberUpdatedState(onSwipe)
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val triggerPx = with(density) { (sensitivity.swipeDp / 3).dp.toPx() }
+    val showIcon = style != dev.litefiles.data.ButtonStyle.LABELS
+    val showText = style != dev.litefiles.data.ButtonStyle.ICONS
+    Box(
+        Modifier.weight(1f).fillMaxHeight()
+            .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
+            .pointerInput(triggerPx) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    var total = 0f
+                    val drag = awaitHorizontalTouchSlopOrCancellation(down.id) { c, over -> c.consume(); total += over } ?: return@awaitEachGesture
+                    val max = size.width / 3f
+                    horizontalDrag(drag.id) { c ->
+                        total += c.positionChange().x
+                        c.consume()
+                        scope.launch { offset.snapTo((total * 0.6f).coerceIn(-max, max)) }
+                    }
+                    if (kotlin.math.abs(total) > triggerPx) {
+                        haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                        swipe(total > 0)
+                    }
+                    scope.launch { offset.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.6f)) }
+                }
+            }
+            .combinedClickable(role = Role.Button, onClickLabel = text, onLongClick = onLongClick, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        val pull = offset.value
+        val armed = kotlin.math.abs(pull) > triggerPx * 0.6f
+        Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            // ‹ = swipe right to go up, › = swipe left to go back down.
+            Text("‹", color = tint.copy(alpha = if (!canUp) 0f else if (armed && pull > 0) 1f else 0.45f), style = MaterialTheme.typography.titleLarge)
+            Column(
+                Modifier.weight(1f).graphicsLayer { translationX = pull },
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                if (showIcon) Icon(androidx.compose.material.icons.Icons.Outlined.Folder, if (showText) null else text, Modifier.size(if (showText) 20.dp else 24.dp), tint = tint)
+                if (showText) Text(
+                    text, maxLines = 1, overflow = TextOverflow.Ellipsis, color = tint,
+                    style = if (showIcon) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(horizontal = 2.dp, vertical = if (showIcon) 2.dp else 0.dp),
+                )
+            }
+            Text("›", color = tint.copy(alpha = if (!canDown) 0f else if (armed && pull < 0) 1f else 0.45f), style = MaterialTheme.typography.titleLarge)
+        }
+    }
+}

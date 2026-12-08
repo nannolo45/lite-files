@@ -331,20 +331,47 @@ fun ArchiveDialog(file: File, onDismiss: () -> Unit, onExtract: (Boolean) -> Uni
     SwissDialog(file.name, onDismiss, null) {
         Column {
             Caption(stringResource(R.string.archive_size, formatSize(file.length())))
+            Gap(12.dp)
+            // Three clearly different blocks: the usual choice filled with the accent, the other extract outlined, the hand-off plain.
+            ArchiveOption(
+                androidx.compose.material.icons.Icons.Outlined.CreateNewFolder,
+                stringResource(R.string.extract_to, file.nameWithoutExtension), stringResource(R.string.extract_to_sub), style = 0,
+            ) { onExtract(true) }
             Gap(8.dp)
-            Rule()
-            ArchiveOption(stringResource(R.string.extract_to, file.nameWithoutExtension)) { onExtract(true) }
-            ArchiveOption(stringResource(R.string.extract_here)) { onExtract(false) }
-            ArchiveOption(stringResource(R.string.open_other_app)) { onOpenWith() }
+            ArchiveOption(
+                androidx.compose.material.icons.Icons.Outlined.Unarchive,
+                stringResource(R.string.extract_here), stringResource(R.string.extract_here_sub), style = 1,
+            ) { onExtract(false) }
+            Gap(8.dp)
+            ArchiveOption(
+                androidx.compose.material.icons.Icons.Outlined.OpenInNew,
+                stringResource(R.string.open_other_app), stringResource(R.string.open_other_sub), style = 2,
+            ) { onOpenWith() }
         }
     }
 }
 
+/** style 0 = accent block, 1 = outlined, 2 = plain. */
 @Composable
-private fun ArchiveOption(label: String, onClick: () -> Unit) {
-    Column {
-        Text(label, Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 16.dp), style = MaterialTheme.typography.titleSmall)
-        Hairline()
+private fun ArchiveOption(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, sub: String, style: Int, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val bg = if (style == 0) scheme.primary else androidx.compose.ui.graphics.Color.Transparent
+    val fg = if (style == 0) scheme.onPrimary else scheme.onBackground
+    val subFg = if (style == 0) scheme.onPrimary.copy(alpha = 0.8f) else scheme.onSurfaceVariant
+    Row(
+        Modifier.fillMaxWidth()
+            .then(if (style == 1) Modifier.border(2.dp, scheme.onBackground) else Modifier)
+            .background(bg)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        androidx.compose.material3.Icon(icon, null, Modifier.size(26.dp), tint = fg)
+        HSpace(14.dp)
+        Column(Modifier.weight(1f)) {
+            Text(label, color = fg, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(sub, color = subFg, style = MaterialTheme.typography.bodySmall)
+        }
     }
 }
 

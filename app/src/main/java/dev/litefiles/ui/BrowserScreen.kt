@@ -108,6 +108,7 @@ import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.SdCard
 import dev.litefiles.data.GestureAction
 import dev.litefiles.data.GestureTrigger
+import dev.litefiles.data.gestureKey
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -131,6 +132,7 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Search
 import dev.litefiles.data.FileOps
 import dev.litefiles.data.Settings
 import dev.litefiles.data.SortRule
@@ -174,22 +176,31 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
     val haptics = LocalHapticFeedback.current
     // Gestures are off while selecting (including right after a long-press) and while rearranging Home.
     val homeEditing = remember { mutableStateOf(false) }
+    fun startSearch() {
+        vm.searchReturnsHome = state.home
+        if (state.home || state.virtual != null) vm.open(root ?: state.roots.firstOrNull()?.dir ?: Environment.getExternalStorageDirectory())
+        vm.setSearchActive(true)
+    }
     fun runGesture(t: GestureTrigger) {
         if (vm.state.value.selection.isNotEmpty() || homeEditing.value) return
         // Home has its own set; long-press Browse is the same everywhere.
-        val map = if (state.home && t != GestureTrigger.BROWSE_LONG_PRESS) settings.homeGestures else settings.gestures
+        val map = if (state.home && !t.onBrowseTab) settings.homeGestures else settings.gestures
         val a = map[t] ?: GestureAction.NONE
         if (a == GestureAction.NONE) return
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         val inList = !state.home
         when (a) {
             GestureAction.NONE -> Unit
-            GestureAction.SEARCH -> {
-                vm.searchReturnsHome = state.home
-                if (state.home || state.virtual != null) vm.open(state.roots.firstOrNull()?.dir ?: Environment.getExternalStorageDirectory())
-                vm.setSearchActive(true)
-            }
+            GestureAction.SEARCH -> startSearch()
             GestureAction.UP -> if (state.virtual != null) vm.closeVirtual() else if (!state.home) vm.up()
+            GestureAction.DOWN -> if (state.virtual == null && !state.home) vm.down()
+            GestureAction.OPEN_PATH -> settings.gestureTargets[gestureKey(t, state.home)]?.let { File(it) }?.let { f ->
+                when {
+                    f.isDirectory -> vm.open(f)
+                    f.isFile -> activity.openFile(f)
+                    else -> android.widget.Toast.makeText(activity, R.string.target_missing, android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
             GestureAction.HOME -> vm.goHome()
             GestureAction.NEW_FOLDER -> if (inList && state.virtual == null) dialog = DialogState.NewFolder
             GestureAction.SORT -> if (inList) dialog = DialogState.Sort
@@ -273,12 +284,12 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
         SelAction.DIVIDER -> false
         else -> true
     }
-    fun perform(a: SelAction) {
-        val files = vm.selectedFiles()
+    // Runs on the selection, or on one swiped file.
+    fun perform(a: SelAction, files: List<File> = vm.selectedFiles()) {
         when (a) {
             SelAction.COPY_TO -> dialog = DialogState.Transfer(files, move = false)
             SelAction.MOVE_TO -> dialog = DialogState.Transfer(files, move = true)
-            SelAction.FAVORITE -> { vm.setFavorites(files, add = !allFavorite); vm.clearSelection() }
+            SelAction.FAVORITE -> { vm.setFavorites(files, add = !files.all { it.absolutePath in settings.bookmarks }); vm.clearSelection() }
             SelAction.SHARE -> activity.share(files)
             SelAction.DELETE -> if (settings.confirmDelete) dialog = DialogState.Delete(files) else vm.delete(files)
             SelAction.ZIP -> dialog = DialogState.Zip(files)
@@ -366,11 +377,8 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                             settings = settings,
                             bookmarked = state.dir.absolutePath in settings.bookmarks,
                             onMenu = { scope.launch { drawerState.open() } },
-                            onSearch = {
-                                vm.searchReturnsHome = state.home
-                                if (!browsing) vm.open(root ?: state.roots.firstOrNull()?.dir ?: Environment.getExternalStorageDirectory())
-                                vm.setSearchActive(true)
-                            },
+                            onSettings = onOpenSettings,
+                            onSearch = ::startSearch,
                             onNewFolder = { dialog = DialogState.NewFolder },
                             onNewFile = { dialog = DialogState.NewFile },
                             onToggleHidden = { vm.updateSettings { it.copy(showHidden = !it.showHidden) } },
@@ -455,11 +463,25 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                             }
                         if (!vm.pickMode) BlackBar {
                             BarCell(stringResource(R.string.nav_home), Icons.Outlined.Home, selected = state.home, onClick = vm::goHome)
-                            BarCell(
-                                stringResource(R.string.nav_browse), Icons.Outlined.Folder, selected = !state.home,
+                            // Browse shows the open folder's name; swipe it to walk up and back down the tree.
+                            val inFolder = browsing && !state.searchActive
+                            BrowseCell(
+                                text = if (inFolder) title else stringResource(R.string.nav_browse),
+                                selected = !state.home && !state.searchActive,
+                                canUp = inFolder && settings.gestures[GestureTrigger.BROWSE_SWIPE_RIGHT] == GestureAction.UP && state.dir.parentFile != null && root?.absolutePath != state.dir.absolutePath,
+                                canDown = inFolder && settings.gestures[GestureTrigger.BROWSE_SWIPE_LEFT] == GestureAction.DOWN && vm.downTarget() != null,
+                                sensitivity = settings.gestureSensitivity,
+                                onSwipe = { right -> runGesture(if (right) GestureTrigger.BROWSE_SWIPE_RIGHT else GestureTrigger.BROWSE_SWIPE_LEFT) },
                                 onLongClick = if (settings.gestures[GestureTrigger.BROWSE_LONG_PRESS] != GestureAction.NONE) ({ runGesture(GestureTrigger.BROWSE_LONG_PRESS) }) else null,
-                            ) { if (inVirtual || state.home) vm.browse() }
-                            BarCell(stringResource(R.string.nav_settings), Icons.Outlined.Settings, onClick = onOpenSettings)
+                            ) {
+                                if (inVirtual || state.home || state.searchActive) {
+                                    if (state.searchActive) vm.setSearchActive(false)
+                                    if (inVirtual || state.home) vm.browse()
+                                } else runGesture(GestureTrigger.BROWSE_TAP)
+                            }
+                            BarCell(stringResource(R.string.search), Icons.Outlined.Search, selected = state.searchActive) {
+                                if (state.searchActive) vm.setSearchActive(false) else startSearch()
+                            }
                         }
                     }
                     }
@@ -500,7 +522,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                         style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    else -> FileList(vm, state, items, settings, sortChain, ::onItemClick)
+                    else -> FileList(vm, state, items, settings, sortChain, ::onItemClick) { item, a -> perform(a, listOf(item.file)) }
                 }
             }
         }
@@ -567,7 +589,10 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
 }
 
 @Composable
-private fun FileList(vm: BrowserViewModel, state: UiState, items: List<FileItem>, settings: Settings, sortChain: List<SortRule>, onClick: (FileItem) -> Unit) {
+private fun FileList(
+    vm: BrowserViewModel, state: UiState, items: List<FileItem>, settings: Settings, sortChain: List<SortRule>,
+    onClick: (FileItem) -> Unit, onSwipe: (FileItem, SelAction) -> Unit,
+) {
     val path = when (val v = state.virtual) {
         is Virtual.Cat -> "#cat:${v.category}"
         Virtual.TrashBin -> "#trash"
@@ -681,6 +706,14 @@ private fun FileList(vm: BrowserViewModel, state: UiState, items: List<FileItem>
             LazyColumn(Modifier.fillMaxSize().then(listDrag), list, contentPadding = PaddingValues(bottom = 120.dp)) {
                 items(items, key = { it.path }) { item ->
                   Box(if (motion) Modifier.animateItem(fadeInSpec = tween(ms), placementSpec = tween(ms), fadeOutSpec = tween(ms / 2)) else Modifier) {
+                    // Swipe a row for an action; off while selecting (sideways drags select then) and in Trash.
+                    val swipeOn = settings.fileSwipe && state.selection.isEmpty() && state.virtual != Virtual.TrashBin && !vm.pickMode
+                    SwipeToAct(
+                        left = settings.fileSwipeLeft?.takeIf { swipeOn && it.fits(item.isDir) },
+                        right = settings.fileSwipeRight?.takeIf { swipeOn && it.fits(item.isDir) },
+                        sensitivity = settings.fileSwipeSensitivity,
+                        onAct = { a -> onSwipe(item, a) },
+                    ) {
                     FileRow(
                         item = item,
                         selected = item.path in state.selection,
@@ -690,6 +723,7 @@ private fun FileList(vm: BrowserViewModel, state: UiState, items: List<FileItem>
                         onClick = { onClick(item) },
                         onLongClick = { startDragSelect(item) },
                     )
+                    }
                   }
                 }
             }
@@ -730,6 +764,7 @@ private fun MainHeader(
     settings: Settings,
     bookmarked: Boolean,
     onMenu: () -> Unit,
+    onSettings: () -> Unit,
     onSearch: () -> Unit,
     onNewFolder: () -> Unit,
     onNewFile: () -> Unit,
@@ -744,7 +779,9 @@ private fun MainHeader(
     Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         SquareIcon(Icons.Filled.Menu, stringResource(R.string.menu), onClick = onMenu)
         Spacer(Modifier.weight(1f))
-        SquareIcon(Icons.Filled.Search, stringResource(R.string.search), onClick = onSearch)
+        // Search sits in the bottom bar; pick mode has no bottom bar, so it keeps Search up here.
+        if (pickMode) SquareIcon(Icons.Filled.Search, stringResource(R.string.search), onClick = onSearch)
+        else SquareIcon(Icons.Outlined.Settings, stringResource(R.string.nav_settings), onClick = onSettings)
         if (browsing && !pickMode) Box {
             SquareIcon(Icons.Filled.Add, stringResource(R.string.new_item)) { newMenu = true }
             DropdownMenu(expanded = newMenu, onDismissRequest = { newMenu = false }, shape = RectangleShape) {
