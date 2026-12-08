@@ -1,5 +1,7 @@
 # PFM tutorial
 
+*[Leggi in italiano](TUTORIAL.it.md)*
+
 PFM (Plain Files Manager) is a fast, plain file manager for Android 8.0 and newer. It has no ads, no trackers and no internet permission. This page walks through everything it can do.
 
 - [Install and first start](#install-and-first-start)
@@ -70,7 +72,8 @@ Categories, Recent files and Trash have the same SORT and VIEW options, and each
 ## Selecting files
 
 - **Long-press** a file or folder to select it. Keep your finger down and **slide over other items** to select them too. The list scrolls when you reach the edge.
-- Tap more items to add or remove them. The select-all button selects everything.
+- While selecting, tap items to add or remove them, or slide sideways across a row (or down the icon column) to start another sweep. Each sweep adds to what is already selected, so you can leave gaps.
+- The select-all button selects everything.
 - The bottom bar shows the main actions: **Copy to, Move to, Favorite, Share, Delete**. The rest (Zip, Cut, Copy, Rename, Open with, Color, Info) are in **⋮**.
 - You can choose which actions go in the bar and in which order: **Settings > Selection actions**. Drag ≡ to move an action above or below the line.
 

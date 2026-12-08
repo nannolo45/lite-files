@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -75,6 +76,7 @@ import dev.litefiles.data.ThemeMode
 import dev.litefiles.ui.theme.AccentChoices
 
 const val TUTORIAL_URL = "https://github.com/nannolo45/lite-files/blob/main/docs/TUTORIAL.md"
+const val TUTORIAL_URL_IT = "https://github.com/nannolo45/lite-files/blob/main/docs/TUTORIAL.it.md"
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -87,7 +89,7 @@ fun SettingsScreen(
 ) {
     val ctx = LocalContext.current
     val version = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: ""
-    Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState())) {
         Row(Modifier.padding(start = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             SquareIcon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), onClick = onBack)
         }
@@ -306,9 +308,11 @@ fun SettingsScreen(
             )
             Hairline()
             // Opens in the browser: PFM itself has no internet permission.
+            // The guide matches the language PFM is showing (Italian strings -> Italian guide).
+            val tutorialUrl = if (androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "it") TUTORIAL_URL_IT else TUTORIAL_URL
             ListRow(stringResource(R.string.tutorial), stringResource(R.string.tutorial_sub), onClick = {
                 runCatching {
-                    ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(TUTORIAL_URL)))
+                    ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(tutorialUrl)))
                 }
             }) { Text("→", style = MaterialTheme.typography.titleLarge) }
         }

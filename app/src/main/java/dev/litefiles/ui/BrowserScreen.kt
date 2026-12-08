@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -612,9 +613,11 @@ private fun FileList(vm: BrowserViewModel, state: UiState, items: List<FileItem>
                           val d = ch.position - down.position
                           val slop = viewConfiguration.touchSlop
                           // While selecting: a sideways drag anywhere, or any drag that starts on the icon column, selects.
-                          val onIcons = !settings.gridView && down.position.x < 76.dp.toPx()
-                          val sideways = abs(d.x) > slop && abs(d.x) > abs(d.y) * 1.5f
-                          val moved = abs(d.x) > slop || abs(d.y) > slop
+                          // Deliberate movement only: well past the touch slop, and clearly sideways for a sideways start.
+                          val start = 24.dp.toPx()
+                          val onIcons = !settings.gridView && down.position.x < 72.dp.toPx()
+                          val sideways = abs(d.x) > start && abs(d.x) > abs(d.y) * 2.5f
+                          val moved = abs(d.y) > start && abs(d.y) > abs(d.x) * 2f
                           if ((sideways || (onIcons && moved)) && startIdx != null && vm.state.value.selection.isNotEmpty()) {
                               val list = currentItems
                               if (startIdx in list.indices) {
@@ -622,7 +625,7 @@ private fun FileList(vm: BrowserViewModel, state: UiState, items: List<FileItem>
                                   active = startIdx
                               }
                               undecided = false
-                          } else if (abs(d.y) > slop || abs(d.x) > slop) undecided = false
+                          } else if (abs(d.y) > start || abs(d.x) > start || (!onIcons && abs(d.y) > slop)) undecided = false
                       }
                       val a = active ?: continue
                       ch.consume()
@@ -901,7 +904,7 @@ private fun DrawerContent(
         Triple(R.string.quick_movies, File(ext, Environment.DIRECTORY_MOVIES), Icons.Outlined.Movie to Icons.Filled.Movie),
     ).filter { it.second.isDirectory }
     ModalDrawerSheet(drawerShape = RectangleShape, drawerContainerColor = MaterialTheme.colorScheme.background) {
-        Column(Modifier.statusBarsPadding().verticalScroll(rememberScrollState())) {
+        Column(Modifier.statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState())) {
             Text(stringResource(R.string.app_name), Modifier.padding(20.dp), style = MaterialTheme.typography.headlineMedium)
             Rule()
             Caption(stringResource(R.string.section_storage), Modifier.padding(start = 20.dp, top = 16.dp, bottom = 4.dp))

@@ -1,6 +1,6 @@
 # PFM (Plain Files Manager)
 
-**[Read the tutorial](docs/TUTORIAL.md)**
+**[Read the tutorial](docs/TUTORIAL.md)** · **[Leggi la guida in italiano](docs/TUTORIAL.it.md)**
 
 A fast, lightweight, customizable file manager for Android (8.0+), built with Kotlin and Jetpack Compose.
 
