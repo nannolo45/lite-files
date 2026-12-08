@@ -2,6 +2,9 @@ package dev.litefiles.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.material.icons.outlined.Unarchive
+import androidx.compose.material.icons.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.foundation.layout.Arrangement
