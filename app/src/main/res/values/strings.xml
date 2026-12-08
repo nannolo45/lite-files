@@ -333,6 +333,12 @@
     <string name="ga_browse">Browse</string>
     <string name="ga_next_tab">Next tab (Home → Browse → Search)</string>
     <string name="ga_prev_tab">Previous tab</string>
+    <string name="gb_title">Going back</string>
+    <string name="gb_sub">When a gesture opens something (Settings, Search, the side menu, another tab or folder), which gesture takes you back.</string>
+    <string name="gb_same">Same gesture</string>
+    <string name="gb_opposite">Opposite</string>
+    <string name="gb_both">Either</string>
+    <string name="gb_off">Off</string>
     <plurals name="items">
         <item quantity="one">%d item</item>
         <item quantity="other">%d items</item>

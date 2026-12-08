@@ -78,8 +78,15 @@ fun App(vm: BrowserViewModel, activity: MainActivity) {
                 !granted -> PermissionScreen(activity) { granted = activity.hasStoragePermission() }
                 showSettings -> {
                     BackHandler { showSettings = false; settingsBy = null }
-                    Box(Modifier.enterOnChange(Unit).then(settingsBy?.let { closeGesture(it, settings.gestureSensitivity) { showSettings = false; settingsBy = null } } ?: Modifier)) {
-                        SettingsScreen(settings, vm::updateSettings, activity::requestDefault, activity::applyLanguage, vm.state.value.dir.absolutePath) { showSettings = false; settingsBy = null }
+                    val scroll = androidx.compose.foundation.rememberScrollState()
+                    val back = settingsBy?.let { backTriggers(it, settings.gestureBack) }.orEmpty()
+                    val closeOnSwipe = Modifier.quickSwipes(
+                        settings.gestureSensitivity, enabled = back.isNotEmpty(),
+                        // Up only from the end of the page, down only from the top, so normal scrolling never closes it.
+                        startOk = { d -> when (d) { SwipeDir.UP -> scroll.value >= scroll.maxValue; SwipeDir.DOWN -> scroll.value == 0; else -> true } },
+                    ) { d -> if (d.triggers().any { it in back }) { showSettings = false; settingsBy = null } }
+                    Box(Modifier.enterOnChange(Unit).then(closeOnSwipe).then(if (back.isNotEmpty()) closeGesture(back, settings.gestureSensitivity) { showSettings = false; settingsBy = null } else Modifier)) {
+                        SettingsScreen(settings, vm::updateSettings, activity::requestDefault, activity::applyLanguage, vm.state.value.dir.absolutePath, scroll) { showSettings = false; settingsBy = null }
                     }
                 }
                 else -> BrowserScreen(vm, activity, settings, onOpenSettings = { t -> settingsBy = t; showSettings = true })
@@ -112,11 +119,10 @@ private fun PermissionScreen(activity: MainActivity, onResult: () -> Unit) {
  * past the top or the end of the page; sideways ones as a quick, straight swipe away from the screen edges.
  */
 @Composable
-private fun closeGesture(t: dev.litefiles.data.GestureTrigger, sens: dev.litefiles.data.GestureSensitivity, onClose: () -> Unit): Modifier {
+private fun closeGesture(wanted: Set<dev.litefiles.data.GestureTrigger>, sens: dev.litefiles.data.GestureSensitivity, onClose: () -> Unit): Modifier {
     val close by androidx.compose.runtime.rememberUpdatedState(onClose)
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val wanted = setOf(t, t.opposite())
-    val pull = remember(t, sens) {
+    val pull = remember(wanted, sens) {
         object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
             var pulled = 0f
             var fired = false
@@ -136,29 +142,5 @@ private fun closeGesture(t: dev.litefiles.data.GestureTrigger, sens: dev.litefil
             override suspend fun onPreFling(available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity { pulled = 0f; fired = false; return androidx.compose.ui.unit.Velocity.Zero }
         }
     }
-    return Modifier.nestedScroll(pull).pointerInput(t, sens) {
-        awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false)
-            val edge = 32.dp.toPx()
-            if (down.position.x < edge || down.position.x > size.width - edge) return@awaitEachGesture
-            var last = down.position
-            var lastTime = down.uptimeMillis
-            while (true) {
-                val ev = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
-                val c = ev.changes.firstOrNull { it.id == down.id } ?: break
-                last = c.position; lastTime = c.uptimeMillis
-                if (!c.pressed) break
-            }
-            if (lastTime - down.uptimeMillis > 600) return@awaitEachGesture
-            val d = last - down.position
-            if (kotlin.math.abs(d.x) > sens.swipeDp.dp.toPx() && kotlin.math.abs(d.x) > kotlin.math.abs(d.y) * sens.straightness) {
-                val right = d.x > 0
-                val hit = setOf(
-                    if (right) dev.litefiles.data.GestureTrigger.TITLE_SWIPE_RIGHT else dev.litefiles.data.GestureTrigger.TITLE_SWIPE_LEFT,
-                    if (right) dev.litefiles.data.GestureTrigger.BROWSE_SWIPE_RIGHT else dev.litefiles.data.GestureTrigger.BROWSE_SWIPE_LEFT,
-                )
-                if (hit.any { it in wanted }) close()
-            }
-        }
-    }
+    return Modifier.nestedScroll(pull)
 }

@@ -332,6 +332,12 @@
     <string name="ga_browse">Sfoglia</string>
     <string name="ga_next_tab">Scheda successiva (Home → Sfoglia → Cerca)</string>
     <string name="ga_prev_tab">Scheda precedente</string>
+    <string name="gb_title">Tornare indietro</string>
+    <string name="gb_sub">Quando un gesto apre qualcosa (Impostazioni, Cerca, il menu laterale, un\'altra scheda o cartella), quale gesto ti riporta indietro.</string>
+    <string name="gb_same">Stesso gesto</string>
+    <string name="gb_opposite">Opposto</string>
+    <string name="gb_both">Entrambi</string>
+    <string name="gb_off">No</string>
     <plurals name="items">
         <item quantity="one">%d elemento</item>
         <item quantity="other">%d elementi</item>

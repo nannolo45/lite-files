@@ -76,6 +76,14 @@ enum class GestureSensitivity(
     HIGH(R.string.sens_high, 80, 1.5f, 100, 14, 1.8f),
 }
 
+/** After a gesture takes you somewhere, which gesture takes you back. */
+enum class GestureBack(@StringRes val label: Int) {
+    SAME(R.string.gb_same),
+    OPPOSITE(R.string.gb_opposite),
+    BOTH(R.string.gb_both),
+    OFF(R.string.gb_off),
+}
+
 /** What a gesture does. onHome: whether it makes sense on the Home screen. */
 enum class GestureAction(@StringRes val label: Int, val onHome: Boolean = true) {
     NONE(R.string.ga_none),
@@ -203,6 +211,7 @@ data class Settings(
     val gestureSensitivity: GestureSensitivity = GestureSensitivity.MEDIUM,
     val homeGestures: Map<GestureTrigger, GestureAction> = DefaultHomeGestures,
     val homeGestureSensitivity: GestureSensitivity = GestureSensitivity.MEDIUM,
+    val gestureBack: GestureBack = GestureBack.OPPOSITE,
     /** Swipes on the Browse tab. */
     val browseSensitivity: GestureSensitivity = GestureSensitivity.MEDIUM,
     /** Swipe-to-select after a long-press (and sideways sweeps while selecting). */
@@ -297,6 +306,7 @@ class SettingsStore private constructor(context: Context) {
             dragSelect = prefs.getBoolean("dragSelect", d.dragSelect),
             fileSwipe = prefs.getBoolean("fileSwipe", d.fileSwipe),
             homeGestureSensitivity = enumOr(prefs.getString("homeGestureSensitivity", null), d.homeGestureSensitivity),
+            gestureBack = enumOr(prefs.getString("gestureBack", null), d.gestureBack),
             browseSensitivity = enumOr(prefs.getString("browseSensitivity", null), d.browseSensitivity),
             gestureTargets = prefs.getString("gestureTargets", null).orEmpty().lines().mapNotNull { l ->
                 val k = l.substringBefore('\t', ""); val v = l.substringAfter('\t', "")
@@ -353,6 +363,7 @@ class SettingsStore private constructor(context: Context) {
             .putBoolean("dragSelect", s.dragSelect)
             .putBoolean("fileSwipe", s.fileSwipe)
             .putString("homeGestureSensitivity", s.homeGestureSensitivity.name)
+            .putString("gestureBack", s.gestureBack.name)
             .putString("browseSensitivity", s.browseSensitivity.name)
             .putString("gestureTargets", s.gestureTargets.entries.joinToString("\n") { "${it.key}\t${it.value}" })
             .putString("fileSwipeLeft", s.fileSwipeLeft?.name ?: "NONE")

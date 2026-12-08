@@ -60,6 +60,7 @@ import androidx.compose.material.icons.outlined.AdsClick
 import dev.litefiles.data.GestureAction
 import dev.litefiles.data.GestureTrigger
 import dev.litefiles.data.GestureSensitivity
+import dev.litefiles.data.GestureBack
 import dev.litefiles.data.DefaultGestures
 import dev.litefiles.data.DefaultHomeGestures
 import dev.litefiles.data.gestureKey
@@ -98,11 +99,12 @@ fun SettingsScreen(
     onSetDefault: () -> Unit,
     onLanguage: (String) -> Unit,
     currentDir: String,
+    scroll: androidx.compose.foundation.ScrollState,
     onBack: () -> Unit,
 ) {
     val ctx = LocalContext.current
     val version = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: ""
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState())) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(scroll)) {
         Row(Modifier.padding(start = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             SquareIcon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), onClick = onBack)
         }
@@ -227,6 +229,12 @@ fun SettingsScreen(
             // Four tabs: Home, folders and lists, the Browse tab, swiping a file. Each has its own sensitivity.
             var tab by remember { mutableStateOf(1) }
             val onHome = tab == 0
+            Choice(stringResource(R.string.gb_title), GestureBack.entries.map { it to it.label }, s.gestureBack) { v -> update { it.copy(gestureBack = v) } }
+            Text(
+                stringResource(R.string.gb_sub), Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Hairline()
             // Shown as Home, Folders, Files, Browse tab (the indices stay 0 home, 1 folders, 2 browse, 3 files).
             GestureTabs(
                 listOf(0 to R.string.gt_home, 1 to R.string.gt_lists, 3 to R.string.gt_file, 2 to R.string.gt_browse).map { (i, r) -> i to stringResource(r) },

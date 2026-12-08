@@ -186,6 +186,8 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
     // A gesture that took you somewhere (Search, Trash, Home, a folder): the same or the opposite gesture takes you back.
     class Jump(val trigger: GestureTrigger, val stillThere: () -> Boolean, val undo: () -> Unit)
     val lastJump = remember { mutableStateOf<Jump?>(null) }
+    // The gesture that opened the side menu, if any: the going-back gesture closes it.
+    val menuBy = remember { mutableStateOf<GestureTrigger?>(null) }
     fun restoreTo(home: Boolean, dir: File, v: Virtual?) = when {
         home -> vm.goHome()
         v is Virtual.Cat -> vm.openCategory(v.category)
@@ -206,7 +208,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
     fun runGesture(t: GestureTrigger) {
         if (vm.state.value.selection.isNotEmpty() || homeEditing.value) return
         lastJump.value?.let { j ->
-            if ((t == j.trigger || j.trigger.opposite() == t) && j.stillThere()) {
+            if (t in backTriggers(j.trigger, settings.gestureBack) && j.stillThere()) {
                 lastJump.value = null
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                 j.undo()
@@ -246,7 +248,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
             GestureAction.SELECT_ALL -> if (inList) vm.selectAll()
             GestureAction.TRASH -> vm.openTrash()
             GestureAction.FAVORITE -> dialog = DialogState.Favorites
-            GestureAction.MENU -> scope.launch { drawerState.open() }
+            GestureAction.MENU -> { menuBy.value = t; scope.launch { drawerState.open() } }
             GestureAction.SETTINGS -> onOpenSettings(t)
         }
         // Remember where we came from when this gesture moved us somewhere else.
@@ -398,7 +400,12 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
         null -> if (atTop) rootLabel ?: "/" else state.dir.name.ifEmpty { "/" }
     }
 
+    LaunchedEffect(drawerState.isOpen) { if (!drawerState.isOpen) menuBy.value = null }
+    val menuBack = menuBy.value?.let { backTriggers(it, settings.gestureBack) }.orEmpty()
     ModalNavigationDrawer(
+        modifier = Modifier.quickSwipes(settings.gestureSensitivity, enabled = drawerState.isOpen && menuBack.isNotEmpty()) { dir ->
+            if (dir.triggers().any { it in menuBack }) scope.launch { drawerState.close() }
+        },
         drawerState = drawerState,
         // The drawer's own edge swipe is off: opening it is a mappable gesture, so it never fights "swipe right".
         gesturesEnabled = drawerState.isOpen,
