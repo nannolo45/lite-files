@@ -215,7 +215,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
         }
     }
     val density = LocalDensity.current
-    val sens = settings.gestureSensitivity
+    val sens = if (state.home) settings.homeGestureSensitivity else settings.gestureSensitivity
     val pullConnection = remember(settings.gestures, settings.homeGestures, sens, state.home, state.virtual, state.dir) {
         object : NestedScrollConnection {
             var pulled = 0f
@@ -470,7 +470,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                                 selected = !state.home && !state.searchActive,
                                 canUp = inFolder && settings.gestures[GestureTrigger.BROWSE_SWIPE_RIGHT] == GestureAction.UP && state.dir.parentFile != null && root?.absolutePath != state.dir.absolutePath,
                                 canDown = inFolder && settings.gestures[GestureTrigger.BROWSE_SWIPE_LEFT] == GestureAction.DOWN && vm.downTarget() != null,
-                                sensitivity = settings.gestureSensitivity,
+                                sensitivity = settings.browseSensitivity,
                                 onSwipe = { right -> runGesture(if (right) GestureTrigger.BROWSE_SWIPE_RIGHT else GestureTrigger.BROWSE_SWIPE_LEFT) },
                                 onLongClick = if (settings.gestures[GestureTrigger.BROWSE_LONG_PRESS] != GestureAction.NONE) ({ runGesture(GestureTrigger.BROWSE_LONG_PRESS) }) else null,
                             ) {

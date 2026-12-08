@@ -38,6 +38,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.MutableState
@@ -214,20 +217,34 @@ fun SettingsScreen(
                 stringResource(R.string.gestures_hint), Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Choice(
-                stringResource(R.string.sensitivity),
-                GestureSensitivity.entries.map { it to it.label },
-                s.gestureSensitivity,
-            ) { v -> update { it.copy(gestureSensitivity = v) } }
-            Hairline()
-            // Home and the other screens (folders, categories, Recent, Trash) each have their own gestures.
-            var onHome by remember { mutableStateOf(false) }
-            Choice(
-                stringResource(R.string.g_where),
-                listOf(true to R.string.g_where_home, false to R.string.g_where_lists),
-                onHome,
-            ) { v -> onHome = v }
-            Hairline()
+            // Four tabs: Home, folders and lists, the Browse tab, swiping a file. Each has its own sensitivity.
+            var tab by remember { mutableStateOf(1) }
+            val onHome = tab == 0
+            GestureTabs(
+                listOf(R.string.gt_home, R.string.gt_lists, R.string.gt_browse, R.string.gt_file).map { stringResource(it) },
+                tab,
+            ) { tab = it }
+            Text(
+                stringResource(listOf(R.string.gt_home_sub, R.string.gt_lists_sub, R.string.gt_browse_sub, R.string.gt_file_sub)[tab]),
+                Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            val sensNow = when (tab) { 0 -> s.homeGestureSensitivity; 1 -> s.gestureSensitivity; 2 -> s.browseSensitivity; else -> s.fileSwipeSensitivity }
+            @Composable
+            fun SensitivityChoice() {
+                Choice(stringResource(R.string.sensitivity), GestureSensitivity.entries.map { it to it.label }, sensNow) { v ->
+                    update {
+                        when (tab) {
+                            0 -> it.copy(homeGestureSensitivity = v)
+                            1 -> it.copy(gestureSensitivity = v)
+                            2 -> it.copy(browseSensitivity = v)
+                            else -> it.copy(fileSwipeSensitivity = v)
+                        }
+                    }
+                }
+                Hairline()
+            }
+            if (tab != 3) SensitivityChoice()
             // "Open a folder or file" asks for its target right away.
             var pickTarget by remember { mutableStateOf<Pair<GestureTrigger, Boolean>?>(null) }
             @Composable
@@ -260,9 +277,8 @@ fun SettingsScreen(
                 }
                 Hairline()
             }
-            GestureTrigger.entries.filter { !it.onBrowseTab }.forEach { t -> GestureRow(t, onHome) }
-            Caption(stringResource(R.string.g_browse_tab), Modifier.padding(start = 20.dp, top = 12.dp, bottom = 4.dp), color = MaterialTheme.colorScheme.primary)
-            GestureTrigger.entries.filter { it.onBrowseTab }.forEach { t -> GestureRow(t, false) }
+            if (tab < 2) GestureTrigger.entries.filter { !it.onBrowseTab }.forEach { t -> GestureRow(t, onHome) }
+            if (tab == 2) GestureTrigger.entries.filter { it.onBrowseTab }.forEach { t -> GestureRow(t, false) }
             pickTarget?.let { (t, home) ->
                 GestureTargetDialog(
                     initial = s.gestureTargets[gestureKey(t, home)] ?: currentDir,
@@ -275,9 +291,8 @@ fun SettingsScreen(
                 }
             }
             // Swipe a file in a list.
-            Caption(stringResource(R.string.fs_title), Modifier.padding(start = 20.dp, top = 12.dp, bottom = 4.dp), color = MaterialTheme.colorScheme.primary)
-            Toggle(stringResource(R.string.fs_on), stringResource(R.string.fs_on_sub), s.fileSwipe) { v -> update { it.copy(fileSwipe = v) } }
-            if (s.fileSwipe) {
+            if (tab == 3) Toggle(stringResource(R.string.fs_on), stringResource(R.string.fs_on_sub), s.fileSwipe) { v -> update { it.copy(fileSwipe = v) } }
+            if (tab == 3 && s.fileSwipe) {
                 @Composable
                 fun SwipeRow(title: String, current: dev.litefiles.data.SelAction?, set: (dev.litefiles.data.SelAction?) -> Unit) {
                     var menu by remember { mutableStateOf(false) }
@@ -303,18 +318,15 @@ fun SettingsScreen(
                 }
                 SwipeRow(stringResource(R.string.fs_left), s.fileSwipeLeft) { a -> update { it.copy(fileSwipeLeft = a) } }
                 SwipeRow(stringResource(R.string.fs_right), s.fileSwipeRight) { a -> update { it.copy(fileSwipeRight = a) } }
-                Choice(
-                    stringResource(R.string.sensitivity),
-                    GestureSensitivity.entries.map { it to it.label },
-                    s.fileSwipeSensitivity,
-                ) { v -> update { it.copy(fileSwipeSensitivity = v) } }
-                Hairline()
+                SensitivityChoice()
             }
+            Rule()
             TextAction(stringResource(R.string.reset), modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp)) {
                 update {
                     val d = Settings()
                     it.copy(
                         gestures = DefaultGestures, homeGestures = DefaultHomeGestures, fileSwipe = d.fileSwipe,
+                        gestureSensitivity = d.gestureSensitivity, homeGestureSensitivity = d.homeGestureSensitivity, browseSensitivity = d.browseSensitivity,
                         fileSwipeLeft = d.fileSwipeLeft, fileSwipeRight = d.fileSwipeRight, fileSwipeSensitivity = d.fileSwipeSensitivity,
                     )
                 }
@@ -488,6 +500,32 @@ private fun GestureTargetDialog(initial: String, currentDir: String, favorites: 
                 modifier = Modifier.fillMaxWidth(), isError = path.isNotBlank() && !valid,
                 supportingText = { Text(stringResource(R.string.target_path_hint), style = MaterialTheme.typography.bodySmall) },
             )
+        }
+    }
+}
+
+/** A row of square tabs: the chosen one is a filled accent block, the rest outlined. */
+@Composable
+private fun GestureTabs(labels: List<String>, selected: Int, onPick: (Int) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp).height(androidx.compose.foundation.layout.IntrinsicSize.Min)
+            .border(2.dp, scheme.onBackground),
+    ) {
+        labels.forEachIndexed { i, label ->
+            if (i > 0) Box(Modifier.width(2.dp).fillMaxHeight().background(scheme.onBackground))
+            Box(
+                Modifier.weight(1f).fillMaxHeight()
+                    .background(if (i == selected) scheme.primary else Color.Transparent)
+                    .clickable { onPick(i) }
+                    .padding(horizontal = 4.dp, vertical = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    label, color = if (i == selected) scheme.onPrimary else scheme.onBackground,
+                    style = MaterialTheme.typography.labelLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 2,
+                )
+            }
         }
     }
 }

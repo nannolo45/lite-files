@@ -314,6 +314,14 @@
     <string name="extract_to_sub">In una nuova cartella accanto allo zip</string>
     <string name="extract_here_sub">Direttamente in questa cartella</string>
     <string name="open_other_sub">Lascia lo zip a un\'altra app</string>
+    <string name="gt_home">Home</string>
+    <string name="gt_lists">Cartelle</string>
+    <string name="gt_browse">Scheda Sfoglia</string>
+    <string name="gt_file">Scorri file</string>
+    <string name="gt_home_sub">Gesti nella schermata Home.</string>
+    <string name="gt_lists_sub">Gesti nelle cartelle, nelle categorie, nei File recenti e nel Cestino.</string>
+    <string name="gt_browse_sub">Tocca, scorri o tieni premuta la scheda Sfoglia in basso. Uguale in ogni schermata.</string>
+    <string name="gt_file_sub">Scorri di lato un file o una cartella in un elenco per eseguire un\'azione.</string>
     <plurals name="items">
         <item quantity="one">%d elemento</item>
         <item quantity="other">%d elementi</item>

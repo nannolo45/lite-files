@@ -197,6 +197,9 @@ data class Settings(
     val gestures: Map<GestureTrigger, GestureAction> = DefaultGestures,
     val gestureSensitivity: GestureSensitivity = GestureSensitivity.MEDIUM,
     val homeGestures: Map<GestureTrigger, GestureAction> = DefaultHomeGestures,
+    val homeGestureSensitivity: GestureSensitivity = GestureSensitivity.MEDIUM,
+    /** Swipes on the Browse tab. */
+    val browseSensitivity: GestureSensitivity = GestureSensitivity.MEDIUM,
     /** Swipe-to-select after a long-press (and sideways sweeps while selecting). */
     val dragSelect: Boolean = true,
     val dragSelectSensitivity: GestureSensitivity = GestureSensitivity.MEDIUM,
@@ -281,6 +284,8 @@ class SettingsStore private constructor(context: Context) {
             homeGestures = d.homeGestures + parseGestures(prefs.getString("homeGestures", null)).filterValues { it.onHome },
             dragSelect = prefs.getBoolean("dragSelect", d.dragSelect),
             fileSwipe = prefs.getBoolean("fileSwipe", d.fileSwipe),
+            homeGestureSensitivity = enumOr(prefs.getString("homeGestureSensitivity", null), d.homeGestureSensitivity),
+            browseSensitivity = enumOr(prefs.getString("browseSensitivity", null), d.browseSensitivity),
             gestureTargets = prefs.getString("gestureTargets", null).orEmpty().lines().mapNotNull { l ->
                 val k = l.substringBefore('\t', ""); val v = l.substringAfter('\t', "")
                 if (k.isEmpty() || v.isEmpty()) null else k to v
@@ -334,6 +339,8 @@ class SettingsStore private constructor(context: Context) {
             .putString("homeGestures", s.homeGestures.entries.joinToString(",") { "${it.key.name}:${it.value.name}" })
             .putBoolean("dragSelect", s.dragSelect)
             .putBoolean("fileSwipe", s.fileSwipe)
+            .putString("homeGestureSensitivity", s.homeGestureSensitivity.name)
+            .putString("browseSensitivity", s.browseSensitivity.name)
             .putString("gestureTargets", s.gestureTargets.entries.joinToString("\n") { "${it.key}\t${it.value}" })
             .putString("fileSwipeLeft", s.fileSwipeLeft?.name ?: "NONE")
             .putString("fileSwipeRight", s.fileSwipeRight?.name ?: "NONE")

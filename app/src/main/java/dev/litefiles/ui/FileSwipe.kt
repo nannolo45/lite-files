@@ -5,7 +5,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -91,15 +90,23 @@ fun SwipeToAct(
                         // Leave the screen edges to the system Back gesture.
                         if (down.position.x < edge || down.position.x > size.width - edge) return@awaitEachGesture
                         var total = 0f
-                        val drag = awaitHorizontalTouchSlopOrCancellation(down.id) { c, over ->
+                        // Decide the direction as soon as the finger passes the touch slop: mostly sideways
+                        // claims the swipe right away (no long-press needed), anything else is left to scrolling.
+                        val slop = viewConfiguration.touchSlop
+                        var drag: androidx.compose.ui.input.pointer.PointerInputChange? = null
+                        while (drag == null) {
+                            val ev = awaitPointerEvent()
+                            val c = ev.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
+                            if (!c.pressed || c.isConsumed) return@awaitEachGesture
                             val d = c.position - down.position
-                            // Clearly sideways only, and only toward a side that has an action.
-                            if (abs(d.x) > abs(d.y) * sensitivity.selectRatio && ((over < 0 && left != null) || (over > 0 && right != null))) {
-                                c.consume(); total += over
+                            if (abs(d.x) > slop || abs(d.y) > slop) {
+                                if (abs(d.x) <= abs(d.y) * 1.2f) return@awaitEachGesture
+                                if ((d.x < 0 && left == null) || (d.x > 0 && right == null)) return@awaitEachGesture
+                                c.consume(); total = d.x; drag = c
                             }
-                        } ?: return@awaitEachGesture
+                        }
                         val max = size.width * 0.6f
-                        horizontalDrag(drag.id) { c ->
+                        horizontalDrag(drag!!.id) { c ->
                             total += c.positionChange().x
                             c.consume()
                             val lo = if (left != null) -max else 0f

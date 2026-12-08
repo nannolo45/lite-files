@@ -108,9 +108,9 @@ Deleted files go to the Trash first, if it is on in **Settings > Files**. From t
 | Double-tap an empty spot | Switch list / grid |
 | Long-press Browse | Jump to a favorite |
 
-Actions include search, go up, go back down, Home, new folder, sort, list/grid, hidden files, refresh, select all, Trash, jump to a favorite, **open a specific folder or file** (you pick it when you choose this action), the side menu and Settings. Swipes work on the title and on empty space (every list ends with some), and side swipes that start at the very edge of the screen are ignored so the system Back gesture keeps working. The Browse tab has its own gestures (tap, swipe left, swipe right, long-press), the same on every screen.
+Actions include search, go up, go back down, Home, new folder, sort, list/grid, hidden files, refresh, select all, Trash, jump to a favorite, **open a specific folder or file** (you pick it when you choose this action), the side menu and Settings. Swipes work on the title and on empty space (every list ends with some), and side swipes that start at the very edge of the screen are ignored so the system Back gesture keeps working. Settings > Gestures has four tabs: **Home**, **Folders** (folders, categories, Recent and Trash), **Browse tab** (tap, swipe left, swipe right, long-press on Browse, the same on every screen) and **File swipe**. Each has its own sensitivity.
 
-**Swipe on a file:** in lists you can swipe a file left or right to run an action. Swipe left shares it by default; pick other actions (delete, favorite, copy to, move to, rename, info and more), turn it off or change its sensitivity under **Settings > Gestures > Swipe on a file**.
+**Swipe on a file:** in lists you can swipe a file left or right to run an action. Swipe left shares it by default; pick other actions (delete, favorite, copy to, move to, rename, info and more), turn it off or change its sensitivity under **Settings > Gestures > File swipe**.
 
 **Sensitivity** makes gestures harder (Low) or easier (High) to trigger.
 
