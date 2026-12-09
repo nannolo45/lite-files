@@ -212,6 +212,8 @@ data class Settings(
     val homeGestures: Map<GestureTrigger, GestureAction> = DefaultHomeGestures,
     val homeGestureSensitivity: GestureSensitivity = GestureSensitivity.MEDIUM,
     val gestureBack: GestureBack = GestureBack.OPPOSITE,
+    /** Show the time of the last change next to the date in lists. */
+    val showTime: Boolean = false,
     /** Going back, per gesture (keyed by [gestureKey]); [gestureBack] when not set. */
     val gestureBacks: Map<String, GestureBack> = emptyMap(),
     /** Swipes on the Browse tab. */
@@ -311,6 +313,7 @@ class SettingsStore private constructor(context: Context) {
             fileSwipe = prefs.getBoolean("fileSwipe", d.fileSwipe),
             homeGestureSensitivity = enumOr(prefs.getString("homeGestureSensitivity", null), d.homeGestureSensitivity),
             gestureBack = enumOr(prefs.getString("gestureBack", null), d.gestureBack),
+            showTime = prefs.getBoolean("showTime", d.showTime),
             gestureBacks = prefs.getString("gestureBacks", null).orEmpty().lines().mapNotNull { l ->
                 val k = l.substringBefore('\t', ""); val v = GestureBack.entries.firstOrNull { it.name == l.substringAfter('\t', "") }
                 if (k.isEmpty() || v == null) null else k to v
@@ -372,6 +375,7 @@ class SettingsStore private constructor(context: Context) {
             .putBoolean("fileSwipe", s.fileSwipe)
             .putString("homeGestureSensitivity", s.homeGestureSensitivity.name)
             .putString("gestureBack", s.gestureBack.name)
+            .putBoolean("showTime", s.showTime)
             .putString("gestureBacks", s.gestureBacks.entries.joinToString("\n") { "${it.key}\t${it.value.name}" })
             .putString("browseSensitivity", s.browseSensitivity.name)
             .putString("gestureTargets", s.gestureTargets.entries.joinToString("\n") { "${it.key}\t${it.value}" })

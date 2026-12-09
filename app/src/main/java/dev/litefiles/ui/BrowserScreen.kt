@@ -246,7 +246,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
             GestureAction.SORT -> if (inList) dialog = DialogState.Sort
             GestureAction.TOGGLE_VIEW -> vm.updateSettings { it.copy(gridView = !it.gridView) }
             GestureAction.SHOW_HIDDEN -> vm.updateSettings { it.copy(showHidden = !it.showHidden) }
-            GestureAction.REFRESH -> vm.refresh()
+            GestureAction.REFRESH -> vm.userRefresh()
             GestureAction.SELECT_ALL -> if (inList) vm.selectAll()
             GestureAction.TRASH -> vm.openTrash()
             GestureAction.FAVORITE -> dialog = DialogState.Favorites
@@ -450,7 +450,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                             onToggleHidden = { vm.updateSettings { it.copy(showHidden = !it.showHidden) } },
                             onBookmark = { vm.toggleBookmark(state.dir) },
                             onColor = { dialog = DialogState.FolderColor(state.dir) },
-                            onRefresh = vm::refresh,
+                            onRefresh = vm::userRefresh,
                             breadcrumbs = {
                                 if (browsing) Breadcrumbs(state.dir, root, rootLabel) { vm.open(it) }
                             },
@@ -481,7 +481,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                     }
                     if (!state.home || selecting || state.searchActive) Rule()
                     val busy = state.busy
-                    if (busy != null || state.searching || (state.loading && state.items.isEmpty() && browsing)) {
+                    if (busy != null || state.searching || state.refreshing || (state.loading && state.items.isEmpty() && browsing)) {
                         LinearProgressIndicator(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.primary, trackColor = Color.Transparent)
                         if (busy != null) Text(
                             busy, Modifier.padding(horizontal = 20.dp, vertical = 4.dp),

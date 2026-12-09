@@ -73,6 +73,7 @@ fun App(vm: BrowserViewModel, activity: MainActivity) {
           CompositionLocalProvider(
             LocalIconStyle provides settings.iconStyle, LocalFolderColors provides settings.folderColors,
             LocalMotionLevel provides motion, LocalMotion provides (motion != MotionLevel.OFF), LocalButtonStyle provides settings.buttonStyle, LocalIconScale provides settings.iconSize.scale,
+            LocalShowTime provides settings.showTime,
           ) {
             when {
                 !granted -> PermissionScreen(activity) { granted = activity.hasStoragePermission() }

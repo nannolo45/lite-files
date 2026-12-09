@@ -50,6 +50,8 @@ data class UiState(
     val virtual: Virtual? = null,
     val virtualItems: List<FileItem>? = null,
     val recents: List<FileItem> = emptyList(),
+    /** A refresh the user asked for is running (shown as a progress bar). */
+    val refreshing: Boolean = false,
     /** A file to scroll to and flash briefly, after "Go to location". */
     val highlight: String? = null,
 )
@@ -237,6 +239,39 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
 
     override fun onCleared() {
         observer?.stopWatching()
+    }
+
+    /**
+     * Refresh asked for by the user (menu or gesture): reloads whatever is on screen, shows a progress bar
+     * for at least a moment so it's visible, then says how many items there are.
+     */
+    fun userRefresh() {
+        viewModelScope.launch {
+            _state.update { it.copy(refreshing = true) }
+            val started = System.currentTimeMillis()
+            val s = _state.value
+            when {
+                s.searchActive -> { invalidateIndex(); if (s.query.isNotBlank()) setQuery(s.query) else ensureIndex(s.dir) }
+                s.home -> { refreshRoots(); refreshRecents() }
+                s.virtual == Virtual.TrashBin -> loadTrash()
+                s.virtual is Virtual.Cat -> openCategory(s.virtual.category)
+                s.virtual == Virtual.Recent -> openRecent()
+                else -> refresh()
+            }
+            // Wait for the reload, then keep the bar up long enough to be seen.
+            while (_state.value.loading && System.currentTimeMillis() - started < 10_000) delay(50)
+            val left = 600 - (System.currentTimeMillis() - started)
+            if (left > 0) delay(left)
+            _state.update { it.copy(refreshing = false) }
+            val now = _state.value
+            val n = when {
+                now.searchActive -> now.searchResults?.size
+                now.home -> null
+                now.virtual != null -> now.virtualItems?.size
+                else -> now.items.size
+            }
+            say(if (n == null) str(R.string.msg_refreshed) else str(R.string.msg_refreshed_n, items(n)))
+        }
     }
 
     fun refresh() {

@@ -387,7 +387,7 @@ private fun RecentTile(item: FileItem, selected: Boolean, thumbnails: Boolean, t
         }
         Text(item.name, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
         Text(
-            "${item.file.parentFile?.name ?: ""} · ${formatDate(item.lastModified)}",
+            "${item.file.parentFile?.name ?: ""} · ${listDate(item.lastModified)}",
             style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
     }

@@ -58,7 +58,7 @@ Ogni modifica viene salvata appena lasci l'elemento. Se preferisci non usare la 
 - In alto: **☰** apre il menu laterale, l'**ingranaggio** apre le Impostazioni, **+** crea una nuova cartella o un nuovo file (PFM scorre fino a lì) e **⋮** contiene mostra/nascondi file nascosti, aggiungi ai preferiti, colore cartella e aggiorna.
 - Il menu laterale elenca le memorie, i percorsi più comuni, i preferiti, il Cestino e le Impostazioni.
 - **La scheda Sfoglia** in basso mostra il nome della cartella in cui sei. **Scorri a destra per salire** di una cartella e **a sinistra per tornare giù** da dove eri venuto; i segni ‹ › indicano quando è possibile. Cosa fanno tocco, scorrimento e pressione prolungata si può cambiare (vedi [Gesti](#gesti)).
-- Le cartelle si aggiornano da sole quando qualcosa cambia, per esempio al termine di un download.
+- Le cartelle si aggiornano da sole quando qualcosa cambia, per esempio al termine di un download. **⋮ > Aggiorna** (o un gesto) ricarica quello che c'è sullo schermo, mostra una barra mentre lavora e poi il numero di elementi.
 
 ## Ordinamento e viste
 
@@ -152,7 +152,7 @@ I gesti sono disattivati mentre selezioni file o riorganizzi la Home. **Ripristi
 
 Le impostazioni sono divise in gruppi. Tocca un gruppo per aprirlo; ne resta aperto solo uno alla volta.
 
-- **Aspetto**: tema, nero puro, colore di accento, icona dell'app che segue l'accento, animazioni (Normali, Leggere, Disattivate), righe compatte, vista a griglia.
+- **Aspetto**: tema, nero puro, colore di accento, icona dell'app che segue l'accento, animazioni (Normali, Leggere, Disattivate), righe compatte, mostra l'ora accanto alla data, vista a griglia.
 - **Icone e pulsanti**: stile delle icone dei file (Minimali, Dettagliate, Piene), dimensione delle icone, pulsanti della barra in basso (Icone, Icone + testo, Testo), miniature negli elenchi e nei File recenti.
 - **Home**: tieni premuto per riorganizzare e la sua durata, quali sezioni mostrare, quanti file recenti mostrano la Home e l'elenco completo.
 - **Gesti**: quattro schede (Home, Cartelle, File, Scheda Sfoglia), vedi [Gesti](#gesti).

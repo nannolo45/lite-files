@@ -180,8 +180,8 @@ fun FileMarker(item: FileItem, box: Dp, thumbnails: Boolean) {
 
 @Composable
 fun metaLine(item: FileItem): String =
-    if (item.isDir) stringResource(R.string.folder_label) + " · " + formatDate(item.lastModified)
-    else typeTag(item) + " · " + formatDate(item.lastModified)
+    if (item.isDir) stringResource(R.string.folder_label) + " · " + listDate(item.lastModified)
+    else typeTag(item) + " · " + listDate(item.lastModified)
 
 @Composable
 fun sizeText(item: FileItem): String = if (item.isDir) item.childCount.toString() else formatSize(item.size)

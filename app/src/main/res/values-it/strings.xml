@@ -343,6 +343,10 @@
     <string name="gbs_opposite">opposto</string>
     <string name="gbs_both">stesso o opposto</string>
     <string name="gbs_off">no</string>
+    <string name="show_time">Mostra l\'ora</string>
+    <string name="show_time_sub">Mostra l\'ora dell\'ultima modifica accanto alla data</string>
+    <string name="msg_refreshed">Aggiornato</string>
+    <string name="msg_refreshed_n">Aggiornato · %1$s</string>
     <plurals name="items">
         <item quantity="one">%d elemento</item>
         <item quantity="other">%d elementi</item>

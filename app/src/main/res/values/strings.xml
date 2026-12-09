@@ -344,6 +344,10 @@
     <string name="gbs_opposite">opposite</string>
     <string name="gbs_both">same or opposite</string>
     <string name="gbs_off">off</string>
+    <string name="show_time">Show time</string>
+    <string name="show_time_sub">Show the time of the last change next to the date</string>
+    <string name="msg_refreshed">Refreshed</string>
+    <string name="msg_refreshed_n">Refreshed · %1$s</string>
     <plurals name="items">
         <item quantity="one">%d item</item>
         <item quantity="other">%d items</item>

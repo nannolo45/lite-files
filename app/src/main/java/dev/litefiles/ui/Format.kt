@@ -29,3 +29,10 @@ fun itemsText(n: Int): String = LocalContext.current.resources.getQuantityString
 
 @Composable
 fun filesText(n: Int): String = LocalContext.current.resources.getQuantityString(R.plurals.files, n, n)
+
+/** Whether lists show the time of the last change next to the date (Settings > Appearance). */
+val LocalShowTime = androidx.compose.runtime.staticCompositionLocalOf { false }
+
+/** The date for a list row, with the time too when that setting is on. */
+@Composable
+fun listDate(ms: Long): String = formatDate(ms, withTime = LocalShowTime.current)

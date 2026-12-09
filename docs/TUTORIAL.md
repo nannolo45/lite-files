@@ -58,7 +58,7 @@ Everything is saved as soon as you drop it. If you would rather not use long-pre
 - At the top: **☰** opens the side menu, the **gear** opens Settings, **+** creates a new folder or file (PFM scrolls to it) and **⋮** has show/hide hidden files, add to favorites, folder color and refresh.
 - The side menu lists storage, common places, your favorites, Trash and Settings.
 - **The Browse tab** at the bottom shows the name of the folder you are in. **Swipe right on it to go up** a folder and **swipe left to go back down** the way you came; the ‹ › marks show when you can. What a tap, swipe or long-press on it does can be changed (see [Gestures](#gestures)).
-- Folders refresh by themselves when something changes, such as a finished download.
+- Folders refresh by themselves when something changes, such as a finished download. **⋮ > Refresh** (or a gesture) reloads whatever is on screen, shows a bar while it works and then the item count.
 
 ## Sorting and views
 
@@ -152,7 +152,7 @@ Gestures are off while you are selecting files or rearranging Home. **Reset** at
 
 Settings are grouped. Tap a group to open it; only one is open at a time.
 
-- **Appearance**: theme, pure black, accent color, whether the app icon follows the accent, animations (Normal, Subtle, Off), compact rows, grid view.
+- **Appearance**: theme, pure black, accent color, whether the app icon follows the accent, animations (Normal, Subtle, Off), compact rows, show the time next to the date, grid view.
 - **Icons and buttons**: file icon style (Minimal, Detailed, Solid), icon size, bottom bar buttons (Icons, Icons + labels, Labels), thumbnails for lists and Recent files.
 - **Home**: long-press to rearrange and its duration, which sections are shown, how many recent files Home and the full list show.
 - **Gestures**: four tabs (Home, Folders, Files, Browse tab), see [Gestures](#gestures).

@@ -156,6 +156,7 @@ fun SettingsScreen(
             )
             Hairline()
             Toggle(stringResource(R.string.compact), stringResource(R.string.compact_sub), s.compactRows) { v -> update { it.copy(compactRows = v) } }
+            Toggle(stringResource(R.string.show_time), stringResource(R.string.show_time_sub), s.showTime) { v -> update { it.copy(showTime = v) } }
             Toggle(stringResource(R.string.grid_view), stringResource(R.string.grid_view_sub), s.gridView) { v -> update { it.copy(gridView = v) } }
         }
         Group(1, Icons.Outlined.Apps, stringResource(R.string.sec_icons), stringResource(R.string.sum_icons), open) {
