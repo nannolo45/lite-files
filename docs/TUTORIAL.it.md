@@ -67,6 +67,7 @@ Sotto il titolo ci sono due colonne:
 - **ORDINA** mostra l'ordine attuale. Toccalo per aprire il pannello di ordinamento. Puoi concatenare più regole, per esempio *Data, prima i più recenti* e poi *Nome, dalla A alla Z*. Usa **+** per aggiungere una regola e le frecce per cambiarne l'ordine.
 - In fondo al pannello scegli **Ricorda per: Tutte le cartelle**, oppure **Solo “questa cartella”** per dare a una cartella un ordine tutto suo. PFM ricorda sempre la tua scelta.
 - **VISTA** passa da **Elenco** a **Griglia**.
+- I nomi si ordinano come li leggiamo: *foto2* viene prima di *foto10*, e maiuscole e minuscole non contano. Ordinando per dimensione o tipo le cartelle restano insieme in cima (ordinate per numero di elementi). I file appena creati, copiati o estratti contano come appena modificati.
 
 Categorie, File recenti, Cestino e risultati della ricerca hanno le stesse opzioni ORDINA e VISTA, e ognuno ricorda il proprio ordine. I risultati della ricerca partono dai **più pertinenti** (prima i nomi che iniziano con quello che hai scritto).
 

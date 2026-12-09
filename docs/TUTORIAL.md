@@ -67,6 +67,7 @@ Under the title there are two columns:
 - **SORT** shows the current order. Tap it to open the sort sheet. You can chain rules, for example *Date, newest first*, then *Name, A to Z*. Use **+ field** to add a rule and the arrows to reorder.
 - At the bottom of the sheet choose **Remember for: All folders**, or **Only “this folder”** to give one folder its own order. PFM always remembers your choice.
 - **VIEW** switches between **List** and **Grid**.
+- Names sort the way people read them: *photo2* comes before *photo10*, and case doesn't matter. Sorting by size or type keeps folders together at the top (folders are ordered by how many items they hold). Files you just created, copied or extracted count as just modified.
 
 Categories, Recent files, Trash and search results have the same SORT and VIEW options, and each remembers its own order. Search results start in **best match** order (names that start with what you typed come first).
 

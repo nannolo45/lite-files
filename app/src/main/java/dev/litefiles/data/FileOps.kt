@@ -64,21 +64,64 @@ object FileOps {
         )
     }
 
-    /** Chained comparator: rule 1, ties broken by rule 2, and so on; name is the final tie-breaker. */
+    /**
+     * Chained comparator: rule 1, ties broken by rule 2, and so on.
+     * - Names compare "naturally" (file2 before file10) and ignore case.
+     * - Size and type keep folders together (folders have no byte size or extension): folders come first,
+     *   in either direction, ordered among themselves by item count (size) or name (type).
+     * - Name, then full path, always break remaining ties, so the order never changes between refreshes.
+     */
     fun comparator(chain: List<SortRule>, foldersFirst: Boolean): Comparator<FileItem> {
-        val nameCmp = compareBy<FileItem, String>(String.CASE_INSENSITIVE_ORDER) { it.name }
+        val nameCmp = Comparator<FileItem> { a, b -> naturalCompare(a.name, b.name) }
         var cmp: Comparator<FileItem> = if (foldersFirst) compareBy { !it.isDir } else Comparator { _, _ -> 0 }
         for (rule in chain) {
+            val dir = if (rule.asc) 1 else -1
             val base: Comparator<FileItem> = when (rule.by) {
-                SortBy.NAME -> nameCmp
-                SortBy.DATE -> compareBy { it.lastModified }
-                SortBy.SIZE -> compareBy { if (it.isDir) it.childCount.toLong() else it.size }
-                SortBy.TYPE -> compareBy { it.extension }
+                SortBy.NAME -> Comparator { a, b -> dir * naturalCompare(a.name, b.name) }
+                SortBy.DATE -> Comparator { a, b -> dir * a.lastModified.compareTo(b.lastModified) }
+                SortBy.SIZE -> Comparator { a, b ->
+                    when {
+                        a.isDir != b.isDir -> if (a.isDir) -1 else 1
+                        a.isDir -> dir * a.childCount.compareTo(b.childCount)
+                        else -> dir * a.size.compareTo(b.size)
+                    }
+                }
+                SortBy.TYPE -> Comparator { a, b ->
+                    when {
+                        a.isDir != b.isDir -> if (a.isDir) -1 else 1
+                        else -> dir * a.extension.compareTo(b.extension)
+                    }
+                }
             }
-            cmp = cmp.then(if (rule.asc) base else base.reversed())
+            cmp = cmp.then(base)
         }
-        if (chain.none { it.by == SortBy.NAME }) cmp = cmp.then(nameCmp)
-        return cmp
+        return cmp.then(nameCmp).then(compareBy { it.path })
+    }
+
+    /** Case-insensitive compare that reads runs of digits as numbers: "IMG_2" < "IMG_10". */
+    fun naturalCompare(a: String, b: String): Int {
+        var i = 0
+        var j = 0
+        while (i < a.length && j < b.length) {
+            val ca = a[i]
+            val cb = b[j]
+            if (ca.isDigit() && cb.isDigit()) {
+                val si = i; val sj = j
+                while (i < a.length && a[i].isDigit()) i++
+                while (j < b.length && b[j].isDigit()) j++
+                val na = a.substring(si, i).trimStart('0')
+                val nb = b.substring(sj, j).trimStart('0')
+                if (na.length != nb.length) return na.length.compareTo(nb.length)
+                val c = na.compareTo(nb)
+                if (c != 0) return c
+            } else {
+                val c = ca.lowercaseChar().compareTo(cb.lowercaseChar())
+                if (c != 0) return c
+                i++; j++
+            }
+        }
+        val rest = (a.length - i).compareTo(b.length - j)
+        return if (rest != 0) rest else a.compareTo(b)
     }
 
     fun search(root: File, query: String, showHidden: Boolean, limit: Int = 1000, isActive: () -> Boolean): List<FileItem> {
@@ -128,8 +171,8 @@ object FileOps {
             if (src.isDirectory) {
                 if (!src.copyRecursively(target, overwrite = false)) throw OpException(R.string.err_copy, src.name)
             } else {
+                // A copy is a new file: like copied folders, it gets the time it was made. Moves keep their date.
                 src.copyTo(target, overwrite = false)
-                target.setLastModified(src.lastModified())
             }
             if (move && !src.deleteRecursively()) throw OpException(R.string.err_remove, src.name)
             created += target
@@ -240,8 +283,9 @@ object FileOps {
                 } else {
                     out.parentFile?.mkdirs()
                     onProgress(out.name)
+                    // Extracted files are new here: they keep the time they were written (now), so "Date modified"
+                    // puts them at the top, like any file just created.
                     BufferedOutputStream(FileOutputStream(out)).use { zin.copyTo(it) }
-                    if (e.time > 0) out.setLastModified(e.time)
                     count++
                 }
                 zin.closeEntry()
