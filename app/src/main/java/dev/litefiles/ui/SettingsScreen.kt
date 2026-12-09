@@ -1,5 +1,6 @@
 package dev.litefiles.ui
 
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -630,7 +631,7 @@ private fun Modifier.findMark(title: String): Modifier {
         requester.bringIntoView()
     }
     val tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
-    return this.then(androidx.compose.foundation.relocation.bringIntoViewRequester(requester)).background(tint)
+    return this.bringIntoViewRequester(requester).background(tint)
 }
 
 private class SettingHit(val title: String, val sub: String?, val where: String, val group: Int, val tab: Int? = null)
