@@ -348,6 +348,8 @@
     <string name="show_time_sub">Show the time of the last change next to the date</string>
     <string name="msg_refreshed">Refreshed</string>
     <string name="msg_refreshed_n">Refreshed · %1$s</string>
+    <string name="settings_search">Search settings</string>
+    <string name="settings_no_match">No setting matches.</string>
     <plurals name="items">
         <item quantity="one">%d item</item>
         <item quantity="other">%d items</item>

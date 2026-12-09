@@ -347,6 +347,8 @@
     <string name="show_time_sub">Mostra l\'ora dell\'ultima modifica accanto alla data</string>
     <string name="msg_refreshed">Aggiornato</string>
     <string name="msg_refreshed_n">Aggiornato · %1$s</string>
+    <string name="settings_search">Cerca nelle impostazioni</string>
+    <string name="settings_no_match">Nessuna impostazione corrisponde.</string>
     <plurals name="items">
         <item quantity="one">%d elemento</item>
         <item quantity="other">%d elementi</item>

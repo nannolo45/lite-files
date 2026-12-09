@@ -152,6 +152,8 @@ Gestures are off while you are selecting files or rearranging Home. **Reset** at
 
 Settings are grouped. Tap a group to open it; only one is open at a time.
 
+To find a setting quickly, type in **Search settings** at the top. Each match shows where it lives (for example *Gestures › Browse tab*); tap it to open that group and tab, scroll to the setting and highlight it for a moment.
+
 - **Appearance**: theme, pure black, accent color, whether the app icon follows the accent, animations (Normal, Subtle, Off), compact rows, show the time next to the date, grid view.
 - **Icons and buttons**: file icon style (Minimal, Detailed, Solid), icon size, bottom bar buttons (Icons, Icons + labels, Labels), thumbnails for lists and Recent files.
 - **Home**: long-press to rearrange and its duration, which sections are shown, how many recent files Home and the full list show.

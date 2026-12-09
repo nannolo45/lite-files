@@ -152,6 +152,8 @@ I gesti sono disattivati mentre selezioni file o riorganizzi la Home. **Ripristi
 
 Le impostazioni sono divise in gruppi. Tocca un gruppo per aprirlo; ne resta aperto solo uno alla volta.
 
+Per trovare subito un'impostazione, scrivi in **Cerca nelle impostazioni** in alto. Ogni risultato indica dove si trova (per esempio *Gesti › Scheda Sfoglia*); toccalo per aprire quel gruppo e quella scheda, scorrere fino all'impostazione ed evidenziarla per un attimo.
+
 - **Aspetto**: tema, nero puro, colore di accento, icona dell'app che segue l'accento, animazioni (Normali, Leggere, Disattivate), righe compatte, mostra l'ora accanto alla data, vista a griglia.
 - **Icone e pulsanti**: stile delle icone dei file (Minimali, Dettagliate, Piene), dimensione delle icone, pulsanti della barra in basso (Icone, Icone + testo, Testo), miniature negli elenchi e nei File recenti.
 - **Home**: tieni premuto per riorganizzare e la sua durata, quali sezioni mostrare, quanti file recenti mostrano la Home e l'elenco completo.

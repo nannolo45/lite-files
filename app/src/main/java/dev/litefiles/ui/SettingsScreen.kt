@@ -57,6 +57,10 @@ import androidx.compose.material.icons.outlined.SwipeRight
 import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material.icons.outlined.PanTool
 import androidx.compose.material.icons.outlined.AdsClick
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import dev.litefiles.data.GestureAction
 import dev.litefiles.data.GestureTrigger
 import dev.litefiles.data.GestureSensitivity
@@ -110,10 +114,34 @@ fun SettingsScreen(
             SquareIcon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), onClick = onBack)
         }
         Text(stringResource(R.string.nav_settings), style = MaterialTheme.typography.displaySmall, modifier = Modifier.padding(horizontal = 20.dp))
-        Gap(16.dp)
-        Rule()
-
+        Gap(12.dp)
         val open = rememberSaveable { mutableStateOf<Int?>(null) }
+        // Gesture tab, hoisted so a search result can switch to it.
+        var tab by rememberSaveable { mutableStateOf(1) }
+        // Search: finds single settings inside the groups; picking one opens its group and points at it.
+        var query by rememberSaveable { mutableStateOf("") }
+        var findTarget by remember { mutableStateOf<String?>(null) }
+        LaunchedEffect(findTarget) { if (findTarget != null) { kotlinx.coroutines.delay(3000); findTarget = null } }
+        SettingsSearchField(query) { query = it }
+        Rule()
+        if (query.isNotBlank()) {
+            val hits = settingsIndex().filter { h -> query.trim().lowercase().let { q -> h.title.lowercase().contains(q) || h.where.lowercase().contains(q) || (h.sub?.lowercase()?.contains(q) == true) } }
+            if (hits.isEmpty()) Text(
+                stringResource(R.string.settings_no_match), Modifier.padding(20.dp),
+                style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            hits.forEach { h ->
+                ListRow(h.title, h.where, onClick = {
+                    query = ""
+                    open.value = h.group
+                    h.tab?.let { tab = it }
+                    findTarget = h.title
+                }) { Text("→", style = MaterialTheme.typography.titleLarge) }
+                Hairline()
+            }
+            return@Column
+        }
+        CompositionLocalProvider(LocalFindTarget provides findTarget) {
         Group(0, Icons.Outlined.Palette, stringResource(R.string.sec_appearance), stringResource(R.string.sum_appearance), open) {
             Choice(
                 stringResource(R.string.theme),
@@ -123,7 +151,7 @@ fun SettingsScreen(
             Hairline()
             Toggle(stringResource(R.string.amoled), stringResource(R.string.amoled_sub), s.amoled) { v -> update { it.copy(amoled = v) } }
             if (!s.dynamicColor || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-                Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
+                Column(Modifier.findMark(stringResource(R.string.accent)).padding(horizontal = 20.dp, vertical = 14.dp)) {
                     Text(stringResource(R.string.accent), style = MaterialTheme.typography.bodyLarge)
                     FlowRow(
                         Modifier.padding(top = 12.dp),
@@ -229,7 +257,6 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             // Four tabs: Home, folders and lists, the Browse tab, swiping a file. Each has its own sensitivity.
-            var tab by remember { mutableStateOf(1) }
             val onHome = tab == 0
             // Shown as Home, Folders, Files, Browse tab (the indices stay 0 home, 1 folders, 2 browse, 3 files).
             GestureTabs(
@@ -449,6 +476,7 @@ fun SettingsScreen(
                 }
             }) { Text("→", style = MaterialTheme.typography.titleLarge) }
         }
+        }
         Gap(32.dp)
     }
 }
@@ -488,7 +516,7 @@ private fun Group(id: Int, icon: ImageVector, title: String, summary: String, op
 
 @Composable
 private fun Toggle(title: String, sub: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
-    ListRow(title, sub, onClick = { onChange(!checked) }) { SquareCheck(checked) }
+    Box(Modifier.findMark(title)) { ListRow(title, sub, onClick = { onChange(!checked) }) { SquareCheck(checked) } }
     Hairline()
 }
 
@@ -501,7 +529,7 @@ private fun <T> Choice(
     labelFor: @Composable (T) -> String = { t -> options.first { it.first == t }.second?.let { stringResource(it) } ?: t.toString() },
     onPick: (T) -> Unit,
 ) {
-    Column(Modifier.padding(horizontal = 20.dp, vertical = 10.dp)) {
+    Column(Modifier.findMark(title).padding(horizontal = 20.dp, vertical = 10.dp)) {
         Text(title, style = MaterialTheme.typography.bodyLarge)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
             options.forEach { (value, _) ->
@@ -567,7 +595,7 @@ private fun GestureTabs(tabs: List<Pair<Int, String>>, selected: Int, onPick: (I
 /** A settings row with a leading icon (hidden when buttons are set to labels only) and a ▾ for its menu. */
 @Composable
 private fun IconListRow(icon: ImageVector, title: String, sub: String, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().findMark(title).clickable(onClick = onClick), verticalAlignment = Alignment.CenterVertically) {
         if (LocalButtonStyle.current != dev.litefiles.data.ButtonStyle.LABELS) {
             Icon(icon, null, Modifier.padding(start = 20.dp).size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -586,4 +614,80 @@ private fun GestureTrigger.icon(): ImageVector = when (this) {
     GestureTrigger.TITLE_DOUBLE_TAP -> Icons.Outlined.AdsClick
     GestureTrigger.BROWSE_TAP -> Icons.Outlined.TouchApp
     GestureTrigger.BROWSE_LONG_PRESS -> Icons.Outlined.PanTool
+}
+
+/** The setting a search result points at: its row flashes and scrolls into view. */
+private val LocalFindTarget = androidx.compose.runtime.compositionLocalOf<String?> { null }
+
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun Modifier.findMark(title: String): Modifier {
+    if (LocalFindTarget.current != title) return this
+    val requester = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    val ms = motionMs()
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(ms + 150L) // let the group finish opening
+        requester.bringIntoView()
+    }
+    val tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+    return this.then(androidx.compose.foundation.relocation.bringIntoViewRequester(requester)).background(tint)
+}
+
+private class SettingHit(val title: String, val sub: String?, val where: String, val group: Int, val tab: Int? = null)
+
+/** Every setting that search can find: its name, a line of help, and where it lives. */
+@Composable
+private fun settingsIndex(): List<SettingHit> {
+    val g = mapOf(
+        0 to R.string.sec_appearance, 1 to R.string.sec_icons, 2 to R.string.sec_home, 9 to R.string.sec_gestures,
+        3 to R.string.sec_selection, 4 to R.string.sec_files, 5 to R.string.sec_language, 6 to R.string.sec_default, 7 to R.string.sec_about,
+    ).mapValues { stringResource(it.value) }
+    val tabs = listOf(R.string.gt_home, R.string.gt_lists, R.string.gt_browse, R.string.gt_file).map { stringResource(it) }
+    val out = ArrayList<SettingHit>()
+    @Composable fun add(group: Int, title: Int, sub: Int? = null, tab: Int? = null) {
+        out += SettingHit(
+            stringResource(title), sub?.let { stringResource(it) },
+            g.getValue(group) + (tab?.let { " › " + tabs[it] } ?: ""), group, tab,
+        )
+    }
+    add(0, R.string.theme); add(0, R.string.amoled, R.string.amoled_sub); add(0, R.string.accent); add(0, R.string.icon_accent)
+    add(0, R.string.animations); add(0, R.string.compact, R.string.compact_sub); add(0, R.string.show_time, R.string.show_time_sub)
+    add(0, R.string.grid_view, R.string.grid_view_sub)
+    add(1, R.string.file_icons); add(1, R.string.icon_size); add(1, R.string.buttons); add(1, R.string.thumbs)
+    add(1, R.string.recent_thumbs, R.string.recent_thumbs_sub); add(1, R.string.recent_size)
+    add(2, R.string.lp_edit, R.string.lp_edit_sub); add(2, R.string.lp_time); add(2, R.string.recent_count); add(2, R.string.recent_all)
+    dev.litefiles.data.HomeSection.entries.forEach { add(2, it.label, R.string.home_show_hint) }
+    listOf(0, 1).forEach { t ->
+        add(9, R.string.sensitivity, tab = t)
+        listOf(R.string.g_pull_down, R.string.g_title_up, R.string.g_swipe_left, R.string.g_swipe_right, R.string.g_title_double).forEach { add(9, it, tab = t) }
+    }
+    add(9, R.string.sensitivity, tab = 2)
+    listOf(R.string.g_browse_long, R.string.g_browse_tap, R.string.g_browse_left, R.string.g_browse_right).forEach { add(9, it, tab = 2) }
+    add(9, R.string.sensitivity, tab = 3)
+    add(9, R.string.fa_long_press, tab = 3); add(9, R.string.fs_on, R.string.fs_on_sub, tab = 3)
+    add(9, R.string.fs_left, tab = 3); add(9, R.string.fs_right, tab = 3); add(9, R.string.fa_sel_link, R.string.fa_sel_link_sub, tab = 3)
+    add(9, R.string.gb_title, R.string.gb_sub)
+    add(3, R.string.drag_select, R.string.drag_select_sub); add(3, R.string.drag_select_sens); add(3, R.string.sel_bar)
+    add(4, R.string.show_hidden); add(4, R.string.folders_first); add(4, R.string.confirm_delete); add(4, R.string.use_trash); add(4, R.string.trash_after)
+    add(5, R.string.sec_language); add(6, R.string.make_default); add(7, R.string.tutorial)
+    return out
+}
+
+/** The search field at the top of Settings. */
+@Composable
+private fun SettingsSearchField(query: String, onQuery: (String) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Filled.Search, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        HSpace(12.dp)
+        Box(Modifier.weight(1f).padding(vertical = 12.dp)) {
+            if (query.isEmpty()) Text(stringResource(R.string.settings_search), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            androidx.compose.foundation.text.BasicTextField(
+                value = query, onValueChange = onQuery, singleLine = true,
+                textStyle = MaterialTheme.typography.titleMedium.copy(color = MaterialTheme.colorScheme.onBackground),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (query.isNotEmpty()) SquareIcon(Icons.Filled.Close, stringResource(R.string.close)) { onQuery("") }
+    }
 }
