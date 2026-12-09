@@ -65,7 +65,20 @@ enum class TimeFormat(@StringRes val label: Int) {
     H12(R.string.tf_12),
 }
 
-/** Where a file's type (PDF, JPG…) is shown in lists. */
+/** Details on a row's single line, in the user's order. Those after [DIVIDER] are hidden. */
+enum class RowDetail(@StringRes val label: Int) {
+    SIZE(R.string.rd_size), DATE(R.string.rd_date), CONTENTS(R.string.rd_contents), DIVIDER(R.string.rd_hidden), TYPE(R.string.rd_type);
+}
+
+fun decodeDetails(s: String?): List<RowDetail> {
+    val known = s?.split(',')?.mapNotNull { n -> RowDetail.entries.firstOrNull { it.name == n } }?.distinct().orEmpty()
+    return if (known.isEmpty()) RowDetail.entries else known + RowDetail.entries.filter { it !in known }
+}
+
+/** The details shown on a row, in order. */
+val List<RowDetail>.shown: List<RowDetail> get() = takeWhile { it != RowDetail.DIVIDER }
+
+/** Whether a file's type (PDF, JPG…) is written in or under its icon. */
 enum class TypeLabel(@StringRes val label: Int) {
     LINE(R.string.tl_line),
     IN_ICON(R.string.tl_in_icon),
@@ -267,6 +280,7 @@ data class Settings(
     /** Folder rows show the total size of everything inside and how many files and folders sit directly in it. */
     val folderInfo: Boolean = true,
     val typeLabel: TypeLabel = TypeLabel.LINE,
+    val rowDetails: List<RowDetail> = RowDetail.entries,
 ) {
     fun backFor(t: GestureTrigger, home: Boolean): GestureBack = gestureBacks[gestureKey(t, home)] ?: gestureBack
 
@@ -370,6 +384,7 @@ class SettingsStore private constructor(context: Context) {
             timeFormat = enumOr(prefs.getString("timeFormat", null), d.timeFormat),
             folderInfo = prefs.getBoolean("folderInfo", d.folderInfo),
             typeLabel = enumOr(prefs.getString("typeLabel", null), d.typeLabel),
+            rowDetails = decodeDetails(prefs.getString("rowDetails", null)),
         )
     }
 
@@ -432,6 +447,7 @@ class SettingsStore private constructor(context: Context) {
             .putString("timeFormat", s.timeFormat.name)
             .putBoolean("folderInfo", s.folderInfo)
             .putString("typeLabel", s.typeLabel.name)
+            .putString("rowDetails", s.rowDetails.joinToString(",") { it.name })
             .remove("sortBy").remove("sortAsc")
             .commit()
     }

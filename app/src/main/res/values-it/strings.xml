@@ -356,7 +356,7 @@
     <string name="tf_system">Predefinito del telefono</string>
     <string name="tf_24">24 ore</string>
     <string name="tf_12">12 ore</string>
-    <string name="tl_line">Accanto alla data</string>
+    <string name="tl_line">Solo simbolo</string>
     <string name="tl_in_icon">Nell\'icona</string>
     <string name="tl_under_icon">Sotto l\'icona</string>
     <string name="type_label">Tipo di file</string>
@@ -368,6 +368,13 @@
     <string name="folder_info">Dimensioni delle cartelle</string>
     <string name="folder_info_sub">Mostra la dimensione totale di ogni cartella e quante cartelle e file contiene direttamente</string>
     <string name="folder_empty">Vuota</string>
+    <string name="rd_size">Dimensione</string>
+    <string name="rd_date">Data</string>
+    <string name="rd_contents">Contenuto della cartella</string>
+    <string name="rd_type">Tipo</string>
+    <string name="rd_hidden">Nascosti sotto</string>
+    <string name="row_details">Dettagli delle righe</string>
+    <string name="row_details_hint">La riga sotto ogni nome mostra questi dettagli, in quest\'ordine, per ogni file e cartella. Trascina un dettaglio sotto la linea per nasconderlo.</string>
     <plurals name="items">
         <item quantity="one">%d elemento</item>
         <item quantity="other">%d elementi</item>

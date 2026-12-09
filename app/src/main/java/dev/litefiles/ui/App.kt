@@ -79,6 +79,7 @@ fun App(vm: BrowserViewModel, activity: MainActivity) {
             LocalMotionLevel provides motion, LocalMotion provides (motion != MotionLevel.OFF), LocalButtonStyle provides settings.buttonStyle, LocalIconScale provides settings.iconSize.scale,
             LocalShowTime provides settings.showTime, LocalDateFormats provides dateFormats,
             LocalTypeLabel provides settings.typeLabel, LocalFolderInfo provides settings.folderInfo,
+            LocalRowDetails provides settings.rowDetails.takeWhile { it != dev.litefiles.data.RowDetail.DIVIDER },
           ) {
             when {
                 !granted -> PermissionScreen(activity) { granted = activity.hasStoragePermission() }

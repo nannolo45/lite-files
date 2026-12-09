@@ -357,7 +357,7 @@
     <string name="tf_system">Phone default</string>
     <string name="tf_24">24-hour</string>
     <string name="tf_12">12-hour</string>
-    <string name="tl_line">Next to the date</string>
+    <string name="tl_line">Symbol only</string>
     <string name="tl_in_icon">In the icon</string>
     <string name="tl_under_icon">Under the icon</string>
     <string name="type_label">File type</string>
@@ -369,6 +369,13 @@
     <string name="folder_info">Folder sizes</string>
     <string name="folder_info_sub">Show each folder\'s total size and how many folders and files are directly inside</string>
     <string name="folder_empty">Empty</string>
+    <string name="rd_size">Size</string>
+    <string name="rd_date">Date</string>
+    <string name="rd_contents">Folder contents</string>
+    <string name="rd_type">Type</string>
+    <string name="rd_hidden">Hidden below</string>
+    <string name="row_details">Row details</string>
+    <string name="row_details_hint">The line under each name shows these, in this order, on every file and folder. Drag a detail below the line to hide it.</string>
     <plurals name="items">
         <item quantity="one">%d item</item>
         <item quantity="other">%d items</item>

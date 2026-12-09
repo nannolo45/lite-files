@@ -57,6 +57,7 @@ import dev.litefiles.data.TopItem
 import dev.litefiles.data.DateStyle
 import dev.litefiles.data.TimeFormat
 import dev.litefiles.data.TypeLabel
+import dev.litefiles.data.RowDetail
 import dev.litefiles.data.SelAction
 import dev.litefiles.data.IconSize
 import androidx.compose.material.icons.outlined.SwipeDown
@@ -193,6 +194,25 @@ fun SettingsScreen(
             )
             Hairline()
             Toggle(stringResource(R.string.compact), stringResource(R.string.compact_sub), s.compactRows) { v -> update { it.copy(compactRows = v) } }
+            Caption(stringResource(R.string.row_details), Modifier.findMark(stringResource(R.string.row_details)).padding(start = 20.dp, top = 16.dp, bottom = 4.dp), color = MaterialTheme.colorScheme.primary)
+            Text(
+                stringResource(R.string.row_details_hint), Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            ReorderList(s.rowDetails, key = { it.name }, onMove = { o -> update { it.copy(rowDetails = o) } }) { d, handle ->
+                val dark = d == RowDetail.DIVIDER
+                Row(
+                    Modifier.fillMaxSize().then(if (dark) Modifier.background(MaterialTheme.colorScheme.onBackground) else Modifier).padding(start = 20.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val c = if (dark) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onBackground
+                    if (dark) Text(stringResource(d.label).uppercase(), Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = c)
+                    else Text(stringResource(d.label), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = c)
+                    Box(handle.size(56.dp), contentAlignment = Alignment.Center) { Icon(Icons.Filled.DragHandle, null, tint = c) }
+                }
+            }
+            TextAction(stringResource(R.string.reset), modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp)) { update { it.copy(rowDetails = RowDetail.entries) } }
+            Hairline()
             Choice(
                 stringResource(R.string.date_format),
                 DateStyle.entries.map { it to it.label },
@@ -712,7 +732,7 @@ private fun settingsIndex(): List<SettingHit> {
     }
     add(0, R.string.theme); add(0, R.string.amoled, R.string.amoled_sub); add(0, R.string.accent); add(0, R.string.icon_accent)
     add(0, R.string.animations); add(0, R.string.compact, R.string.compact_sub); add(0, R.string.show_time, R.string.show_time_sub)
-    add(0, R.string.date_format); add(0, R.string.time_format); add(0, R.string.top_bar, R.string.top_bar_hint)
+    add(0, R.string.row_details, R.string.row_details_hint); add(0, R.string.date_format); add(0, R.string.time_format); add(0, R.string.top_bar, R.string.top_bar_hint)
     add(0, R.string.grid_view, R.string.grid_view_sub)
     add(1, R.string.file_icons); add(1, R.string.type_label); add(1, R.string.icon_size); add(1, R.string.buttons); add(1, R.string.thumbs)
     add(1, R.string.recent_thumbs, R.string.recent_thumbs_sub); add(1, R.string.recent_size)
