@@ -349,6 +349,25 @@
     <string name="msg_refreshed_n">Aggiornato · %1$s</string>
     <string name="settings_search">Cerca nelle impostazioni</string>
     <string name="settings_no_match">Nessuna impostazione corrisponde.</string>
+    <string name="df_system">Predefinito del telefono</string>
+    <string name="df_numeric">Numerico</string>
+    <string name="df_day_month">Prima il giorno</string>
+    <string name="df_iso">ISO</string>
+    <string name="tf_system">Predefinito del telefono</string>
+    <string name="tf_24">24 ore</string>
+    <string name="tf_12">12 ore</string>
+    <string name="tl_line">Accanto alla data</string>
+    <string name="tl_in_icon">Nell\'icona</string>
+    <string name="tl_under_icon">Sotto l\'icona</string>
+    <string name="type_label">Tipo di file</string>
+    <string name="date_format">Formato della data</string>
+    <string name="time_format">Formato dell\'ora</string>
+    <string name="top_bar">Barra in alto</string>
+    <string name="top_bar_hint">Trascina i pulsanti per riordinarli. Quelli sopra lo spazio stanno a sinistra, gli altri a destra.</string>
+    <string name="top_gap">Spazio · sopra a sinistra, sotto a destra</string>
+    <string name="folder_info">Dimensioni delle cartelle</string>
+    <string name="folder_info_sub">Mostra la dimensione totale di ogni cartella e quante cartelle e file contiene direttamente</string>
+    <string name="folder_empty">Vuota</string>
     <plurals name="items">
         <item quantity="one">%d elemento</item>
         <item quantity="other">%d elementi</item>
@@ -356,5 +375,9 @@
     <plurals name="files">
         <item quantity="one">%d file</item>
         <item quantity="other">%d file</item>
+    </plurals>
+    <plurals name="folders">
+        <item quantity="one">%d cartella</item>
+        <item quantity="other">%d cartelle</item>
     </plurals>
 </resources>

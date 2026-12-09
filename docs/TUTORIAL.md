@@ -56,6 +56,8 @@ Everything is saved as soon as you drop it. If you would rather not use long-pre
 
 - The big title is the folder you are in. The path above it (the breadcrumbs) can be tapped to jump back to any parent folder.
 - At the top: **☰** opens the side menu, the **gear** opens Settings, **+** creates a new folder or file (PFM scrolls to it) and **⋮** has show/hide hidden files, add to favorites, folder color and refresh.
+- You can move these buttons: **Settings > Appearance > Top bar**. Drag them above or below the gap to put them on the left or the right.
+- Each folder shows its **total size** on the right (everything inside, at every level) and, under its name, how many folders and files sit **directly** inside it. Sizes are worked out in the background, so a **…** shows for a moment in large folders. Turn this off in **Settings > Files > Folder sizes**.
 - The side menu lists storage, common places, your favorites, Trash and Settings.
 - **The Browse tab** at the bottom shows the name of the folder you are in. **Swipe right on it to go up** a folder and **swipe left to go back down** the way you came; the ‹ › marks show when you can. What a tap, swipe or long-press on it does can be changed (see [Gestures](#gestures)).
 - Folders refresh by themselves when something changes, such as a finished download. **⋮ > Refresh** (or a gesture) reloads whatever is on screen, shows a bar while it works and then the item count.
@@ -154,12 +156,12 @@ Settings are grouped. Tap a group to open it; only one is open at a time.
 
 To find a setting quickly, type in **Search settings** at the top. Each match shows where it lives (for example *Gestures › Browse tab*); tap it to open that group and tab, scroll to the setting and highlight it for a moment.
 
-- **Appearance**: theme, pure black, accent color, whether the app icon follows the accent, animations (Normal, Subtle, Off), compact rows, show the time next to the date, grid view.
-- **Icons and buttons**: file icon style (Minimal, Detailed, Solid), icon size, bottom bar buttons (Icons, Icons + labels, Labels), thumbnails for lists and Recent files.
+- **Appearance**: theme, pure black, accent color, whether the app icon follows the accent, animations (Normal, Subtle, Off), compact rows, date format (phone default, numeric, day first, ISO), show the time next to the date and its format (phone default, 24-hour, 12-hour), grid view, the order of the top bar buttons.
+- **Icons and buttons**: file icon style (Minimal, Detailed, Solid), where a file's type (PDF, JPG…) is shown (next to the date, in the icon, or under the icon), icon size, bottom bar buttons (Icons, Icons + labels, Labels), thumbnails for lists and Recent files.
 - **Home**: long-press to rearrange and its duration, which sections are shown, how many recent files Home and the full list show.
 - **Gestures**: four tabs (Home, Folders, Files, Browse tab), see [Gestures](#gestures).
 - **Selection actions**: swipe to select, bottom bar and ⋮ menu.
-- **Files**: hidden files, folders first, confirm delete, trash.
+- **Files**: hidden files, folders first, folder sizes, confirm delete, trash.
 - **Language**: system, English or Italiano.
 - **Default app** and **About** (with a link to this page).
 

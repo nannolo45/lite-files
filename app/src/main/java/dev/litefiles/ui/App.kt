@@ -69,11 +69,16 @@ fun App(vm: BrowserViewModel, activity: MainActivity) {
 
     LiteFilesTheme(settings) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+          val phone24h = android.text.format.DateFormat.is24HourFormat(activity)
+          val dateFormats = remember(settings.dateStyle, settings.timeFormat, settings.language, phone24h) {
+              DateFormats.build(settings.dateStyle, settings.timeFormat, phone24h).also { DateFormats.current = it }
+          }
           val motion = if (remember(granted, showSettings) { systemReducedMotion(activity) }) MotionLevel.OFF else settings.motion
           CompositionLocalProvider(
             LocalIconStyle provides settings.iconStyle, LocalFolderColors provides settings.folderColors,
             LocalMotionLevel provides motion, LocalMotion provides (motion != MotionLevel.OFF), LocalButtonStyle provides settings.buttonStyle, LocalIconScale provides settings.iconSize.scale,
-            LocalShowTime provides settings.showTime,
+            LocalShowTime provides settings.showTime, LocalDateFormats provides dateFormats,
+            LocalTypeLabel provides settings.typeLabel, LocalFolderInfo provides settings.folderInfo,
           ) {
             when {
                 !granted -> PermissionScreen(activity) { granted = activity.hasStoragePermission() }

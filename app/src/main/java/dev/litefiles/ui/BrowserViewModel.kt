@@ -248,6 +248,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     fun userRefresh() {
         viewModelScope.launch {
             _state.update { it.copy(refreshing = true) }
+            dev.litefiles.data.FolderStats.clear()
             val started = System.currentTimeMillis()
             val s = _state.value
             when {
@@ -548,6 +549,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
             }
             _state.update { it.copy(busy = null, selection = emptySet()) }
             invalidateIndex()
+            dev.litefiles.data.FolderStats.clear()
             result.onSuccess { msg -> msg?.let { say(it) } }
                 .onFailure { e ->
                     say(

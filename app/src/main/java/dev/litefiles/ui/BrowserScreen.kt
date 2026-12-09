@@ -81,6 +81,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.litefiles.MainActivity
 import dev.litefiles.R
+import dev.litefiles.data.TopItem
 import dev.litefiles.data.FileItem
 import dev.litefiles.data.FileKind
 import dev.litefiles.data.IconStyle
@@ -880,25 +881,31 @@ private fun MainHeader(
     var newMenu by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        SquareIcon(Icons.Filled.Menu, stringResource(R.string.menu), onClick = onMenu)
-        Spacer(Modifier.weight(1f))
-        // Search sits in the bottom bar; pick mode has no bottom bar, so it keeps Search up here.
-        if (pickMode) SquareIcon(Icons.Filled.Search, stringResource(R.string.search), onClick = onSearch)
-        else SquareIcon(Icons.Outlined.Settings, stringResource(R.string.nav_settings), onClick = onSettings)
-        if (browsing && !pickMode) Box {
-            SquareIcon(Icons.Filled.Add, stringResource(R.string.new_item)) { newMenu = true }
-            DropdownMenu(expanded = newMenu, onDismissRequest = { newMenu = false }, shape = RectangleShape) {
-                MenuText(stringResource(R.string.menu_new_folder)) { newMenu = false; onNewFolder() }
-                MenuText(stringResource(R.string.menu_new_file)) { newMenu = false; onNewFile() }
-            }
-        }
-        if (browsing) Box {
-            SquareIcon(Icons.Filled.MoreVert, stringResource(R.string.more)) { menu = true }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = RectangleShape) {
-                MenuText(stringResource(if (settings.showHidden) R.string.menu_hide_hidden else R.string.menu_show_hidden)) { menu = false; onToggleHidden() }
-                MenuText(stringResource(if (bookmarked) R.string.menu_unbookmark else R.string.menu_bookmark)) { menu = false; onBookmark() }
-                MenuText(stringResource(R.string.menu_color)) { menu = false; onColor() }
-                MenuText(stringResource(R.string.menu_refresh)) { menu = false; onRefresh() }
+        // Buttons in the user's order (Settings > Appearance > Top bar); the gap pushes the rest to the right.
+        settings.topBar.forEach { item ->
+            when (item) {
+                TopItem.MENU -> SquareIcon(Icons.Filled.Menu, stringResource(R.string.menu), onClick = onMenu)
+                TopItem.GAP -> Spacer(Modifier.weight(1f))
+                // Search sits in the bottom bar; pick mode has no bottom bar, so it keeps Search up here.
+                TopItem.SETTINGS ->
+                    if (pickMode) SquareIcon(Icons.Filled.Search, stringResource(R.string.search), onClick = onSearch)
+                    else SquareIcon(Icons.Outlined.Settings, stringResource(R.string.nav_settings), onClick = onSettings)
+                TopItem.NEW -> if (browsing && !pickMode) Box {
+                    SquareIcon(Icons.Filled.Add, stringResource(R.string.new_item)) { newMenu = true }
+                    DropdownMenu(expanded = newMenu, onDismissRequest = { newMenu = false }, shape = RectangleShape) {
+                        MenuText(stringResource(R.string.menu_new_folder)) { newMenu = false; onNewFolder() }
+                        MenuText(stringResource(R.string.menu_new_file)) { newMenu = false; onNewFile() }
+                    }
+                }
+                TopItem.MORE -> if (browsing) Box {
+                    SquareIcon(Icons.Filled.MoreVert, stringResource(R.string.more)) { menu = true }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = RectangleShape) {
+                        MenuText(stringResource(if (settings.showHidden) R.string.menu_hide_hidden else R.string.menu_show_hidden)) { menu = false; onToggleHidden() }
+                        MenuText(stringResource(if (bookmarked) R.string.menu_unbookmark else R.string.menu_bookmark)) { menu = false; onBookmark() }
+                        MenuText(stringResource(R.string.menu_color)) { menu = false; onColor() }
+                        MenuText(stringResource(R.string.menu_refresh)) { menu = false; onRefresh() }
+                    }
+                }
             }
         }
     }

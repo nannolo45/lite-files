@@ -43,12 +43,20 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.filled.DragHandle
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.text.style.TextOverflow
 import dev.litefiles.data.ButtonStyle
+import dev.litefiles.data.TopItem
+import dev.litefiles.data.DateStyle
+import dev.litefiles.data.TimeFormat
+import dev.litefiles.data.TypeLabel
 import dev.litefiles.data.SelAction
 import dev.litefiles.data.IconSize
 import androidx.compose.material.icons.outlined.SwipeDown
@@ -185,8 +193,52 @@ fun SettingsScreen(
             )
             Hairline()
             Toggle(stringResource(R.string.compact), stringResource(R.string.compact_sub), s.compactRows) { v -> update { it.copy(compactRows = v) } }
+            Choice(
+                stringResource(R.string.date_format),
+                DateStyle.entries.map { it to it.label },
+                s.dateStyle,
+                labelFor = { d -> if (d == DateStyle.SYSTEM) stringResource(d.label) else DateFormats.build(d, TimeFormat.H24, true).format(System.currentTimeMillis(), false) },
+            ) { v -> update { it.copy(dateStyle = v) } }
+            Hairline()
             Toggle(stringResource(R.string.show_time), stringResource(R.string.show_time_sub), s.showTime) { v -> update { it.copy(showTime = v) } }
+            if (s.showTime) {
+                Choice(
+                    stringResource(R.string.time_format),
+                    TimeFormat.entries.map { it to it.label },
+                    s.timeFormat,
+                ) { v -> update { it.copy(timeFormat = v) } }
+                Hairline()
+            }
             Toggle(stringResource(R.string.grid_view), stringResource(R.string.grid_view_sub), s.gridView) { v -> update { it.copy(gridView = v) } }
+            Caption(stringResource(R.string.top_bar), Modifier.findMark(stringResource(R.string.top_bar)).padding(start = 20.dp, top = 16.dp, bottom = 4.dp), color = MaterialTheme.colorScheme.primary)
+            Text(
+                stringResource(R.string.top_bar_hint), Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            ReorderList(s.topBar, key = { it.name }, onMove = { o -> update { it.copy(topBar = o) } }) { t, handle ->
+                if (t == TopItem.GAP) {
+                    Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.onBackground).padding(start = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.top_gap).uppercase(), Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.background)
+                        Box(handle.size(56.dp), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Filled.DragHandle, null, tint = MaterialTheme.colorScheme.background)
+                        }
+                    }
+                } else {
+                    val (icon, label) = when (t) {
+                        TopItem.MENU -> Icons.Filled.Menu to R.string.menu
+                        TopItem.SETTINGS -> Icons.Outlined.Settings to R.string.nav_settings
+                        TopItem.NEW -> Icons.Filled.Add to R.string.new_item
+                        else -> Icons.Filled.MoreVert to R.string.more
+                    }
+                    Row(Modifier.fillMaxSize().padding(start = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(icon, null, Modifier.size(22.dp))
+                        HSpace(14.dp)
+                        Text(stringResource(label), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                        Box(handle.size(56.dp), contentAlignment = Alignment.Center) { Icon(Icons.Filled.DragHandle, null) }
+                    }
+                }
+            }
+            TextAction(stringResource(R.string.reset), modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp)) { update { it.copy(topBar = TopItem.entries) } }
         }
         Group(1, Icons.Outlined.Apps, stringResource(R.string.sec_icons), stringResource(R.string.sum_icons), open) {
             Choice(
@@ -198,6 +250,12 @@ fun SettingsScreen(
                 listOf(FileKind.FOLDER, FileKind.IMAGE, FileKind.VIDEO, FileKind.AUDIO, FileKind.PDF, FileKind.ARCHIVE, FileKind.APK, FileKind.DOC)
                     .forEach { k -> KindIcon(k, kindColor(k), 32.dp * s.iconSize.scale, s.iconStyle) }
             }
+            Choice(
+                stringResource(R.string.type_label),
+                TypeLabel.entries.map { it to it.label },
+                s.typeLabel,
+            ) { v -> update { it.copy(typeLabel = v) } }
+            Hairline()
             Choice(
                 stringResource(R.string.icon_size),
                 IconSize.entries.map { it to it.label },
@@ -431,6 +489,7 @@ fun SettingsScreen(
         Group(4, Icons.Outlined.Folder, stringResource(R.string.sec_files), stringResource(R.string.sum_files), open) {
             Toggle(stringResource(R.string.show_hidden), stringResource(R.string.show_hidden_sub), s.showHidden) { v -> update { it.copy(showHidden = v) } }
             Toggle(stringResource(R.string.folders_first), null, s.foldersFirst) { v -> update { it.copy(foldersFirst = v) } }
+            Toggle(stringResource(R.string.folder_info), stringResource(R.string.folder_info_sub), s.folderInfo) { v -> update { it.copy(folderInfo = v) } }
             Toggle(stringResource(R.string.confirm_delete), null, s.confirmDelete) { v -> update { it.copy(confirmDelete = v) } }
             Toggle(stringResource(R.string.use_trash), stringResource(R.string.use_trash_sub), s.trashEnabled) { v -> update { it.copy(trashEnabled = v) } }
             if (s.trashEnabled) {
@@ -653,8 +712,9 @@ private fun settingsIndex(): List<SettingHit> {
     }
     add(0, R.string.theme); add(0, R.string.amoled, R.string.amoled_sub); add(0, R.string.accent); add(0, R.string.icon_accent)
     add(0, R.string.animations); add(0, R.string.compact, R.string.compact_sub); add(0, R.string.show_time, R.string.show_time_sub)
+    add(0, R.string.date_format); add(0, R.string.time_format); add(0, R.string.top_bar, R.string.top_bar_hint)
     add(0, R.string.grid_view, R.string.grid_view_sub)
-    add(1, R.string.file_icons); add(1, R.string.icon_size); add(1, R.string.buttons); add(1, R.string.thumbs)
+    add(1, R.string.file_icons); add(1, R.string.type_label); add(1, R.string.icon_size); add(1, R.string.buttons); add(1, R.string.thumbs)
     add(1, R.string.recent_thumbs, R.string.recent_thumbs_sub); add(1, R.string.recent_size)
     add(2, R.string.lp_edit, R.string.lp_edit_sub); add(2, R.string.lp_time); add(2, R.string.recent_count); add(2, R.string.recent_all)
     dev.litefiles.data.HomeSection.entries.forEach { add(2, it.label, R.string.home_show_hint) }
@@ -669,7 +729,7 @@ private fun settingsIndex(): List<SettingHit> {
     add(9, R.string.fs_left, tab = 3); add(9, R.string.fs_right, tab = 3); add(9, R.string.fa_sel_link, R.string.fa_sel_link_sub, tab = 3)
     add(9, R.string.gb_title, R.string.gb_sub)
     add(3, R.string.drag_select, R.string.drag_select_sub); add(3, R.string.drag_select_sens); add(3, R.string.sel_bar)
-    add(4, R.string.show_hidden); add(4, R.string.folders_first); add(4, R.string.confirm_delete); add(4, R.string.use_trash); add(4, R.string.trash_after)
+    add(4, R.string.show_hidden); add(4, R.string.folders_first); add(4, R.string.folder_info, R.string.folder_info_sub); add(4, R.string.confirm_delete); add(4, R.string.use_trash); add(4, R.string.trash_after)
     add(5, R.string.sec_language); add(6, R.string.make_default); add(7, R.string.tutorial)
     return out
 }

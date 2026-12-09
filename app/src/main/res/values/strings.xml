@@ -350,6 +350,25 @@
     <string name="msg_refreshed_n">Refreshed · %1$s</string>
     <string name="settings_search">Search settings</string>
     <string name="settings_no_match">No setting matches.</string>
+    <string name="df_system">Phone default</string>
+    <string name="df_numeric">Numeric</string>
+    <string name="df_day_month">Day first</string>
+    <string name="df_iso">ISO</string>
+    <string name="tf_system">Phone default</string>
+    <string name="tf_24">24-hour</string>
+    <string name="tf_12">12-hour</string>
+    <string name="tl_line">Next to the date</string>
+    <string name="tl_in_icon">In the icon</string>
+    <string name="tl_under_icon">Under the icon</string>
+    <string name="type_label">File type</string>
+    <string name="date_format">Date format</string>
+    <string name="time_format">Time format</string>
+    <string name="top_bar">Top bar</string>
+    <string name="top_bar_hint">Drag the buttons to reorder them. Buttons above the gap sit on the left, the rest on the right.</string>
+    <string name="top_gap">Space · left above, right below</string>
+    <string name="folder_info">Folder sizes</string>
+    <string name="folder_info_sub">Show each folder\'s total size and how many folders and files are directly inside</string>
+    <string name="folder_empty">Empty</string>
     <plurals name="items">
         <item quantity="one">%d item</item>
         <item quantity="other">%d items</item>
@@ -357,5 +376,9 @@
     <plurals name="files">
         <item quantity="one">%d file</item>
         <item quantity="other">%d files</item>
+    </plurals>
+    <plurals name="folders">
+        <item quantity="one">%d folder</item>
+        <item quantity="other">%d folders</item>
     </plurals>
 </resources>

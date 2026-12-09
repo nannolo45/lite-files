@@ -41,6 +41,37 @@ enum class IconSize(@StringRes val label: Int, val scale: Float) {
     LARGE(R.string.size_large, 1.25f),
 }
 
+/** Buttons in the top bar, in the user's order. Those before [GAP] sit on the left, the rest on the right. */
+enum class TopItem { MENU, GAP, SETTINGS, NEW, MORE }
+
+/** Parses "A,B,C", drops unknown names and appends items that are missing. */
+fun decodeTop(s: String?): List<TopItem> {
+    val known = s?.split(',')?.mapNotNull { n -> TopItem.entries.firstOrNull { it.name == n } }?.distinct().orEmpty()
+    return known + TopItem.entries.filter { it !in known }
+}
+
+/** How dates are written in lists. */
+enum class DateStyle(@StringRes val label: Int) {
+    SYSTEM(R.string.df_system),
+    NUMERIC(R.string.df_numeric),
+    DAY_MONTH(R.string.df_day_month),
+    ISO(R.string.df_iso),
+}
+
+/** 12- or 24-hour clock. */
+enum class TimeFormat(@StringRes val label: Int) {
+    SYSTEM(R.string.tf_system),
+    H24(R.string.tf_24),
+    H12(R.string.tf_12),
+}
+
+/** Where a file's type (PDF, JPG…) is shown in lists. */
+enum class TypeLabel(@StringRes val label: Int) {
+    LINE(R.string.tl_line),
+    IN_ICON(R.string.tl_in_icon),
+    UNDER_ICON(R.string.tl_under_icon),
+}
+
 /** Where a gesture is made. */
 enum class GestureTrigger(@StringRes val label: Int) {
     PULL_DOWN(R.string.g_pull_down),
@@ -230,6 +261,12 @@ data class Settings(
     val fileSwipeSensitivity: GestureSensitivity = GestureSensitivity.MEDIUM,
     /** Folder or file opened by an "open a folder or file" gesture, keyed by [gestureKey]. */
     val gestureTargets: Map<String, String> = emptyMap(),
+    val topBar: List<TopItem> = TopItem.entries,
+    val dateStyle: DateStyle = DateStyle.SYSTEM,
+    val timeFormat: TimeFormat = TimeFormat.SYSTEM,
+    /** Folder rows show the total size of everything inside and how many files and folders sit directly in it. */
+    val folderInfo: Boolean = true,
+    val typeLabel: TypeLabel = TypeLabel.LINE,
 ) {
     fun backFor(t: GestureTrigger, home: Boolean): GestureBack = gestureBacks[gestureKey(t, home)] ?: gestureBack
 
@@ -328,6 +365,11 @@ class SettingsStore private constructor(context: Context) {
             fileLongPress = prefs.getString("fileLongPress", null).let { v -> if (v == null) d.fileLongPress else FileAction.entries.firstOrNull { it.name == v } },
             fileSwipeSensitivity = enumOr(prefs.getString("fileSwipeSensitivity", null), d.fileSwipeSensitivity),
             dragSelectSensitivity = enumOr(prefs.getString("dragSelectSensitivity", null), d.dragSelectSensitivity),
+            topBar = decodeTop(prefs.getString("topBar", null)),
+            dateStyle = enumOr(prefs.getString("dateStyle", null), d.dateStyle),
+            timeFormat = enumOr(prefs.getString("timeFormat", null), d.timeFormat),
+            folderInfo = prefs.getBoolean("folderInfo", d.folderInfo),
+            typeLabel = enumOr(prefs.getString("typeLabel", null), d.typeLabel),
         )
     }
 
@@ -385,6 +427,11 @@ class SettingsStore private constructor(context: Context) {
             .putString("fileSwipeSensitivity", s.fileSwipeSensitivity.name)
             .putString("dragSelectSensitivity", s.dragSelectSensitivity.name)
             .putString("folderColors", s.folderColors.entries.joinToString("\n") { "${it.key}\t${it.value.toString(16)}" })
+            .putString("topBar", s.topBar.joinToString(",") { it.name })
+            .putString("dateStyle", s.dateStyle.name)
+            .putString("timeFormat", s.timeFormat.name)
+            .putBoolean("folderInfo", s.folderInfo)
+            .putString("typeLabel", s.typeLabel.name)
             .remove("sortBy").remove("sortAsc")
             .commit()
     }

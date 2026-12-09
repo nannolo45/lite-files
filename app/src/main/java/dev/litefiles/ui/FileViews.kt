@@ -40,6 +40,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.vector.ImageVector
 import dev.litefiles.data.IconStyle
+import dev.litefiles.data.TypeLabel
+import dev.litefiles.data.FolderStat
+import dev.litefiles.data.FolderStats
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -167,24 +171,86 @@ fun rememberThumbnail(item: FileItem, px: Int, enabled: Boolean): Bitmap? {
 /** Short type tag: DIR, PDF, JPG… */
 fun typeTag(item: FileItem): String = if (item.isDir) "DIR" else item.extension.uppercase().take(4).ifEmpty { "FILE" }
 
-/** Square marker: a thumbnail when available, otherwise a small flat colour square. */
+/** Where list rows show a file's type, and whether folder rows show their size (Settings). */
+val LocalTypeLabel = staticCompositionLocalOf { TypeLabel.LINE }
+val LocalFolderInfo = staticCompositionLocalOf { true }
+
+/** Square marker: a thumbnail when available, otherwise the kind icon. The type can sit in it or under it. */
 @Composable
 fun FileMarker(item: FileItem, box: Dp, thumbnails: Boolean) {
     val px = with(LocalDensity.current) { box.roundToPx() } * 2
     val thumb = rememberThumbnail(item, px, thumbnails)
-    Box(Modifier.size(box), contentAlignment = Alignment.Center) {
-        if (thumb != null) Image(thumb.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        else KindIcon(FileOps.kindOf(item), itemColor(item), box)
+    val label = if (item.isDir) TypeLabel.LINE else LocalTypeLabel.current
+    val color = itemColor(item)
+    val tag = typeTag(item)
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(box), contentAlignment = Alignment.Center) {
+            when {
+                thumb != null -> {
+                    Image(thumb.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    if (label == TypeLabel.IN_ICON) Text(
+                        tag, Modifier.align(Alignment.BottomStart).background(Color.Black).padding(horizontal = 2.dp),
+                        color = Color.White, fontSize = 8.sp, lineHeight = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
+                    )
+                }
+                label == TypeLabel.IN_ICON -> TypeTile(tag, color, box)
+                else -> KindIcon(FileOps.kindOf(item), color, box)
+            }
+        }
+        if (label == TypeLabel.UNDER_ICON) Text(
+            tag, color = color, fontSize = 9.sp, lineHeight = 10.sp, fontWeight = FontWeight.Bold,
+            maxLines = 1, softWrap = false, modifier = Modifier.padding(top = 2.dp),
+        )
     }
 }
 
+/** The type written inside the icon, drawn in the user's icon style. */
 @Composable
-fun metaLine(item: FileItem): String =
-    if (item.isDir) stringResource(R.string.folder_label) + " · " + listDate(item.lastModified)
-    else typeTag(item) + " · " + listDate(item.lastModified)
+private fun TypeTile(tag: String, color: Color, box: Dp) {
+    val scheme = MaterialTheme.colorScheme
+    val size = (box.value * (if (tag.length > 3) 0.24f else 0.3f)).sp
+    val (bg, fg) = when (LocalIconStyle.current) {
+        IconStyle.MINIMAL -> Color.Transparent to color
+        IconStyle.DETAILED -> color.copy(alpha = 0.13f) to color
+        IconStyle.SOLID -> color to (if (color == scheme.onBackground) scheme.background else Color.White)
+    }
+    Box(Modifier.size(box).background(bg), contentAlignment = Alignment.Center) {
+        Text(tag, color = fg, fontSize = size, lineHeight = size, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false)
+    }
+}
+
+/** A folder's size and contents, worked out in the background (null while it is being counted, or when turned off). */
+@Composable
+fun folderStat(item: FileItem): FolderStat? {
+    if (!item.isDir || !LocalFolderInfo.current) return null
+    val gen = FolderStats.generation.intValue
+    val stat by produceState(FolderStats.cached(item.file), item.path, item.lastModified, gen) {
+        if (value == null) value = FolderStats.get(item.file)
+    }
+    return stat
+}
 
 @Composable
-fun sizeText(item: FileItem): String = if (item.isDir) item.childCount.toString() else formatSize(item.size)
+fun metaLine(item: FileItem, stat: FolderStat? = null): String {
+    val date = listDate(item.lastModified)
+    if (!item.isDir) return if (LocalTypeLabel.current == TypeLabel.LINE) typeTag(item) + " · " + date else date
+    if (stat == null) return stringResource(R.string.folder_label) + " · " + date
+    val res = LocalContext.current.resources
+    val parts = buildList {
+        if (stat.folders > 0) add(res.getQuantityString(R.plurals.folders, stat.folders, stat.folders))
+        if (stat.files > 0) add(res.getQuantityString(R.plurals.files, stat.files, stat.files))
+        if (isEmpty()) add(stringResource(R.string.folder_empty))
+    }
+    return (parts + date).joinToString(" · ")
+}
+
+@Composable
+fun sizeText(item: FileItem, stat: FolderStat? = null): String = when {
+    !item.isDir -> formatSize(item.size)
+    stat != null -> formatSize(stat.bytes)
+    LocalFolderInfo.current -> "…"
+    else -> item.childCount.toString()
+}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -201,6 +267,7 @@ fun FileRow(
     val fg by animateColorAsState(if (selected) scheme.background else scheme.onBackground, motionSpec(), label = "fg")
     val sub by animateColorAsState(if (selected) scheme.background.copy(alpha = 0.7f) else scheme.onSurfaceVariant, motionSpec(), label = "sub")
     val bg by animateColorAsState(if (selected) scheme.onBackground else scheme.background, motionSpec(), label = "bg")
+    val stat = folderStat(item)
     Column(
         Modifier.fillMaxWidth()
             .background(bg)
@@ -222,11 +289,11 @@ fun FileRow(
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = if (item.isDir) FontWeight.Bold else FontWeight.Normal,
                 )
-                Text(extraLine ?: metaLine(item), style = MaterialTheme.typography.bodySmall, color = sub, maxLines = 1, overflow = TextOverflow.StartEllipsis)
+                Text(extraLine ?: metaLine(item, stat), style = MaterialTheme.typography.bodySmall, color = sub, maxLines = 1, overflow = TextOverflow.StartEllipsis)
             }
             Box(Modifier.width(12.dp))
             Text(
-                sizeText(item), color = fg, maxLines = 1, textAlign = TextAlign.End,
+                sizeText(item, stat), color = fg, maxLines = 1, textAlign = TextAlign.End,
                 style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
             )
         }
