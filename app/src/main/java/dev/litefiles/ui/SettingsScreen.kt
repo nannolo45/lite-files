@@ -54,6 +54,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.text.style.TextOverflow
 import dev.litefiles.data.ButtonStyle
 import dev.litefiles.data.TopItem
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.ViewList
+import dev.litefiles.data.DefaultDetailPlaces
+import dev.litefiles.data.DetailPlace
 import dev.litefiles.data.DateStyle
 import dev.litefiles.data.TimeFormat
 import dev.litefiles.data.TypeLabel
@@ -158,13 +163,12 @@ fun SettingsScreen(
                 listOf(ThemeMode.SYSTEM to R.string.theme_system, ThemeMode.LIGHT to R.string.theme_light, ThemeMode.DARK to R.string.theme_dark),
                 s.themeMode,
             ) { m -> update { it.copy(themeMode = m) } }
-            Hairline()
             Toggle(stringResource(R.string.amoled), stringResource(R.string.amoled_sub), s.amoled) { v -> update { it.copy(amoled = v) } }
             if (!s.dynamicColor || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-                Column(Modifier.findMark(stringResource(R.string.accent)).padding(horizontal = 20.dp, vertical = 14.dp)) {
+                Column(Modifier.findMark(stringResource(R.string.accent)).padding(horizontal = 20.dp, vertical = 12.dp)) {
                     Text(stringResource(R.string.accent), style = MaterialTheme.typography.bodyLarge)
                     FlowRow(
-                        Modifier.padding(top = 12.dp),
+                        Modifier.padding(top = 10.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
@@ -187,122 +191,80 @@ fun SettingsScreen(
                 stringResource(R.string.animations),
                 MotionLevel.entries.map { it to it.label },
                 s.motion,
+                sub = stringResource(R.string.animations_sub),
             ) { v -> update { it.copy(motion = v) } }
-            Text(
-                stringResource(R.string.animations_sub), Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Hairline()
+        }
+        Group(10, Icons.Outlined.ViewList, stringResource(R.string.sec_lists), stringResource(R.string.sum_lists), open) {
+            Toggle(stringResource(R.string.grid_view), stringResource(R.string.grid_view_sub), s.gridView) { v -> update { it.copy(gridView = v) } }
             Toggle(stringResource(R.string.compact), stringResource(R.string.compact_sub), s.compactRows) { v -> update { it.copy(compactRows = v) } }
-            Caption(stringResource(R.string.row_details), Modifier.findMark(stringResource(R.string.row_details)).padding(start = 20.dp, top = 16.dp, bottom = 4.dp), color = MaterialTheme.colorScheme.primary)
-            Text(
-                stringResource(R.string.row_details_hint), Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Toggle(stringResource(R.string.show_hidden), stringResource(R.string.show_hidden_sub), s.showHidden) { v -> update { it.copy(showHidden = v) } }
+            Toggle(stringResource(R.string.folders_first), null, s.foldersFirst) { v -> update { it.copy(foldersFirst = v) } }
+            Toggle(stringResource(R.string.thumbs), stringResource(R.string.thumbs_sub), s.thumbnails) { v -> update { it.copy(thumbnails = v) } }
+            Section(stringResource(R.string.row_details), stringResource(R.string.row_details_hint))
+            PlacementList(
+                s.rowDetails, key = { it.name },
+                placeOf = { (s.detailPlaces[it] ?: DetailPlace.OFF).ordinal },
+                places = DetailPlace.entries.map { stringResource(it.label) },
+                label = { stringResource(it.label) },
+                onMove = { o -> update { it.copy(rowDetails = o) } },
+                onPlace = { d, p -> update { it.copy(detailPlaces = it.detailPlaces + (d to DetailPlace.entries[p])) } },
+                onReset = { update { it.copy(rowDetails = RowDetail.entries, detailPlaces = DefaultDetailPlaces) } },
             )
-            ReorderList(s.rowDetails, key = { it.name }, onMove = { o -> update { it.copy(rowDetails = o) } }) { d, handle ->
-                val dark = d == RowDetail.DIVIDER
-                Row(
-                    Modifier.fillMaxSize().then(if (dark) Modifier.background(MaterialTheme.colorScheme.onBackground) else Modifier).padding(start = 20.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    val c = if (dark) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onBackground
-                    if (dark) Text(stringResource(d.label).uppercase(), Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = c)
-                    else Text(stringResource(d.label), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = c)
-                    Box(handle.size(56.dp), contentAlignment = Alignment.Center) { Icon(Icons.Filled.DragHandle, null, tint = c) }
-                }
-            }
-            TextAction(stringResource(R.string.reset), modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp)) { update { it.copy(rowDetails = RowDetail.entries) } }
-            Hairline()
+            Toggle(stringResource(R.string.folder_info), stringResource(R.string.folder_info_sub), s.folderInfo) { v -> update { it.copy(folderInfo = v) } }
+            Section(stringResource(R.string.date_time))
             Choice(
                 stringResource(R.string.date_format),
                 DateStyle.entries.map { it to it.label },
                 s.dateStyle,
                 labelFor = { d -> if (d == DateStyle.SYSTEM) stringResource(d.label) else DateFormats.build(d, TimeFormat.H24, true).format(System.currentTimeMillis(), false) },
             ) { v -> update { it.copy(dateStyle = v) } }
-            Hairline()
             Toggle(stringResource(R.string.show_time), stringResource(R.string.show_time_sub), s.showTime) { v -> update { it.copy(showTime = v) } }
-            if (s.showTime) {
-                Choice(
-                    stringResource(R.string.time_format),
-                    TimeFormat.entries.map { it to it.label },
-                    s.timeFormat,
-                ) { v -> update { it.copy(timeFormat = v) } }
-                Hairline()
-            }
-            Toggle(stringResource(R.string.grid_view), stringResource(R.string.grid_view_sub), s.gridView) { v -> update { it.copy(gridView = v) } }
-            Caption(stringResource(R.string.top_bar), Modifier.findMark(stringResource(R.string.top_bar)).padding(start = 20.dp, top = 16.dp, bottom = 4.dp), color = MaterialTheme.colorScheme.primary)
-            Text(
-                stringResource(R.string.top_bar_hint), Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            ReorderList(s.topBar, key = { it.name }, onMove = { o -> update { it.copy(topBar = o) } }) { t, handle ->
-                if (t == TopItem.GAP) {
-                    Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.onBackground).padding(start = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(R.string.top_gap).uppercase(), Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.background)
-                        Box(handle.size(56.dp), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Filled.DragHandle, null, tint = MaterialTheme.colorScheme.background)
-                        }
-                    }
-                } else {
-                    val (icon, label) = when (t) {
-                        TopItem.MENU -> Icons.Filled.Menu to R.string.menu
-                        TopItem.SETTINGS -> Icons.Outlined.Settings to R.string.nav_settings
-                        TopItem.NEW -> Icons.Filled.Add to R.string.new_item
-                        else -> Icons.Filled.MoreVert to R.string.more
-                    }
-                    Row(Modifier.fillMaxSize().padding(start = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(icon, null, Modifier.size(22.dp))
-                        HSpace(14.dp)
-                        Text(stringResource(label), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                        Box(handle.size(56.dp), contentAlignment = Alignment.Center) { Icon(Icons.Filled.DragHandle, null) }
-                    }
-                }
-            }
-            TextAction(stringResource(R.string.reset), modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp)) { update { it.copy(topBar = TopItem.entries) } }
+            if (s.showTime) Choice(
+                stringResource(R.string.time_format),
+                TimeFormat.entries.map { it to it.label },
+                s.timeFormat,
+            ) { v -> update { it.copy(timeFormat = v) } }
         }
         Group(1, Icons.Outlined.Apps, stringResource(R.string.sec_icons), stringResource(R.string.sum_icons), open) {
             Choice(
                 stringResource(R.string.file_icons),
                 IconStyle.entries.map { it to it.label },
                 s.iconStyle,
+                preview = {
+                    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(FileKind.FOLDER, FileKind.IMAGE, FileKind.VIDEO, FileKind.AUDIO, FileKind.PDF, FileKind.ARCHIVE, FileKind.APK, FileKind.DOC)
+                            .forEach { k -> KindIcon(k, kindColor(k), 32.dp * s.iconSize.scale, s.iconStyle) }
+                    }
+                },
             ) { v -> update { it.copy(iconStyle = v) } }
-            Row(Modifier.padding(start = 20.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(FileKind.FOLDER, FileKind.IMAGE, FileKind.VIDEO, FileKind.AUDIO, FileKind.PDF, FileKind.ARCHIVE, FileKind.APK, FileKind.DOC)
-                    .forEach { k -> KindIcon(k, kindColor(k), 32.dp * s.iconSize.scale, s.iconStyle) }
-            }
             Choice(
                 stringResource(R.string.type_label),
                 TypeLabel.entries.map { it to it.label },
                 s.typeLabel,
             ) { v -> update { it.copy(typeLabel = v) } }
-            Hairline()
             Choice(
                 stringResource(R.string.icon_size),
                 IconSize.entries.map { it to it.label },
                 s.iconSize,
             ) { v -> update { it.copy(iconSize = v) } }
-            Hairline()
+            Section(stringResource(R.string.top_bar), stringResource(R.string.top_bar_hint))
+            PlacementList(
+                s.topBar.filter { it != TopItem.GAP }, key = { it.name },
+                placeOf = { if (s.topBar.indexOf(it) < s.topBar.indexOf(TopItem.GAP)) 0 else 1 },
+                places = listOf(stringResource(R.string.place_left), stringResource(R.string.place_right)),
+                label = { stringResource(it.labelRes()) }, icon = { it.iconVector() },
+                onMove = { o -> update { st -> st.copy(topBar = regroup(o, TopItem.GAP) { t -> if (st.topBar.indexOf(t) < st.topBar.indexOf(TopItem.GAP)) 0 else 1 }) } },
+                onPlace = { t, p -> update { st -> st.copy(topBar = regroup(st.topBar.filter { it != TopItem.GAP }, TopItem.GAP) { x -> if (x == t) p else if (st.topBar.indexOf(x) < st.topBar.indexOf(TopItem.GAP)) 0 else 1 }) } },
+                onReset = { update { it.copy(topBar = TopItem.entries) } },
+            )
+            Section(stringResource(R.string.bottom_bar))
             Choice(
                 stringResource(R.string.buttons),
                 ButtonStyle.entries.map { it to it.label },
                 s.buttonStyle,
             ) { v -> update { it.copy(buttonStyle = v) } }
-            Hairline()
-            Caption(stringResource(R.string.thumbnails_caption), Modifier.padding(start = 20.dp, top = 20.dp, bottom = 4.dp))
-                Toggle(stringResource(R.string.thumbs), stringResource(R.string.thumbs_sub), s.thumbnails) { v -> update { it.copy(thumbnails = v) } }
-            Toggle(stringResource(R.string.recent_thumbs), stringResource(R.string.recent_thumbs_sub), s.recentThumbs) { v -> update { it.copy(recentThumbs = v) } }
-            Choice(
-                stringResource(R.string.recent_size),
-                listOf(84 to R.string.size_small, 112 to R.string.size_medium, 148 to R.string.size_large),
-                s.recentSize,
-            ) { v -> update { it.copy(recentSize = v) } }
-            Hairline()
         }
         Group(2, Icons.Outlined.Home, stringResource(R.string.sec_home), stringResource(R.string.sum_home), open) {
-            Text(
-                stringResource(R.string.home_show_hint), Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
             Toggle(stringResource(R.string.lp_edit), stringResource(R.string.lp_edit_sub), s.longPressEdit) { v -> update { it.copy(longPressEdit = v) } }
             Choice(
                 stringResource(R.string.lp_time),
@@ -310,25 +272,30 @@ fun SettingsScreen(
                 s.longPressMs,
                 labelFor = { ms -> stringResource(R.string.seconds_n, ms / 1000f) },
             ) { v -> update { it.copy(longPressMs = v) } }
-            Hairline()
+            Section(stringResource(R.string.home_sections), stringResource(R.string.home_show_hint))
             HomeSection.entries.forEach { section ->
                 val shown = section !in s.homeHidden
                 Toggle(stringResource(section.label), null, shown) { v ->
                     update { it.copy(homeHidden = if (v) it.homeHidden - section else it.homeHidden + section) }
                 }
             }
-            Caption(stringResource(R.string.section_recent), Modifier.padding(start = 20.dp, top = 20.dp, bottom = 4.dp))
+            Section(stringResource(R.string.section_recent))
             Choice(
                 stringResource(R.string.recent_count),
                 listOf(6 to null, 12 to null, 24 to null, 48 to null),
                 s.recentCount,
             ) { v -> update { it.copy(recentCount = v) } }
             Choice(
+                stringResource(R.string.recent_size),
+                listOf(84 to R.string.size_small, 112 to R.string.size_medium, 148 to R.string.size_large),
+                s.recentSize,
+            ) { v -> update { it.copy(recentSize = v) } }
+            Toggle(stringResource(R.string.recent_thumbs), stringResource(R.string.recent_thumbs_sub), s.recentThumbs) { v -> update { it.copy(recentThumbs = v) } }
+            Choice(
                 stringResource(R.string.recent_all),
                 listOf(100 to null, 250 to null, 500 to null, 1000 to null, 2000 to null),
                 s.recentAll,
             ) { v -> update { it.copy(recentAll = v) } }
-            Hairline()
         }
         Group(9, Icons.Outlined.Swipe, stringResource(R.string.sec_gestures), stringResource(R.string.sum_gestures), open) {
             Text(
@@ -360,7 +327,6 @@ fun SettingsScreen(
                         }
                     }
                 }
-                Hairline()
             }
             // Same place on every tab: right under the tab's description.
             SensitivityChoice()
@@ -474,53 +440,32 @@ fun SettingsScreen(
         }
         Group(3, Icons.Outlined.CheckBox, stringResource(R.string.sec_selection), stringResource(R.string.sum_selection), open) {
             Toggle(stringResource(R.string.drag_select), stringResource(R.string.drag_select_sub), s.dragSelect) { v -> update { it.copy(dragSelect = v) } }
-            if (s.dragSelect) {
-                Choice(
-                    stringResource(R.string.drag_select_sens),
-                    GestureSensitivity.entries.map { it to it.label },
-                    s.dragSelectSensitivity,
-                ) { v -> update { it.copy(dragSelectSensitivity = v) } }
-                Hairline()
-            }
-            Text(
-                stringResource(R.string.sel_hint), Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            if (s.dragSelect) Choice(
+                stringResource(R.string.drag_select_sens),
+                GestureSensitivity.entries.map { it to it.label },
+                s.dragSelectSensitivity,
+            ) { v -> update { it.copy(dragSelectSensitivity = v) } }
+            Section(stringResource(R.string.sel_actions), stringResource(R.string.sel_hint))
+            val inBar = { st: Settings, a: SelAction -> if (st.selActions.indexOf(a) < st.selActions.indexOf(SelAction.DIVIDER)) 0 else 1 }
+            PlacementList(
+                s.selActions.filter { it != SelAction.DIVIDER }, key = { it.name },
+                placeOf = { inBar(s, it) },
+                places = listOf(stringResource(R.string.sel_bar), stringResource(R.string.sel_menu)),
+                label = { it.label() }, icon = { it.icon() },
+                onMove = { o -> update { st -> st.copy(selActions = regroup(o, SelAction.DIVIDER) { inBar(st, it) }) } },
+                onPlace = { a, p -> update { st -> st.copy(selActions = regroup(st.selActions.filter { it != SelAction.DIVIDER }, SelAction.DIVIDER) { x -> if (x == a) p else inBar(st, x) }) } },
+                onReset = { update { it.copy(selActions = SelAction.entries) } },
             )
-            Caption(stringResource(R.string.sel_bar), Modifier.padding(start = 20.dp, top = 8.dp, bottom = 4.dp), color = MaterialTheme.colorScheme.primary)
-            ReorderList(s.selActions, key = { it.name }, onMove = { o -> update { it.copy(selActions = o) } }) { a, handle ->
-                if (a == SelAction.DIVIDER) {
-                    Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.onBackground).padding(start = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(R.string.sel_menu).uppercase(), Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.background)
-                        Box(handle.size(56.dp), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Filled.DragHandle, null, tint = MaterialTheme.colorScheme.background)
-                        }
-                    }
-                } else {
-                    Row(Modifier.fillMaxSize().padding(start = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(a.icon(), null, Modifier.size(22.dp))
-                        HSpace(14.dp)
-                        Text(a.label(), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                        Box(handle.size(56.dp), contentAlignment = Alignment.Center) { Icon(Icons.Filled.DragHandle, null) }
-                    }
-                }
-            }
-            TextAction(stringResource(R.string.reset), modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp)) { update { it.copy(selActions = SelAction.entries) } }
         }
-        Group(4, Icons.Outlined.Folder, stringResource(R.string.sec_files), stringResource(R.string.sum_files), open) {
-            Toggle(stringResource(R.string.show_hidden), stringResource(R.string.show_hidden_sub), s.showHidden) { v -> update { it.copy(showHidden = v) } }
-            Toggle(stringResource(R.string.folders_first), null, s.foldersFirst) { v -> update { it.copy(foldersFirst = v) } }
-            Toggle(stringResource(R.string.folder_info), stringResource(R.string.folder_info_sub), s.folderInfo) { v -> update { it.copy(folderInfo = v) } }
+        Group(4, Icons.Outlined.Delete, stringResource(R.string.sec_files), stringResource(R.string.sum_files), open) {
             Toggle(stringResource(R.string.confirm_delete), null, s.confirmDelete) { v -> update { it.copy(confirmDelete = v) } }
             Toggle(stringResource(R.string.use_trash), stringResource(R.string.use_trash_sub), s.trashEnabled) { v -> update { it.copy(trashEnabled = v) } }
-            if (s.trashEnabled) {
-                Choice(
-                    stringResource(R.string.trash_after),
-                    listOf(7 to null, 14 to null, 30 to null, 90 to null, 0 to null),
-                    s.trashDays,
-                    labelFor = { d -> if (d == 0) stringResource(R.string.never) else stringResource(R.string.days_n, d) },
-                ) { d -> update { it.copy(trashDays = d) } }
-                Hairline()
-            }
+            if (s.trashEnabled) Choice(
+                stringResource(R.string.trash_after),
+                listOf(7 to null, 14 to null, 30 to null, 90 to null, 0 to null),
+                s.trashDays,
+                labelFor = { d -> if (d == 0) stringResource(R.string.never) else stringResource(R.string.days_n, d) },
+            ) { d -> update { it.copy(trashDays = d) } }
         }
         Group(5, Icons.Outlined.Language, stringResource(R.string.sec_language), stringResource(R.string.sum_language), open) {
             Choice(
@@ -532,7 +477,6 @@ fun SettingsScreen(
                 update { it.copy(language = tag) }
                 onLanguage(tag)
             }
-            Hairline()
         }
         Group(6, Icons.Outlined.PushPin, stringResource(R.string.sec_default), stringResource(R.string.sum_default), open) {
             ListRow(stringResource(R.string.make_default), stringResource(R.string.make_default_sub), onClick = onSetDefault) {
@@ -607,16 +551,21 @@ private fun <T> Choice(
     options: List<Pair<T, Int?>>,
     selected: T,
     labelFor: @Composable (T) -> String = { t -> options.first { it.first == t }.second?.let { stringResource(it) } ?: t.toString() },
+    sub: String? = null,
+    preview: (@Composable () -> Unit)? = null,
     onPick: (T) -> Unit,
 ) {
-    Column(Modifier.findMark(title).padding(horizontal = 20.dp, vertical = 10.dp)) {
+    Column(Modifier.findMark(title).fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 6.dp)) {
         Text(title, style = MaterialTheme.typography.bodyLarge)
+        if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        preview?.invoke()
         FlowRow(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
             options.forEach { (value, _) ->
                 TextAction(labelFor(value), selected = value == selected) { onPick(value) }
             }
         }
     }
+    Hairline()
 }
 
 /** Choose what an "open a folder or file" gesture opens: the folder you were in, a favorite, or any path. */
@@ -719,7 +668,7 @@ private class SettingHit(val title: String, val sub: String?, val where: String,
 @Composable
 private fun settingsIndex(): List<SettingHit> {
     val g = mapOf(
-        0 to R.string.sec_appearance, 1 to R.string.sec_icons, 2 to R.string.sec_home, 9 to R.string.sec_gestures,
+        0 to R.string.sec_appearance, 10 to R.string.sec_lists, 1 to R.string.sec_icons, 2 to R.string.sec_home, 9 to R.string.sec_gestures,
         3 to R.string.sec_selection, 4 to R.string.sec_files, 5 to R.string.sec_language, 6 to R.string.sec_default, 7 to R.string.sec_about,
     ).mapValues { stringResource(it.value) }
     val tabs = listOf(R.string.gt_home, R.string.gt_lists, R.string.gt_browse, R.string.gt_file).map { stringResource(it) }
@@ -731,12 +680,15 @@ private fun settingsIndex(): List<SettingHit> {
         )
     }
     add(0, R.string.theme); add(0, R.string.amoled, R.string.amoled_sub); add(0, R.string.accent); add(0, R.string.icon_accent)
-    add(0, R.string.animations); add(0, R.string.compact, R.string.compact_sub); add(0, R.string.show_time, R.string.show_time_sub)
-    add(0, R.string.row_details, R.string.row_details_hint); add(0, R.string.date_format); add(0, R.string.time_format); add(0, R.string.top_bar, R.string.top_bar_hint)
-    add(0, R.string.grid_view, R.string.grid_view_sub)
-    add(1, R.string.file_icons); add(1, R.string.type_label); add(1, R.string.icon_size); add(1, R.string.buttons); add(1, R.string.thumbs)
-    add(1, R.string.recent_thumbs, R.string.recent_thumbs_sub); add(1, R.string.recent_size)
+    add(0, R.string.animations, R.string.animations_sub)
+    add(10, R.string.grid_view, R.string.grid_view_sub); add(10, R.string.compact, R.string.compact_sub)
+    add(10, R.string.show_hidden, R.string.show_hidden_sub); add(10, R.string.folders_first); add(10, R.string.thumbs, R.string.thumbs_sub)
+    add(10, R.string.row_details, R.string.row_details_hint); add(10, R.string.folder_info, R.string.folder_info_sub)
+    add(10, R.string.date_format); add(10, R.string.show_time, R.string.show_time_sub); add(10, R.string.time_format)
+    add(1, R.string.file_icons); add(1, R.string.type_label); add(1, R.string.icon_size)
+    add(1, R.string.top_bar, R.string.top_bar_hint); add(1, R.string.buttons)
     add(2, R.string.lp_edit, R.string.lp_edit_sub); add(2, R.string.lp_time); add(2, R.string.recent_count); add(2, R.string.recent_all)
+    add(2, R.string.recent_thumbs, R.string.recent_thumbs_sub); add(2, R.string.recent_size)
     dev.litefiles.data.HomeSection.entries.forEach { add(2, it.label, R.string.home_show_hint) }
     listOf(0, 1).forEach { t ->
         add(9, R.string.sensitivity, tab = t)
@@ -748,8 +700,8 @@ private fun settingsIndex(): List<SettingHit> {
     add(9, R.string.fa_long_press, tab = 3); add(9, R.string.fs_on, R.string.fs_on_sub, tab = 3)
     add(9, R.string.fs_left, tab = 3); add(9, R.string.fs_right, tab = 3); add(9, R.string.fa_sel_link, R.string.fa_sel_link_sub, tab = 3)
     add(9, R.string.gb_title, R.string.gb_sub)
-    add(3, R.string.drag_select, R.string.drag_select_sub); add(3, R.string.drag_select_sens); add(3, R.string.sel_bar)
-    add(4, R.string.show_hidden); add(4, R.string.folders_first); add(4, R.string.folder_info, R.string.folder_info_sub); add(4, R.string.confirm_delete); add(4, R.string.use_trash); add(4, R.string.trash_after)
+    add(3, R.string.drag_select, R.string.drag_select_sub); add(3, R.string.drag_select_sens); add(3, R.string.sel_actions, R.string.sel_hint)
+    add(4, R.string.confirm_delete); add(4, R.string.use_trash, R.string.use_trash_sub); add(4, R.string.trash_after)
     add(5, R.string.sec_language); add(6, R.string.make_default); add(7, R.string.tutorial)
     return out
 }
@@ -771,4 +723,81 @@ private fun SettingsSearchField(query: String, onQuery: (String) -> Unit) {
         }
         if (query.isNotEmpty()) SquareIcon(Icons.Filled.Close, stringResource(R.string.close)) { onQuery("") }
     }
+}
+
+/** A sub-heading inside a group, with an optional hint under it. The same everywhere in Settings. */
+@Composable
+private fun Section(title: String, hint: String? = null) {
+    Column(Modifier.findMark(title).fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 6.dp)) {
+        Caption(title, color = MaterialTheme.colorScheme.primary)
+        if (hint != null) Text(
+            hint, Modifier.padding(top = 4.dp),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    Hairline()
+}
+
+/**
+ * An ordered list where every item says where it goes (for example Left / Right, or Bar / Menu).
+ * Tap a place to move an item there; drag ≡ to change the order. Used for every such list in Settings.
+ */
+@Composable
+private fun <T> PlacementList(
+    items: List<T>,
+    key: (T) -> Any,
+    placeOf: (T) -> Int,
+    places: List<String>,
+    label: @Composable (T) -> String,
+    icon: ((T) -> ImageVector)? = null,
+    onMove: (List<T>) -> Unit,
+    onPlace: (T, Int) -> Unit,
+    onReset: () -> Unit,
+) {
+    ReorderList(items, key = key, onMove = onMove, rowHeight = 72.dp) { t, handle ->
+        Column(Modifier.fillMaxSize()) {
+            Row(Modifier.weight(1f).padding(start = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (icon != null) {
+                    Icon(icon(t), null, Modifier.size(22.dp))
+                    HSpace(14.dp)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(label(t), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        val now = placeOf(t)
+                        places.forEachIndexed { i, p ->
+                            Text(
+                                p, Modifier.clickable { if (i != now) onPlace(t, i) }.padding(vertical = 2.dp),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (i == now) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = if (i == now) FontWeight.Bold else FontWeight.Normal,
+                            )
+                        }
+                    }
+                }
+                Box(handle.size(56.dp), contentAlignment = Alignment.Center) { Icon(Icons.Filled.DragHandle, stringResource(R.string.reorder)) }
+            }
+            Hairline()
+        }
+    }
+    TextAction(stringResource(R.string.reset), modifier = Modifier.padding(horizontal = 18.dp)) { onReset() }
+    Hairline()
+}
+
+/** Rebuilds a list kept as "first group, marker, second group" after a reorder or a move. */
+private fun <T> regroup(order: List<T>, marker: T, placeOf: (T) -> Int): List<T> =
+    order.filter { placeOf(it) == 0 } + marker + order.filter { placeOf(it) != 0 }
+
+private fun TopItem.labelRes(): Int = when (this) {
+    TopItem.MENU -> R.string.menu
+    TopItem.SETTINGS -> R.string.nav_settings
+    TopItem.NEW -> R.string.new_item
+    else -> R.string.more
+}
+
+private fun TopItem.iconVector(): ImageVector = when (this) {
+    TopItem.MENU -> Icons.Filled.Menu
+    TopItem.SETTINGS -> Icons.Outlined.Settings
+    TopItem.NEW -> Icons.Filled.Add
+    else -> Icons.Filled.MoreVert
 }

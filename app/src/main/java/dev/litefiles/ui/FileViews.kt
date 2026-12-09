@@ -42,7 +42,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import dev.litefiles.data.IconStyle
 import dev.litefiles.data.TypeLabel
 import dev.litefiles.data.RowDetail
-import dev.litefiles.data.shown
 import dev.litefiles.data.FolderStat
 import dev.litefiles.data.FolderStats
 import androidx.compose.ui.platform.LocalContext
@@ -246,13 +245,14 @@ fun folderStat(item: FileItem): FolderStat? {
 }
 
 /** The details shown on every row, in order (Settings > Icons > Row details). */
-val LocalRowDetails = staticCompositionLocalOf { RowDetail.entries.shown }
+val LocalRowDetails = staticCompositionLocalOf { listOf(RowDetail.DATE, RowDetail.CONTENTS) }
+val LocalEndDetails = staticCompositionLocalOf { listOf(RowDetail.SIZE) }
 
 /** One line of details, the same pieces in the same order on every row. */
 @Composable
-fun metaLine(item: FileItem, stat: FolderStat? = null): String {
+fun metaLine(item: FileItem, stat: FolderStat? = null, details: List<RowDetail> = LocalRowDetails.current): String {
     val res = LocalContext.current.resources
-    val parts = LocalRowDetails.current.mapNotNull { d ->
+    val parts = details.mapNotNull { d ->
         when (d) {
             RowDetail.SIZE -> when {
                 !item.isDir -> formatSize(item.size)
@@ -266,7 +266,6 @@ fun metaLine(item: FileItem, stat: FolderStat? = null): String {
                 if (stat.files > 0) add(res.getQuantityString(R.plurals.files, stat.files, stat.files))
             }.joinToString(", ").ifEmpty { stringResource(R.string.folder_empty) }
             RowDetail.TYPE -> if (item.isDir) stringResource(R.string.folder_label) else typeTag(item)
-            RowDetail.DIVIDER -> null
         }
     }
     return parts.joinToString(" · ")
@@ -309,7 +308,16 @@ fun FileRow(
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = if (item.isDir) FontWeight.Bold else FontWeight.Normal,
                 )
-                Text(extraLine ?: metaLine(item, stat), style = MaterialTheme.typography.bodySmall, color = sub, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val line = extraLine ?: metaLine(item, stat)
+                if (line.isNotEmpty()) Text(line, style = MaterialTheme.typography.bodySmall, color = sub, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            val end = LocalEndDetails.current
+            if (end.isNotEmpty()) {
+                Box(Modifier.width(12.dp))
+                Text(
+                    metaLine(item, stat, end), color = fg, maxLines = 1, textAlign = TextAlign.End,
+                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                )
             }
         }
         if (!selected) Hairline(Modifier.padding(start = 20.dp))
