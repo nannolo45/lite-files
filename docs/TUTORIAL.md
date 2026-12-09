@@ -56,8 +56,8 @@ Everything is saved as soon as you drop it. If you would rather not use long-pre
 
 - The big title is the folder you are in. The path above it (the breadcrumbs) can be tapped to jump back to any parent folder.
 - At the top: **☰** opens the side menu, the **gear** opens Settings, **+** creates a new folder or file (PFM scrolls to it) and **⋮** has show/hide hidden files, add to favorites, folder color and refresh.
-- You can move these buttons: **Settings > Appearance > Top bar**. Drag them above or below the gap to put them on the left or the right.
-- Under each name is one line of details: by default **size**, **date** and, for folders, **how many folders and files sit directly inside**. A folder's size counts everything inside it, at every level; it is worked out in the background, so a **…** shows for a moment in large folders. Choose which details show and their order in **Settings > Appearance > Row details** (drag one below the line to hide it); every row follows the same order. Folder sizes can be turned off in **Settings > Files > Folder sizes**.
+- You can move these buttons in **Settings > Icons and buttons > Top bar**: tap **Left** or **Right** under each one, and drag ≡ to change the order.
+- Each row shows its details **under the name** and **at the end** of the row. By default that is the date and, for folders, how many folders and files sit directly inside, under the name, and the size at the end. A folder's size counts everything inside it, at every level; it is worked out in the background, so a **…** shows for a moment in large folders. In **Settings > Files and folders > Row details** you pick, for size, date, folder contents and type, whether each goes under the name, at the end, or is hidden, and drag ≡ to set the order. Every row follows it.
 - The side menu lists storage, common places, your favorites, Trash and Settings.
 - **The Browse tab** at the bottom shows the name of the folder you are in. **Swipe right on it to go up** a folder and **swipe left to go back down** the way you came; the ‹ › marks show when you can. What a tap, swipe or long-press on it does can be changed (see [Gestures](#gestures)).
 - Folders refresh by themselves when something changes, such as a finished download. **⋮ > Refresh** (or a gesture) reloads whatever is on screen, shows a bar while it works and then the item count.
@@ -90,7 +90,7 @@ Categories, Recent files, Trash and search results have the same SORT and VIEW o
   Other up/down drags scroll the list as usual. Each sweep adds to what is already selected, so you can leave gaps.
 - The select-all button selects everything.
 - The bottom bar shows the main actions: **Copy to, Move to, Favorite, Share, Delete**. The rest (Go to location, Zip, Cut, Copy, Rename, Open with, Color, Info) are in **⋮**.
-- **Settings > Selection actions**: choose which actions go in the bar and in which order (drag ≡ above or below the line), and turn **Swipe to select** on or off with its own sensitivity.
+- **Settings > Selection actions**: tap **Bottom bar** or **⋮ menu** under each action to choose where it goes, drag ≡ to change the order, and turn **Swipe to select** on or off with its own sensitivity.
 
 ## Favorites and folder colors
 
@@ -105,7 +105,7 @@ Categories, Recent files, Trash and search results have the same SORT and VIEW o
 
 ## Trash
 
-Deleted files go to the Trash first, if it is on in **Settings > Files**. From the Trash you can **Restore** files or **Delete forever**. Trash is emptied automatically after 7, 14, 30 or 90 days, or never.
+Deleted files go to the Trash first, if it is on in **Settings > Delete and trash**. From the Trash you can **Restore** files or **Delete forever**. Trash is emptied automatically after 7, 14, 30 or 90 days, or never.
 
 ## Gestures
 
@@ -156,12 +156,13 @@ Settings are grouped. Tap a group to open it; only one is open at a time.
 
 To find a setting quickly, type in **Search settings** at the top. Each match shows where it lives (for example *Gestures › Browse tab*); tap it to open that group and tab, scroll to the setting and highlight it for a moment.
 
-- **Appearance**: theme, pure black, accent color, whether the app icon follows the accent, animations (Normal, Subtle, Off), compact rows, row details (which details show under each name, and in what order), date format (phone default, numeric, day first, ISO), show the time next to the date and its format (phone default, 24-hour, 12-hour), grid view, the order of the top bar buttons.
-- **Icons and buttons**: file icon style (Minimal, Detailed, Solid), whether a file's type (PDF, JPG…) is written in the icon or under its symbol, icon size, bottom bar buttons (Icons, Icons + labels, Labels), thumbnails for lists and Recent files.
-- **Home**: long-press to rearrange and its duration, which sections are shown, how many recent files Home and the full list show.
+- **Appearance**: theme, pure black, accent color, whether the app icon follows the accent, animations (Normal, Subtle, Off).
+- **Files and folders**: grid view, compact rows, hidden files, folders first, thumbnails, row details, folder sizes, date format (phone default, numeric, day first, ISO), show the time and its format (phone default, 24-hour, 12-hour).
+- **Icons and buttons**: file icon style (Minimal, Detailed, Solid), whether a file's type (PDF, JPG…) is written in the icon or under its symbol, icon size, the top bar buttons, the bottom bar buttons (Icons, Icons + labels, Labels).
+- **Home**: long-press to rearrange and its duration, which sections are shown, recent files (how many, tile size, previews, length of the full list).
 - **Gestures**: four tabs (Home, Folders, Files, Browse tab), see [Gestures](#gestures).
-- **Selection actions**: swipe to select, bottom bar and ⋮ menu.
-- **Files**: hidden files, folders first, folder sizes, confirm delete, trash.
+- **Selection actions**: swipe to select, and which actions sit in the bottom bar or the ⋮ menu.
+- **Delete and trash**: confirm delete, trash and when it empties itself.
 - **Language**: system, English or Italiano.
 - **Default app** and **About** (with a link to this page).
 

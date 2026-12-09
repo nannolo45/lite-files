@@ -56,8 +56,8 @@ Ogni modifica viene salvata appena lasci l'elemento. Se preferisci non usare la 
 
 - Il titolo grande è la cartella in cui ti trovi. Il percorso sopra il titolo si può toccare per tornare a una qualsiasi cartella superiore.
 - In alto: **☰** apre il menu laterale, l'**ingranaggio** apre le Impostazioni, **+** crea una nuova cartella o un nuovo file (PFM scorre fino a lì) e **⋮** contiene mostra/nascondi file nascosti, aggiungi ai preferiti, colore cartella e aggiorna.
-- Puoi spostare questi pulsanti: **Impostazioni > Aspetto > Barra in alto**. Trascinali sopra o sotto lo spazio per metterli a sinistra o a destra.
-- Sotto ogni nome c'è una riga di dettagli: di base **dimensione**, **data** e, per le cartelle, **quante cartelle e file contengono direttamente**. La dimensione di una cartella conta tutto il contenuto, a ogni livello; si calcola in background, quindi nelle cartelle grandi compare per un attimo **…**. Scegli quali dettagli mostrare e in che ordine in **Impostazioni > Aspetto > Dettagli delle righe** (trascinane uno sotto la linea per nasconderlo); tutte le righe seguono lo stesso ordine. Le dimensioni delle cartelle si possono disattivare in **Impostazioni > File > Dimensioni delle cartelle**.
+- Puoi spostare questi pulsanti in **Impostazioni > Icone e pulsanti > Barra in alto**: tocca **Sinistra** o **Destra** sotto ognuno e trascina ≡ per cambiare l'ordine.
+- Ogni riga mostra i suoi dettagli **sotto il nome** e **alla fine** della riga. Di base sotto il nome ci sono la data e, per le cartelle, quante cartelle e file contengono direttamente; alla fine c'è la dimensione. La dimensione di una cartella conta tutto il contenuto, a ogni livello; si calcola in background, quindi nelle cartelle grandi compare per un attimo **…**. In **Impostazioni > File e cartelle > Dettagli delle righe** scegli, per dimensione, data, contenuto della cartella e tipo, se metterli sotto il nome, alla fine o nasconderli, e trascina ≡ per decidere l'ordine. Tutte le righe lo seguono.
 - Il menu laterale elenca le memorie, i percorsi più comuni, i preferiti, il Cestino e le Impostazioni.
 - **La scheda Sfoglia** in basso mostra il nome della cartella in cui sei. **Scorri a destra per salire** di una cartella e **a sinistra per tornare giù** da dove eri venuto; i segni ‹ › indicano quando è possibile. Cosa fanno tocco, scorrimento e pressione prolungata si può cambiare (vedi [Gesti](#gesti)).
 - Le cartelle si aggiornano da sole quando qualcosa cambia, per esempio al termine di un download. **⋮ > Aggiorna** (o un gesto) ricarica quello che c'è sullo schermo, mostra una barra mentre lavora e poi il numero di elementi.
@@ -90,7 +90,7 @@ Categorie, File recenti, Cestino e risultati della ricerca hanno le stesse opzio
   Gli altri trascinamenti su e giù scorrono l'elenco come sempre. Ogni passata si aggiunge a quello che è già selezionato, quindi puoi lasciare dei buchi.
 - Il pulsante seleziona tutto seleziona ogni elemento.
 - La barra in basso mostra le azioni principali: **Copia in, Sposta in, Preferiti, Condividi, Elimina**. Le altre (Vai alla posizione, Comprimi, Taglia, Copia, Rinomina, Apri con, Colore, Info) sono in **⋮**.
-- **Impostazioni > Azioni sulla selezione**: scegli quali azioni mettere nella barra e in che ordine (trascina ≡ sopra o sotto la linea), e attiva o disattiva **Scorri per selezionare** con la sua sensibilità.
+- **Impostazioni > Azioni sulla selezione**: tocca **Barra in basso** o **Menu ⋮** sotto ogni azione per scegliere dove va, trascina ≡ per cambiare l'ordine e attiva o disattiva **Scorri per selezionare** con la sua sensibilità.
 
 ## Preferiti e colori delle cartelle
 
@@ -105,7 +105,7 @@ Categorie, File recenti, Cestino e risultati della ricerca hanno le stesse opzio
 
 ## Cestino
 
-Se il Cestino è attivo in **Impostazioni > File**, i file eliminati finiscono prima lì. Dal Cestino puoi **Ripristinare** i file oppure **Eliminarli per sempre**. Il Cestino si svuota da solo dopo 7, 14, 30 o 90 giorni, oppure mai.
+Se il Cestino è attivo in **Impostazioni > Eliminazione e cestino**, i file eliminati finiscono prima lì. Dal Cestino puoi **Ripristinare** i file oppure **Eliminarli per sempre**. Il Cestino si svuota da solo dopo 7, 14, 30 o 90 giorni, oppure mai.
 
 ## Gesti
 
@@ -156,12 +156,13 @@ Le impostazioni sono divise in gruppi. Tocca un gruppo per aprirlo; ne resta ape
 
 Per trovare subito un'impostazione, scrivi in **Cerca nelle impostazioni** in alto. Ogni risultato indica dove si trova (per esempio *Gesti › Scheda Sfoglia*); toccalo per aprire quel gruppo e quella scheda, scorrere fino all'impostazione ed evidenziarla per un attimo.
 
-- **Aspetto**: tema, nero puro, colore di accento, icona dell'app che segue l'accento, animazioni (Normali, Leggere, Disattivate), righe compatte, dettagli delle righe (quali dettagli mostrare sotto ogni nome e in che ordine), formato della data (predefinito del telefono, numerico, prima il giorno, ISO), mostra l'ora accanto alla data e il suo formato (predefinito del telefono, 24 ore, 12 ore), vista a griglia, l'ordine dei pulsanti della barra in alto.
-- **Icone e pulsanti**: stile delle icone dei file (Minimali, Dettagliate, Piene), se scrivere il tipo di file (PDF, JPG…) nell'icona o sotto il simbolo, dimensione delle icone, pulsanti della barra in basso (Icone, Icone + testo, Testo), miniature negli elenchi e nei File recenti.
-- **Home**: tieni premuto per riorganizzare e la sua durata, quali sezioni mostrare, quanti file recenti mostrano la Home e l'elenco completo.
+- **Aspetto**: tema, nero puro, colore di accento, icona dell'app che segue l'accento, animazioni (Normali, Leggere, Disattivate).
+- **File e cartelle**: vista a griglia, righe compatte, file nascosti, prima le cartelle, miniature, dettagli delle righe, dimensioni delle cartelle, formato della data (predefinito del telefono, numerico, prima il giorno, ISO), mostra l'ora e il suo formato (predefinito del telefono, 24 ore, 12 ore).
+- **Icone e pulsanti**: stile delle icone dei file (Minimali, Dettagliate, Piene), se scrivere il tipo di file (PDF, JPG…) nell'icona o sotto il simbolo, dimensione delle icone, i pulsanti della barra in alto, i pulsanti della barra in basso (Icone, Icone + testo, Testo).
+- **Home**: tieni premuto per riorganizzare e la sua durata, quali sezioni mostrare, file recenti (quanti, dimensione dei riquadri, anteprime, lunghezza dell'elenco completo).
 - **Gesti**: quattro schede (Home, Cartelle, File, Scheda Sfoglia), vedi [Gesti](#gesti).
-- **Azioni sulla selezione**: scorri per selezionare, barra in basso e menu ⋮.
-- **File**: file nascosti, prima le cartelle, dimensioni delle cartelle, conferma eliminazione, cestino.
+- **Azioni sulla selezione**: scorri per selezionare e quali azioni stanno nella barra in basso o nel menu ⋮.
+- **Eliminazione e cestino**: conferma eliminazione, cestino e quando si svuota da solo.
 - **Lingua**: sistema, English o Italiano.
 - **App predefinita** e **Informazioni** (con un link a questa pagina).
 
