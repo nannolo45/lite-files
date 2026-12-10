@@ -263,7 +263,8 @@ object FileOps {
 
     // ---- zip ----
 
-    fun isZip(f: File) = f.isFile && f.extension.lowercase(Locale.ROOT) in setOf("zip", "apks", "xapk", "jar", "epub", "cbz")
+    fun isZip(f: File) = f.isFile && isZipName(f.name)
+    fun isZipName(name: String) = name.substringAfterLast('.', "").lowercase(Locale.ROOT) in setOf("zip", "apks", "xapk", "jar", "epub", "cbz")
 
     /**
      * Extract a zip stream into [dest] (created if needed). Guards against "zip slip" paths.

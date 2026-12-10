@@ -98,6 +98,18 @@ class SmbFs(conn: NetConn, password: String) : RemoteFs {
         }
     }
 
+    override fun readRange(path: String, offset: Long, len: Int): ByteArray =
+        share.openFile(sp(path), EnumSet.of(AccessMask.GENERIC_READ), null, SMB2ShareAccess.ALL, SMB2CreateDisposition.FILE_OPEN, null).use { f ->
+            val buf = ByteArray(len)
+            var got = 0
+            while (got < len) {
+                val n = f.read(buf, offset + got, got, len - got)
+                if (n <= 0) break
+                got += n
+            }
+            if (got == len) buf else buf.copyOf(got)
+        }
+
     override fun write(path: String, input: InputStream, size: Long) {
         share.openFile(sp(path), EnumSet.of(AccessMask.GENERIC_WRITE), null, SMB2ShareAccess.ALL, SMB2CreateDisposition.FILE_OVERWRITE_IF, null).use { f ->
             f.outputStream.use { out -> CountingInput(input).copyTo(out, 256 * 1024) }

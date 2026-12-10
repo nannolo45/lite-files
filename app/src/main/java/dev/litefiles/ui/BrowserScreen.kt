@@ -353,7 +353,8 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
     val selFiles = remember(state.selection) { state.selection.map { File(it) } }
     val single = selFiles.singleOrNull()
     val selNet = selFiles.any { NetPath.isNet(it) }
-    val allDirs = selFiles.isNotEmpty() && selFiles.all { it.isDirectory }
+    fun isDir(f: File) = if (NetPath.isNet(f)) vm.netIsDir(f.path) else f.isDirectory
+    val allDirs = selFiles.isNotEmpty() && selFiles.all { isDir(it) }
     val allFavorite = allDirs && selFiles.all { it.absolutePath in settings.bookmarks }
     val (selBar, selMenu) = settings.selActions.barAndMenu()
     fun available(a: SelAction): Boolean = selFiles.isNotEmpty() && if (selNet) when (a) {
@@ -362,7 +363,9 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
         SelAction.RENAME -> single != null
         SelAction.OPEN_WITH -> single != null && state.items.plus(state.searchResults.orEmpty()).firstOrNull { it.path == single.path }?.isDir == false
         SelAction.LOCATE -> single != null && state.searchResults != null
-        SelAction.COPY_TO, SelAction.MOVE_TO, SelAction.DELETE, SelAction.CUT, SelAction.COPY -> true
+        SelAction.FAVORITE -> allDirs
+        SelAction.COLOR -> single != null && isDir(single)
+        SelAction.COPY_TO, SelAction.MOVE_TO, SelAction.DELETE, SelAction.CUT, SelAction.COPY, SelAction.ZIP -> true
         else -> false
     } else when (a) {
         SelAction.FAVORITE -> allDirs
@@ -423,6 +426,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
         when {
             live.selection.isNotEmpty() || live.virtual == Virtual.TrashBin -> vm.toggleSelect(item)
             item.isDir -> vm.open(item.file)
+            NetPath.isNet(item.file) && !vm.pickMode && FileOps.isZipName(item.name) -> dialog = DialogState.Archive(item.file)
             NetPath.isNet(item.file) -> vm.fetchNet(listOf(item.file)) { l ->
                 l.firstOrNull()?.let { if (vm.pickMode) activity.deliverPick(it) else activity.openFile(it) }
             }
@@ -647,9 +651,10 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                         style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    // Network folders: no thumbnails or counted folder contents (that would mean downloading everything).
-                    net -> CompositionLocalProvider(LocalFolderInfo provides false) {
-                        FileList(vm, state, items, settings.copy(thumbnails = false), sortChain, ::onItemClick) { item, a ->
+                    // Network folders: no counted folder contents (that would mean listing every subfolder);
+                    // thumbnails come from the server, cached on the phone.
+                    net -> CompositionLocalProvider(LocalFolderInfo provides false, LocalThumbSource provides vm.netThumbs) {
+                        FileList(vm, state, items, settings, sortChain, ::onItemClick) { item, a ->
                             val sel = a.sel
                             if (sel == null) { if (item.path !in vm.state.value.selection) vm.toggleSelect(item) } else perform(sel, listOf(item.file))
                         }
@@ -683,13 +688,13 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                     ) {
                         KindIcon(FileKind.FOLDER, settings.folderColors[p]?.let { Color(it) } ?: MaterialTheme.colorScheme.onBackground, 32.dp)
                         HSpace(12.dp)
-                        Text(File(p).name.ifEmpty { "/" }, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(placeName(p), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Hairline()
                 }
             }
         }
-        is DialogState.FolderColor -> FolderColorDialog(d.dir.name.ifEmpty { "/" }, settings.folderColors[d.dir.absolutePath], { dialog = null }) {
+        is DialogState.FolderColor -> FolderColorDialog(placeName(d.dir.path), settings.folderColors[d.dir.absolutePath], { dialog = null }) {
             vm.setFolderColor(d.dir, it)
             vm.clearSelection()
             dialog = null
@@ -714,11 +719,16 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
         is DialogState.Archive -> ArchiveDialog(
             d.file, { dialog = null },
             onExtract = { own -> vm.extract(d.file, own); dialog = null },
-            onOpenWith = { activity.openFile(d.file, chooser = true); dialog = null },
+            onOpenWith = {
+                if (NetPath.isNet(d.file)) vm.fetchNet(listOf(d.file)) { l -> l.firstOrNull()?.let { activity.openFile(it, chooser = true) } }
+                else activity.openFile(d.file, chooser = true)
+                dialog = null
+            },
+            size = if (NetPath.isNet(d.file)) vm.netSize(d.file.path) ?: 0L else d.file.length(),
         )
         is DialogState.Zip -> NameDialog(
             stringResource(R.string.dlg_compress),
-            (d.files.singleOrNull()?.nameWithoutExtension ?: state.dir.name.ifEmpty { "Archive" }) + ".zip",
+            (d.files.singleOrNull()?.nameWithoutExtension ?: (if (net && atTop) rootLabel else null) ?: state.dir.name.ifEmpty { "Archive" }) + ".zip",
             stringResource(R.string.create), { dialog = null }, allowUnchanged = true,
         ) { vm.zip(d.files, it); dialog = null }
     }
@@ -966,8 +976,8 @@ private fun MainHeader(
                         MenuText(stringResource(if (settings.showHidden) R.string.menu_hide_hidden else R.string.menu_show_hidden)) { menu = false; onToggleHidden() }
                         if (network) MenuText(stringResource(R.string.net_upload)) { menu = false; onUpload() }
                         if (network) MenuText(stringResource(R.string.net_edit)) { menu = false; onEditConnection() }
-                        if (!network) MenuText(stringResource(if (bookmarked) R.string.menu_unbookmark else R.string.menu_bookmark)) { menu = false; onBookmark() }
-                        if (!network) MenuText(stringResource(R.string.menu_color)) { menu = false; onColor() }
+                        MenuText(stringResource(if (bookmarked) R.string.menu_unbookmark else R.string.menu_bookmark)) { menu = false; onBookmark() }
+                        MenuText(stringResource(R.string.menu_color)) { menu = false; onColor() }
                         MenuText(stringResource(R.string.menu_refresh)) { menu = false; onRefresh() }
                     }
                 }
@@ -1169,7 +1179,7 @@ private fun DrawerContent(
                     val dir = File(p)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.weight(1f)) {
-                            DrawerRow(dir.name.ifEmpty { "/" }, null, state.dir == dir, folderColor = settings.folderColors[p]?.let { Color(it) } ?: MaterialTheme.colorScheme.onBackground) { onOpen(dir) }
+                            DrawerRow(placeName(p), null, state.dir == dir, folderColor = settings.folderColors[p]?.let { Color(it) } ?: MaterialTheme.colorScheme.onBackground) { onOpen(dir) }
                         }
                         SquareIcon(Icons.Filled.Close, stringResource(R.string.menu_unbookmark), tint = MaterialTheme.colorScheme.onSurfaceVariant) { vm.toggleBookmark(dir) }
                     }

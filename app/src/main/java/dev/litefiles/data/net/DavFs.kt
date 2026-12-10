@@ -93,6 +93,15 @@ class DavFs(conn: NetConn, password: String) : RemoteFs {
         call(req(url(path)).get().build()).use { r -> CountingInput(r.body!!.byteStream()).use { it.copyTo(out, 128 * 1024) } }
     }
 
+    override fun readRange(path: String, offset: Long, len: Int): ByteArray =
+        call(req(url(path)).header("Range", "bytes=$offset-${offset + len - 1}").get().build()).use { r ->
+            r.body!!.byteStream().use { input ->
+                // A server that ignores Range sends the whole file: skip to the part asked for.
+                if (r.code != 206 && offset > 0) input.skipFully(offset)
+                input.readUpTo(len)
+            }
+        }
+
     override fun write(path: String, input: InputStream, size: Long) {
         val body = object : RequestBody() {
             override fun contentType() = "application/octet-stream".toMediaType()

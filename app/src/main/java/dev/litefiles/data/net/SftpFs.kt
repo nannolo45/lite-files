@@ -75,6 +75,9 @@ class SftpFs(conn: NetConn, password: String, onNewKey: (String) -> Unit) : Remo
         CountingInput(sftp.get(q(path))).use { it.copyTo(out, 128 * 1024) }
     }
 
+    override fun readRange(path: String, offset: Long, len: Int): ByteArray =
+        sftp.get(q(path), null, offset).use { it.readUpTo(len) }
+
     override fun write(path: String, input: InputStream, size: Long) = sftp.put(CountingInput(input), q(path), ChannelSftp.OVERWRITE)
 
     override fun mkdir(path: String) = sftp.mkdir(q(path))

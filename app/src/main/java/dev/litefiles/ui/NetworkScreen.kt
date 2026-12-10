@@ -87,6 +87,7 @@ import dev.litefiles.data.Settings
 import dev.litefiles.data.net.NetConn
 import dev.litefiles.data.net.NetProto
 import dev.litefiles.data.net.NetStore
+import dev.litefiles.data.net.NetPath
 import dev.litefiles.data.net.Remote
 import dev.litefiles.data.net.RemoteEntry
 import kotlinx.coroutines.Dispatchers
@@ -252,4 +253,16 @@ private fun NetField(
         keyboardOptions = KeyboardOptions(keyboardType = keyboard, autoCorrectEnabled = false),
         modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
     )
+}
+
+/** The name shown for a favorite folder: a network location's top folder is called by its connection's name. */
+@Composable
+fun placeName(p: String): String {
+    val f = java.io.File(p)
+    if (NetPath.isNet(f) && NetPath.path(f) == "/") {
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        val conns by remember { NetStore.get(ctx) }.conns.collectAsStateWithLifecycle()
+        return conns.firstOrNull { it.id == NetPath.connId(f) }?.title ?: f.name
+    }
+    return f.name.ifEmpty { "/" }
 }

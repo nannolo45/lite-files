@@ -263,7 +263,7 @@ fun HomeContent(
                                         KindIcon(FileKind.FOLDER, settings.folderColors[p]?.let { Color(it) } ?: scheme.onBackground, 32.dp * LocalIconScale.current)
                                         HSpace(12.dp)
                                         Text(
-                                            File(p).name.ifEmpty { "/" }, style = MaterialTheme.typography.titleSmall,
+                                            placeName(p), style = MaterialTheme.typography.titleSmall,
                                             maxLines = 1, overflow = TextOverflow.Ellipsis,
                                         )
                                     }
