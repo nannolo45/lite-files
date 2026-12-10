@@ -547,29 +547,34 @@ private fun NetMenuItem(text: String, onClick: () -> Unit) =
 /** Network locations listed under the phone's own storage on Home. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun NetStorageRows(editing: Boolean, onEnterEdit: () -> Unit) {
+fun NetStorageRows(editing: Boolean, onEnterEdit: () -> Boolean) {
     val ctx = LocalContext.current
-    val conns by remember { NetStore.get(ctx) }.conns.collectAsStateWithLifecycle()
+    val store = remember { NetStore.get(ctx) }
+    val conns by store.conns.collectAsStateWithLifecycle()
     val actions = LocalNetActions.current
-    conns.forEach { c ->
+    if (conns.isNotEmpty()) {
         Hairline()
-        Row(
-            Modifier.fillMaxWidth().combinedClickable(onClick = { if (!editing) actions.open(c.id) }, onLongClick = onEnterEdit)
-                .padding(horizontal = 20.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Outlined.Dns, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onBackground)
-            HSpace(12.dp)
-            Column(Modifier.weight(1f)) {
-                Text(c.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Caption(c.proto.label + " · " + c.host)
+        // In Home's edit mode, hold and drag a volume to change the order (also used by the side menu and Settings).
+        ReorderGrid(
+            conns, key = { it.id }, editing = editing, onEnterEdit = onEnterEdit,
+            onMove = { order -> store.move(order.map { it.id }) },
+            onClick = { c -> if (!editing) actions.open(c.id) },
+            columns = 1, rowHeight = 60.dp,
+        ) { c ->
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.Dns, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onBackground)
+                HSpace(12.dp)
+                Column(Modifier.weight(1f)) {
+                    Text(c.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Caption(c.proto.label + " · " + c.host)
+                }
+                if (!editing) Text("→", style = MaterialTheme.typography.titleLarge)
             }
-            Text("→", style = MaterialTheme.typography.titleLarge)
         }
     }
     Hairline()
     Row(
-        Modifier.fillMaxWidth().combinedClickable(onClick = { if (!editing) actions.add() }, onLongClick = onEnterEdit)
+        Modifier.fillMaxWidth().combinedClickable(onClick = { if (!editing) actions.add() }, onLongClick = { onEnterEdit() })
             .heightIn(min = 48.dp).padding(horizontal = 20.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
