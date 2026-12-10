@@ -582,7 +582,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                 .onFailure { e ->
                     say(
                         when (e) {
-                            is OpException -> str(e.res, *e.args)
+                            is OpException -> str(e.res, *e.args.map { a -> if (a is dev.litefiles.data.net.StageRef) str(a.res) else a }.toTypedArray())
                             else -> e.message ?: str(R.string.msg_error)
                         },
                     )

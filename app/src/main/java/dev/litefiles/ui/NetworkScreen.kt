@@ -97,7 +97,7 @@ private fun RemoteEntry.asItem(connId: String) =
     FileItem(File("/network/$connId$path"), name, isDir, size, modified, -1, hidden)
 
 private fun explain(ctx: android.content.Context, e: Throwable): String = when (e) {
-    is OpException -> ctx.getString(e.res, *e.args)
+    is OpException -> ctx.getString(e.res, *e.args.map { a -> if (a is dev.litefiles.data.net.StageRef) ctx.getString(a.res) else a }.toTypedArray())
     else -> e.message?.takeIf { it.isNotBlank() } ?: ctx.getString(R.string.msg_error)
 }
 
