@@ -143,6 +143,10 @@ import dev.litefiles.data.Settings
 import dev.litefiles.data.SortRule
 import kotlinx.coroutines.launch
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import androidx.compose.runtime.produceState
+import androidx.compose.foundation.layout.width
 
 private sealed interface DialogState {
     data object NewFolder : DialogState
@@ -434,6 +438,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                     when {
                         mode == 1 -> SelectionHeader(
                             count = state.selection.size,
+                            selection = state.selection,
                             menuItems = if (isTrash) emptyList() else selMenu.filter { available(it) }.map { a -> a.menuLabel(allFavorite) to { perform(a) } },
                             onClose = vm::clearSelection,
                             onSelectAll = vm::selectAll,
@@ -932,6 +937,7 @@ private fun MenuText(text: String, onClick: () -> Unit) {
 @Composable
 private fun SelectionHeader(
     count: Int,
+    selection: Set<String>,
     menuItems: List<Pair<String, () -> Unit>>,
     onClose: () -> Unit,
     onSelectAll: () -> Unit,
@@ -948,11 +954,30 @@ private fun SelectionHeader(
             }
         }
     }
-    Text(
-        stringResource(R.string.selected_count, count),
-        Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
-        style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.primary,
-    )
+    // Total size of the selection: files right away, folders (every level) as they are counted.
+    val gen = dev.litefiles.data.FolderStats.generation.intValue
+    val total by produceState<Long?>(null, selection, gen) {
+        value = withContext(Dispatchers.IO) {
+            var bytes = 0L
+            for (p in selection) {
+                val f = File(p)
+                bytes += if (f.isDirectory) dev.litefiles.data.FolderStats.get(f).bytes else f.length()
+            }
+            bytes
+        }
+    }
+    Row(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp), verticalAlignment = Alignment.Bottom) {
+        Text(
+            stringResource(R.string.selected_count, count), Modifier.alignByBaseline(),
+            style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.primary, maxLines = 1,
+        )
+        Spacer(Modifier.width(14.dp))
+        Text(
+            total?.let { formatSize(it) } ?: "…", Modifier.alignByBaseline().weight(1f, fill = false),
+            style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
+            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+        )
+    }
 }
 
 @Composable
