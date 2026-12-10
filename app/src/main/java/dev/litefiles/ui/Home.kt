@@ -298,7 +298,7 @@ fun HomeContent(
                                         }
                                     }
                                 }
-                                NetStorageRows(editing) { enterEdit() }
+                                NetStorageRows(editing, enterEdit)
                                 }
 
                                 HomeSection.CATEGORIES -> ReorderGrid(

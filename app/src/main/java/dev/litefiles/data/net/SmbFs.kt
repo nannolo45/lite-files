@@ -30,6 +30,11 @@ class SmbFs(conn: NetConn, password: String) : RemoteFs {
             .withTimeout(20, TimeUnit.SECONDS)
             .withSoTimeout(25, TimeUnit.SECONDS)
             .withDfsEnabled(false)
+            // Start with the old-style negotiate so an SMB1-only server is recognised and explained
+            // instead of just hanging up; still settles on SMB 2/3.
+            .withMultiProtocolNegotiate(true)
+            // Use SMB3 encryption where the server offers it (some shares require it).
+            .withEncryptData(true)
             .build(),
     )
     private val connection: Connection
@@ -42,15 +47,20 @@ class SmbFs(conn: NetConn, password: String) : RemoteFs {
         val parts = conn.path.replace('\\', '/').trim('/').split('/').filter { it.isNotEmpty() }
         if (parts.isEmpty()) throw OpException(R.string.net_err_no_share)
         base = parts.drop(1).joinToString("/")
+        // Which step failed goes into the error, so "the server hung up" says when.
+        var stage = R.string.net_stage_connect
         try {
             connection = client.connect(conn.host.trim(), conn.portOrDefault)
+            stage = R.string.net_stage_login
             val auth = if (conn.user.isBlank()) AuthenticationContext.guest()
             else AuthenticationContext(conn.user.trim(), password.toCharArray(), conn.domain.trim().ifEmpty { null })
             session = connection.authenticate(auth)
+            stage = R.string.net_stage_share
             share = session.connectShare(parts[0]) as? DiskShare ?: throw OpException(R.string.net_err_share)
         } catch (e: Exception) {
             runCatching { client.close() }
-            throw e
+            if (e is OpException) throw e
+            throw StageException(stage, e)
         }
     }
 

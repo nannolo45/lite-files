@@ -984,7 +984,7 @@ private fun SelectionHeader(
 }
 
 @Composable
-private fun SearchHeader(query: String, folder: String, onQuery: (String) -> Unit, onClose: () -> Unit) {
+internal fun SearchHeader(query: String, folder: String, onQuery: (String) -> Unit, onClose: () -> Unit) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1008,7 +1008,7 @@ private fun SearchHeader(query: String, folder: String, onQuery: (String) -> Uni
 
 /** SORT and VIEW as plain text columns, as in the Swiss mockup. */
 @Composable
-private fun SortViewRow(
+internal fun SortViewRow(
     chain: List<SortRule>,
     folderOnly: Boolean,
     count: Int,

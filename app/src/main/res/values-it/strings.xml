@@ -523,4 +523,12 @@
     <string name="clean_view_list">Vista a elenco</string>
     <string name="clean_moving">Spostamento nel cestino… %1$d di %2$d</string>
     <string name="clean_deleting">Eliminazione… %1$d di %2$d</string>
+    <string name="net_err_smb1">Questo server parla solo SMB1, vecchio e poco sicuro, quindi PFM non lo supporta. Attiva SMB2 o SMB3 nelle impostazioni di condivisione file del NAS.</string>
+    <string name="net_err_closed">Il server ha chiuso la connessione%1$s senza rispondere. Controlla che SMB sia attivo nelle impostazioni dei servizi file del NAS, che SMB2 o SMB3 siano consentiti e che nessuna restrizione per IP o dispositivo blocchi questo telefono.</string>
+    <string name="net_err_other">Qualcosa è andato storto%1$s: %2$s</string>
+    <string name="net_stage_connect"> durante la connessione</string>
+    <string name="net_stage_login"> durante l\'accesso</string>
+    <string name="net_stage_share"> aprendo la condivisione</string>
+    <string name="net_searching">Ricerca… %1$d elementi letti</string>
+    <string name="net_no_results">Nessun risultato</string>
 </resources>

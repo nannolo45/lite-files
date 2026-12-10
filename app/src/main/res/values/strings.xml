@@ -524,4 +524,12 @@
     <string name="clean_view_list">List view</string>
     <string name="clean_moving">Moving to trash… %1$d of %2$d</string>
     <string name="clean_deleting">Deleting… %1$d of %2$d</string>
+    <string name="net_err_smb1">This server only speaks SMB1, which is old and unsafe, so PFM doesn\'t support it. Turn on SMB2 or SMB3 in the NAS\'s file sharing settings.</string>
+    <string name="net_err_closed">The server hung up%1$s without answering. Check that SMB is on in the NAS\'s file service settings, that SMB2 or SMB3 is allowed, and that no IP or device restriction blocks this phone.</string>
+    <string name="net_err_other">Something went wrong%1$s: %2$s</string>
+    <string name="net_stage_connect"> while connecting</string>
+    <string name="net_stage_login"> while logging in</string>
+    <string name="net_stage_share"> while opening the share</string>
+    <string name="net_searching">Searching… %1$d items listed</string>
+    <string name="net_no_results">No matches</string>
 </resources>

@@ -41,6 +41,12 @@ interface RemoteFs : Closeable {
 /** How long to wait for a server to answer a new connection before saying it can't be reached. */
 const val CONNECT_TIMEOUT_MS = 8_000
 
+/** A message argument that names a connection step; the screen turns it into text. */
+data class StageRef(val res: Int)
+
+/** A connection step ([stage], a string resource) failed with [cause]. */
+class StageException(val stage: Int, cause: Throwable) : IOException(cause.toString(), cause)
+
 /** Thrown when an SFTP server's key differs from the one remembered. */
 class HostKeyChanged(val fingerprint: String) : IOException("host key changed")
 
@@ -111,6 +117,11 @@ object Remote {
     } catch (e: Exception) {
         val m = (e.message ?: "") + " " + (e.cause?.message ?: "") + " " + (e.cause?.javaClass?.simpleName ?: "")
         when {
+            m.contains("SMB1NotSupported") || m.contains("SMBv1 is not supported") -> throw OpException(R.string.net_err_smb1)
+            // Connected, then the server hung up without answering: a proxy in front of it (e.g. Tailscale in
+            // a container on the NAS) or a server that refuses this phone.
+            m.contains("EOF while reading") || m.contains("transport is disconnected") || m.contains("EOFException") ->
+                throw OpException(R.string.net_err_closed, stageOf(e))
             e.cause is UnknownHostException || m.contains("UnknownHost") -> throw OpException(R.string.net_err_host)
             m.contains("unreachable", true) || m.contains("No route", true) || m.contains("NoRouteToHost") ||
                 m.contains("socket is not established") || m.contains("SocketTimeout") || m.contains("connect timed out", true) ->
@@ -122,10 +133,17 @@ object Remote {
             m.contains("OBJECT_NAME_COLLISION") || m.contains("HTTP 412") -> throw OpException(R.string.net_err_exists)
             m.contains("timeout", true) || m.contains("timed out", true) -> throw OpException(R.string.net_err_timeout)
             m.contains("Connection refused", true) -> throw OpException(R.string.net_err_refused)
-            e is IOException -> throw e
-            else -> throw IOException(e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName, e)
+            m.contains("cancelled") -> throw e as? IOException ?: IOException("cancelled", e)
+            else -> {
+                var root: Throwable = e
+                while (root.cause != null && root.cause !== root) root = root.cause!!
+                throw OpException(R.string.net_err_other, stageOf(e), root.message?.takeIf { it.isNotBlank() } ?: root.javaClass.simpleName)
+            }
         }
     }
+
+    /** The step a connection failed at, for messages (resolved to text by the screen). */
+    private fun stageOf(e: Throwable): Any = (e as? StageException)?.stage?.let { StageRef(it) } ?: ""
 
     // ---- transfers ----
 
