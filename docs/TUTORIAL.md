@@ -107,7 +107,7 @@ Categories, Recent files, Trash and search results have the same SORT and VIEW o
 
 ## Clean up
 
-**Clean up** finds files you can remove to free space. Open it from the **Clean up** line at the bottom of Home, from the side menu, or with a gesture (the **Clean up** action in Settings > Gestures). The first time it scans the whole phone, which takes a few seconds; the result is kept while PFM is open, and the ↻ button scans again.
+**Clean up** finds files you can remove to free space. Open it from the **Clean up** section on Home (second to last at first; move it or hide it like any other section), from the side menu, or with a gesture (the **Clean up** action in Settings > Gestures). The first time it scans the whole phone, which takes a few seconds; the result is kept while PFM is open, and the ↻ button scans again.
 
 - **Safe to clean now** (the orange panel) lists things you never need to check: PFM's own trash, other apps' trash (the Gallery's recently deleted files), thumbnail caches, temp files and logs, and empty folders. Untick any of them, tap **Clean**, then tap again within three seconds to confirm. A bar shows the progress, and the result says how much was freed after checking the files are really gone. These are deleted for good.
 - **Worth a look** shows the rest as cards, biggest first: large files (over 100 MB), messaging media (WhatsApp and Telegram, one row per folder), duplicates (extra copies; one copy always stays), installers (APK files), raw + JPG pairs (the JPG copy of a raw photo), old downloads (not changed for 90 days) and screenshots older than a month.

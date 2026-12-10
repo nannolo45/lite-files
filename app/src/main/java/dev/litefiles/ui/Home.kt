@@ -322,6 +322,7 @@ fun HomeContent(
                                     Gap(16.dp)
                                 }
 
+                                HomeSection.CLEANUP -> CleanupEntry(onClick = { if (!editing) onCleanup() }, onLongClick = { enterEdit() })
                                 HomeSection.TRASH -> Row(
                                     Modifier.fillMaxWidth()
                                         .combinedClickable(onClick = { if (!editing) onTrash() }, onLongClick = { enterEdit() })
@@ -341,7 +342,6 @@ fun HomeContent(
                 }
             }
             item(key = "#end") {
-                if (!editing) CleanupEntry(onCleanup)
                 if (!canLongPress && !editing) Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp)) {
                     TextAction(stringResource(R.string.home_edit)) { editing = true }
                 }
@@ -397,9 +397,10 @@ private fun RecentTile(item: FileItem, selected: Boolean, thumbnails: Boolean, t
     }
 }
 
-/** A quiet "Clean up" line at the very end of Home, with the last scan's numbers when there is one. */
+/** The Clean up section: the last scan's numbers when there is one, quiet like the Trash line. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun CleanupEntry(onClick: () -> Unit) {
+private fun CleanupEntry(onClick: () -> Unit, onLongClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val last = dev.litefiles.data.Cleanup.last
     val sub = if (last == null) stringResource(R.string.clean_entry_hint) else stringResource(
@@ -408,14 +409,11 @@ private fun CleanupEntry(onClick: () -> Unit) {
         formatSize(last.bytes(dev.litefiles.data.CleanTier.REVIEW) + last.bytes(dev.litefiles.data.CleanTier.PERSONAL)),
     )
     Row(
-        Modifier.fillMaxWidth().clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 14.dp),
+        Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.clean_title), style = MaterialTheme.typography.titleSmall, color = scheme.onSurfaceVariant)
-            Text(sub, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        Text("→", style = MaterialTheme.typography.titleLarge, color = scheme.onSurfaceVariant)
+        Text(sub, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text("→", style = MaterialTheme.typography.titleLarge)
     }
 }

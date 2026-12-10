@@ -107,7 +107,7 @@ Categorie, File recenti, Cestino e risultati della ricerca hanno le stesse opzio
 
 ## Pulizia
 
-**Pulizia** trova i file che puoi eliminare per liberare spazio. Aprila dalla riga **Pulizia** in fondo alla home, dal menu laterale o con un gesto (l'azione **Pulizia** in Impostazioni > Gesti). La prima volta analizza tutto il telefono, in pochi secondi; il risultato resta finché PFM è aperta, e il pulsante ↻ ripete la scansione.
+**Pulizia** trova i file che puoi eliminare per liberare spazio. Aprila dalla sezione **Pulizia** della home (all'inizio è la penultima; puoi spostarla o nasconderla come le altre sezioni), dal menu laterale o con un gesto (l'azione **Pulizia** in Impostazioni > Gesti). La prima volta analizza tutto il telefono, in pochi secondi; il risultato resta finché PFM è aperta, e il pulsante ↻ ripete la scansione.
 
 - **Da pulire subito** (il riquadro arancione) elenca cose che non serve controllare: il cestino di PFM, il cestino di altre app (i file eliminati di recente dalla Galleria), le cache delle miniature, i file temporanei e i log, le cartelle vuote. Togli la spunta a quello che vuoi tenere, tocca **Pulisci** e poi di nuovo entro tre secondi per confermare. Una barra mostra l'avanzamento, e alla fine vedi quanto spazio è stato liberato, dopo aver verificato che i file non ci siano più. Questi file vengono cancellati definitivamente.
 - **Da controllare** mostra il resto come riquadri, dai più grandi: file grandi (oltre 100 MB), media delle chat (WhatsApp e Telegram, una riga per cartella), duplicati (le copie in più; una copia resta sempre), installatori (file APK), coppie RAW + JPG (la copia JPG di una foto RAW), download vecchi (non modificati da 90 giorni) e screenshot più vecchi di un mese.

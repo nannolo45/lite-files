@@ -185,13 +185,20 @@ enum class HomeSection(@StringRes val label: Int) {
     STORAGE(R.string.section_storage),
     CATEGORIES(R.string.section_categories),
     RECENT(R.string.section_recent),
+    CLEANUP(R.string.clean_title),
     TRASH(R.string.trash),
 }
 
 /** Parses "A,B,C", drops unknown names and appends sections that are missing. */
 fun decodeHome(s: String?): List<HomeSection> {
     val known = s?.split(',')?.mapNotNull { n -> HomeSection.entries.firstOrNull { it.name == n } }?.distinct().orEmpty()
-    return known + HomeSection.entries.filter { it !in known }
+    // A section added in a newer version goes where it sits by default: before the next section that follows it.
+    val out = known.toMutableList()
+    HomeSection.entries.filter { it !in known }.forEach { m ->
+        val next = HomeSection.entries.drop(m.ordinal + 1).firstOrNull { it in out }
+        if (next == null) out += m else out.add(out.indexOf(next), m)
+    }
+    return out
 }
 
 /** Colours a folder can be tagged with (Swiss palette). */
