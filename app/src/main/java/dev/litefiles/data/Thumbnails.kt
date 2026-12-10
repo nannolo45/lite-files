@@ -25,9 +25,10 @@ object Thumbnails {
         cache.get(k)?.let { return it }
         val bmp = runCatching {
             when (kind) {
-                FileKind.IMAGE -> if (Build.VERSION.SDK_INT >= 29) {
-                    ThumbnailUtils.createImageThumbnail(file, Size(px, px), CancellationSignal())
-                } else decodeSampled(file, px)
+                FileKind.IMAGE -> runCatching {
+                    if (Build.VERSION.SDK_INT >= 29) ThumbnailUtils.createImageThumbnail(file, Size(px, px), CancellationSignal())
+                    else decodeSampled(file, px)
+                }.getOrNull() ?: embeddedPreview(file, px)
                 FileKind.VIDEO -> if (Build.VERSION.SDK_INT >= 29) {
                     ThumbnailUtils.createVideoThumbnail(file, Size(px, px), CancellationSignal())
                 } else null
@@ -36,6 +37,31 @@ object Thumbnails {
         }.getOrNull() ?: return null
         cache.put(k, bmp)
         return bmp
+    }
+
+    /** Raw photos (DNG, CR2, NEF…) carry a JPEG preview inside; use it when the image itself can't be decoded. */
+    private fun embeddedPreview(file: File, px: Int): Bitmap? = runCatching {
+        val exif = android.media.ExifInterface(file.absolutePath)
+        val bmp = exif.thumbnailBitmap ?: exif.previewBytes()?.let { BitmapFactory.decodeByteArray(it, 0, it.size, sampled(it, px)) }
+            ?: return null
+        val rotation = when (exif.getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1)) {
+            android.media.ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+            android.media.ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+            android.media.ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+            else -> 0f
+        }
+        if (rotation == 0f) bmp
+        else Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, android.graphics.Matrix().apply { postRotate(rotation) }, true)
+    }.getOrNull()
+
+    private fun android.media.ExifInterface.previewBytes(): ByteArray? = if (hasThumbnail()) thumbnail else null
+
+    private fun sampled(bytes: ByteArray, px: Int): BitmapFactory.Options {
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
+        var sample = 1
+        while (o.outWidth / (sample * 2) >= px && o.outHeight / (sample * 2) >= px) sample *= 2
+        return BitmapFactory.Options().apply { inSampleSize = sample }
     }
 
     private fun decodeSampled(file: File, px: Int): Bitmap? {

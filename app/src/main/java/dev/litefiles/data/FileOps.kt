@@ -230,7 +230,9 @@ object FileOps {
     fun kindOf(item: FileItem): FileKind {
         if (item.isDir) return FileKind.FOLDER
         return when (item.extension) {
-            "jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "heif", "avif", "svg" -> FileKind.IMAGE
+            "jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "heif", "avif", "svg",
+            // Camera raw files (DNG and the common makers' formats)
+            "dng", "cr2", "cr3", "nef", "nrw", "arw", "srf", "sr2", "orf", "rw2", "raf", "srw", "pef", "raw" -> FileKind.IMAGE
             "mp4", "mkv", "webm", "avi", "mov", "3gp", "m4v", "ts" -> FileKind.VIDEO
             "mp3", "m4a", "aac", "flac", "ogg", "opus", "wav", "amr", "mid" -> FileKind.AUDIO
             "pdf" -> FileKind.PDF
