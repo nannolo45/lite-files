@@ -281,12 +281,12 @@ fun FileRow(
     extraLine: String?,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    stat: FolderStat? = folderStat(item),
 ) {
     val scheme = MaterialTheme.colorScheme
     val fg by animateColorAsState(if (selected) scheme.background else scheme.onBackground, motionSpec(), label = "fg")
     val sub by animateColorAsState(if (selected) scheme.background.copy(alpha = 0.7f) else scheme.onSurfaceVariant, motionSpec(), label = "sub")
     val bg by animateColorAsState(if (selected) scheme.onBackground else scheme.background, motionSpec(), label = "bg")
-    val stat = folderStat(item)
     Column(
         Modifier.fillMaxWidth()
             .background(bg)

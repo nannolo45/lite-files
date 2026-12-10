@@ -10,7 +10,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,14 +24,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.material.icons.Icons
@@ -71,7 +67,10 @@ import dev.litefiles.data.CleanKind
 import dev.litefiles.data.CleanReport
 import dev.litefiles.data.CleanTier
 import dev.litefiles.data.Cleanup
+import dev.litefiles.data.FileItem
 import dev.litefiles.data.FileOps
+import dev.litefiles.data.FolderStat
+import dev.litefiles.data.SortRule
 import dev.litefiles.data.Settings
 import dev.litefiles.data.Trash
 import kotlinx.coroutines.Dispatchers
@@ -128,7 +127,9 @@ fun CleanupScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         if (group != null) {
             ReviewList(
-                group = group, toTrash = settings.trashEnabled, trashDays = settings.trashDays, moving = moving,
+                group = group, settings = settings, moving = moving,
+                onSort = { c -> vm.setSort(SORT_KEY, c, true) },
+                onGrid = { g -> vm.updateSettings { it.copy(gridView = g) } },
                 onOpenFile = { activity.openFile(it) },
                 onBack = { open = null },
             ) { chosen ->
@@ -382,52 +383,67 @@ private fun CacheCard(modifier: Modifier, onClick: () -> Unit) {
     }
 }
 
-private enum class CleanSort(val label: Int) { SIZE(R.string.clean_sort_size), DATE(R.string.clean_sort_date), NAME(R.string.clean_sort_name) }
+/** A Clean up row as the browser's file item, so it sorts and draws exactly like a folder listing. */
+private class Shown(val clean: CleanItem, val file: FileItem, val stat: FolderStat?)
+
+private fun shownOf(c: CleanItem): Shown {
+    val f = c.files.firstOrNull() ?: File(c.key)
+    // A row that stands for several files (a WhatsApp folder) or a whole folder reads as a folder.
+    val group = c.files.size > 1 || c.key.startsWith("m:")
+    val dir = group || c.key.startsWith("h:") || c.key.startsWith("e:") || f.isDirectory
+    val name = if (group || c.key.startsWith("h:")) c.title else c.title.ifEmpty { f.name }
+    val note = when {
+        group || c.key.startsWith("h:") -> null
+        else -> c.detail.ifEmpty { null }
+    }
+    val item = FileItem(
+        file = if (group) (f.parentFile ?: f) else f, name = name, isDir = dir, size = c.bytes, lastModified = c.modified,
+        childCount = c.files.size, hidden = name.startsWith("."), note = note,
+    )
+    val stat = if (dir) FolderStat(c.bytes, if (group) c.files.size else 0, 0) else null
+    return Shown(c, item, stat)
+}
 
 @Composable
 private fun ReviewList(
     group: CleanGroup,
-    toTrash: Boolean,
-    trashDays: Int,
+    settings: Settings,
     moving: Pair<Int, Int>?,
+    onSort: (List<SortRule>) -> Unit,
+    onGrid: (Boolean) -> Unit,
     onOpenFile: (File) -> Unit,
     onBack: () -> Unit,
     onRemove: (List<CleanItem>) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val toTrash = settings.trashEnabled
+    val trashDays = settings.trashDays
     var sel by remember(group.kind) { mutableStateOf(group.items.filter { it.preselected }.map { it.key }.toSet()) }
-    var sort by rememberSaveable { mutableStateOf(CleanSort.SIZE) }
-    var desc by rememberSaveable { mutableStateOf(true) }
+    val chain = settings.sortFor(SORT_KEY)
+    val grid = settings.gridView
+    var sorting by remember { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
-    var grid by rememberSaveable { mutableStateOf(false) }
-    val shown = remember(group.items, sort, desc, query) {
+    val all = remember(group.items) { group.items.map(::shownOf) }
+    val shown = remember(all, chain, query) {
         val q = query.trim().lowercase()
-        val base = if (q.isEmpty()) group.items else group.items.filter { q in it.title.lowercase() || q in it.detail.lowercase() }
-        val cmp: Comparator<CleanItem> = when (sort) {
-            CleanSort.SIZE -> compareBy<CleanItem> { it.bytes }
-            CleanSort.DATE -> compareBy<CleanItem> { it.modified }
-            CleanSort.NAME -> Comparator<CleanItem> { a, b -> a.title.compareTo(b.title, ignoreCase = true) }
-        }
-        base.sortedWith(if (desc) cmp.reversed() else cmp)
+        val base = if (q.isEmpty()) all else all.filter { q in it.file.name.lowercase() || q in it.clean.detail.lowercase() }
+        val cmp = FileOps.comparator(chain, foldersFirst = false, folderBytes = true)
+        base.sortedWith { x, y -> cmp.compare(x.file, y.file) }
     }
     // Rows that left the list (after a clean) drop out of the selection.
     val keys = group.items.map { it.key }.toSet()
     val live = sel intersect keys
     val chosen = group.items.filter { it.key in live }
-    val shownKeys = shown.map { it.key }.toSet()
+    val shownKeys = shown.map { it.clean.key }.toSet()
     val allOn = shown.isNotEmpty() && shownKeys.all { it in live }
     var confirm by remember { mutableStateOf(false) }
     val busy = moving != null
     fun toggle(item: CleanItem) { if (!busy) sel = if (item.key in live) sel - item.key else sel + item.key }
+    fun open(item: CleanItem) { item.files.singleOrNull()?.takeIf { it.isFile }?.let(onOpenFile) }
 
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.padding(start = 4.dp, top = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             SquareIcon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), onClick = onBack)
-            Box(Modifier.weight(1f))
-            SquareIcon(
-                if (grid) Icons.AutoMirrored.Filled.ViewList else Icons.Filled.GridView,
-                stringResource(if (grid) R.string.clean_view_list else R.string.clean_view_grid),
-            ) { grid = !grid }
         }
         Text(stringResource(group.kind.label), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(horizontal = 20.dp))
         Text(
@@ -448,23 +464,10 @@ private fun ReviewList(
             }
             if (query.isNotEmpty()) SquareIcon(Icons.Filled.Close, stringResource(R.string.close)) { query = "" }
         }
-        // Sort: tap a choice, tap it again to flip the direction.
-        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Caption(stringResource(R.string.label_sort))
-            HSpace(4.dp)
-            CleanSort.entries.forEach { o ->
-                val on = o == sort
-                Box(
-                    Modifier.height(34.dp).border(2.dp, if (on) scheme.onBackground else scheme.outlineVariant)
-                        .background(if (on) scheme.onBackground else Color.Transparent)
-                        .clickable(role = Role.Button) { if (on) desc = !desc else { sort = o; desc = o != CleanSort.NAME } }
-                        .padding(horizontal = 12.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(stringResource(o.label) + if (on) (if (desc) " ↓" else " ↑") else "", style = MaterialTheme.typography.labelLarge, color = if (on) scheme.background else scheme.onBackground)
-                }
-            }
-        }
+        Hairline()
+        // The same SORT and VIEW row as in folders.
+        SortViewRow(chain = chain, folderOnly = false, count = shown.size, grid = grid, onSort = { sorting = true }, onGrid = onGrid)
+        Gap(6.dp)
         Hairline()
         Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = !busy, role = Role.Checkbox) { sel = if (allOn) sel - shownKeys else sel + shownKeys }
@@ -474,60 +477,27 @@ private fun ReviewList(
             SquareCheck(allOn)
             HSpace(14.dp)
             Caption(stringResource(R.string.select_all), Modifier.weight(1f), color = scheme.onBackground)
-            Text(itemsText(shown.size), style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
         }
         Hairline()
-        if (grid) LazyVerticalGrid(GridCells.Adaptive(108.dp), Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            gridItems(shown, key = { it.key }) { item ->
-                val on = item.key in live
-                Column(Modifier.combinedClickable(
-                    role = Role.Checkbox,
-                    onLongClick = { item.files.singleOrNull()?.takeIf { it.isFile }?.let(onOpenFile) },
-                ) { toggle(item) }) {
-                    Box(Modifier.fillMaxWidth().aspectRatio(1f).background(scheme.surfaceContainerHigh)
-                        .then(if (on) Modifier.border(3.dp, scheme.primary) else Modifier), contentAlignment = Alignment.Center) {
-                        val p = item.preview
-                        if (p != null && p.isFile) FileMarker(FileOps.toItem(p), 72.dp, thumbnails = true)
-                        else Text(item.tag, style = MaterialTheme.typography.titleMedium, color = scheme.onSurfaceVariant)
-                        Box(Modifier.align(Alignment.TopStart).padding(6.dp)) { SquareCheck(on, 20.dp) }
-                    }
-                    Gap(4.dp)
-                    Text(item.title, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(formatSize(item.bytes), style = MaterialTheme.typography.labelLarge)
-                }
+        // Tap ticks a row, long-press opens the file: like a folder in selection mode.
+        if (grid) LazyVerticalGrid(GridCells.Adaptive(108.dp * LocalIconScale.current), Modifier.weight(1f),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp, 8.dp)) {
+            gridItems(shown, key = { it.clean.key }) { s ->
+                FileCell(s.file, s.clean.key in live, settings.thumbnails, { toggle(s.clean) }, { open(s.clean) })
             }
         } else LazyColumn(Modifier.weight(1f)) {
-            items(shown, key = { it.key }) { item ->
-                val on = item.key in live
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 64.dp)
-                        .combinedClickable(
-                            role = Role.Checkbox,
-                            onLongClick = { item.files.singleOrNull()?.takeIf { it.isFile }?.let(onOpenFile) },
-                        ) { toggle(item) }
-                        .padding(horizontal = 20.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    SquareCheck(on)
-                    HSpace(14.dp)
-                    val p = item.preview
-                    if (p != null && p.isFile) FileMarker(FileOps.toItem(p), 44.dp, thumbnails = true)
-                    else Box(Modifier.size(44.dp).background(scheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
-                        Text(item.tag, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1)
-                    }
-                    HSpace(14.dp)
-                    Column(Modifier.weight(1f)) {
-                        Text(item.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(
-                            item.detail + (if (item.modified > 0) " · " + formatDate(item.modified) else ""),
-                            style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    HSpace(10.dp)
-                    Text(formatSize(item.bytes), style = MaterialTheme.typography.labelLarge)
-                }
-                Hairline(Modifier.padding(start = 20.dp))
+            items(shown, key = { it.clean.key }) { s ->
+                val meta = metaLine(s.file, s.stat)
+                FileRow(
+                    item = s.file,
+                    selected = s.clean.key in live,
+                    compact = settings.compactRows,
+                    thumbnails = settings.thumbnails,
+                    extraLine = listOfNotNull(meta.ifEmpty { null }, s.file.note).joinToString(" · "),
+                    onClick = { toggle(s.clean) },
+                    onLongClick = { open(s.clean) },
+                    stat = s.stat,
+                )
             }
         }
         // White bar: what will go and the button; while moving, the progress instead.
@@ -574,4 +544,12 @@ private fun ReviewList(
             )
         }
     }
+    if (sorting) SortSheet(
+        folderName = "", initialChain = chain, initiallyFolderOnly = true,
+        foldersFirst = false, onFoldersFirst = {},
+        onApply = { c, _ -> onSort(c) }, onDismiss = { sorting = false }, scope = false,
+    )
 }
+
+/** Where the Clean up lists keep their sort (one for all of them). */
+private const val SORT_KEY = "#cleanup"

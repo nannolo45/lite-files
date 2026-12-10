@@ -515,12 +515,7 @@
     <string name="net_err_unreachable">Impossibile raggiungere il server. Controlla che il telefono sia sulla stessa rete, o che la VPN (es. Tailscale) sia attiva, e che il disco sia acceso.</string>
     <string name="clean_freed_checked">verificato, non ci sono più</string>
     <string name="clean_sweeping">Pulizia in corso… %1$d di %2$d</string>
-    <string name="clean_sort_size">Dimensione</string>
-    <string name="clean_sort_date">Data</string>
-    <string name="clean_sort_name">Nome</string>
     <string name="clean_search">Cerca in questo elenco</string>
-    <string name="clean_view_grid">Vista a griglia</string>
-    <string name="clean_view_list">Vista a elenco</string>
     <string name="clean_moving">Spostamento nel cestino… %1$d di %2$d</string>
     <string name="clean_deleting">Eliminazione… %1$d di %2$d</string>
 </resources>

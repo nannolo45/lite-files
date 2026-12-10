@@ -1008,7 +1008,7 @@ private fun SearchHeader(query: String, folder: String, onQuery: (String) -> Uni
 
 /** SORT and VIEW as plain text columns, as in the Swiss mockup. */
 @Composable
-private fun SortViewRow(
+internal fun SortViewRow(
     chain: List<SortRule>,
     folderOnly: Boolean,
     count: Int,

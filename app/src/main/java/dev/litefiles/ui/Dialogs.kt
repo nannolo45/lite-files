@@ -182,6 +182,8 @@ fun SortSheet(
     onFoldersFirst: (Boolean) -> Unit,
     onApply: (List<SortRule>, Boolean) -> Unit,
     onDismiss: () -> Unit,
+    /** false hides "Folders first" and "Remember for" (lists that are not folders, like Clean up). */
+    scope: Boolean = true,
 ) {
     var chain by remember { mutableStateOf(initialChain) }
     var folderOnly by remember { mutableStateOf(initiallyFolderOnly) }
@@ -258,12 +260,14 @@ fun SortSheet(
             }
             Gap(8.dp)
             Rule()
-            ListRow(stringResource(R.string.folders_first), onClick = { onFoldersFirst(!foldersFirst) }) { SquareCheck(foldersFirst) }
-            Hairline()
-            Caption(stringResource(R.string.remember_for), Modifier.padding(start = 20.dp, top = 16.dp))
-            Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                TextAction(stringResource(R.string.all_folders), selected = !folderOnly) { commit(f = false) }
-                TextAction(stringResource(R.string.only_folder, folderName), selected = folderOnly) { commit(f = true) }
+            if (scope) {
+                ListRow(stringResource(R.string.folders_first), onClick = { onFoldersFirst(!foldersFirst) }) { SquareCheck(foldersFirst) }
+                Hairline()
+                Caption(stringResource(R.string.remember_for), Modifier.padding(start = 20.dp, top = 16.dp))
+                Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                    TextAction(stringResource(R.string.all_folders), selected = !folderOnly) { commit(f = false) }
+                    TextAction(stringResource(R.string.only_folder, folderName), selected = folderOnly) { commit(f = true) }
+                }
             }
             BlockButton(stringResource(R.string.done), Modifier.fillMaxWidth().padding(20.dp), onClick = onDismiss)
         }

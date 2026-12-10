@@ -516,12 +516,7 @@
     <string name="net_err_unreachable">Can\'t reach the server. Check that the phone is on the same network, or that your VPN (e.g. Tailscale) is on, and that the drive is awake.</string>
     <string name="clean_freed_checked">checked, they\'re gone</string>
     <string name="clean_sweeping">Cleaning… %1$d of %2$d</string>
-    <string name="clean_sort_size">Size</string>
-    <string name="clean_sort_date">Date</string>
-    <string name="clean_sort_name">Name</string>
     <string name="clean_search">Search in this list</string>
-    <string name="clean_view_grid">Grid view</string>
-    <string name="clean_view_list">List view</string>
     <string name="clean_moving">Moving to trash… %1$d of %2$d</string>
     <string name="clean_deleting">Deleting… %1$d of %2$d</string>
 </resources>
