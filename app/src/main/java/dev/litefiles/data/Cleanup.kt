@@ -301,23 +301,29 @@ object Cleanup {
         }
     }.getOrNull()
 
-    /** Delete for good (Safe group). Returns bytes actually freed and how many rows failed. */
-    fun deleteForever(items: List<CleanItem>, roots: List<File>): Pair<Long, Int> {
-        var freed = 0L; var failed = 0
-        for (it in items) {
-            var ok = true
+    /** What a sweep did, checked on disk afterwards. */
+    data class SweepResult(val freed: Long, val files: Int, val failed: Int, val goneKeys: Set<String>)
+
+    /** Delete for good (Safe group), reporting progress as (done, total) rows. Every row is checked on disk after. */
+    fun deleteForever(items: List<CleanItem>, roots: List<File>, progress: (Int, Int) -> Unit = { _, _ -> }): SweepResult {
+        var freed = 0L; var failed = 0; var files = 0
+        val gone = HashSet<String>()
+        items.forEachIndexed { n, it ->
             for (f in it.files) {
                 val inTrash = f.absolutePath.contains("/.LiteFilesTrash/")
-                val done = when {
-                    inTrash -> Trash.deleteForever(listOf(f), roots) > 0 || !f.exists()
-                    f.isDirectory && it.key.startsWith("h:") -> { f.listFiles()?.forEach { c -> c.deleteRecursively() }; true }
-                    else -> f.deleteRecursively() || !f.exists()
+                runCatching {
+                    when {
+                        inTrash -> Trash.deleteForever(listOf(f), roots)
+                        f.isDirectory && it.key.startsWith("h:") -> f.listFiles()?.forEach { c -> c.deleteRecursively() }
+                        else -> f.deleteRecursively()
+                    }
                 }
-                if (!done) ok = false
             }
-            if (ok) freed += it.bytes else failed++
+            val ok = if (it.key.startsWith("h:")) it.files.all { d -> (d.list()?.isEmpty() ?: true) } else it.files.none { f -> f.exists() }
+            if (ok) { freed += it.bytes; files += it.files.size; gone += it.key } else failed++
+            progress(n + 1, items.size)
         }
-        return freed to failed
+        return SweepResult(freed, files, failed, gone)
     }
 
     /** Forget rows that are gone from disk, so the cached report stays truthful after a clean. */

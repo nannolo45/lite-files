@@ -68,7 +68,6 @@ import dev.litefiles.data.Settings
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material3.Icon
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -297,7 +296,6 @@ fun HomeContent(
                                                 Box(Modifier.fillMaxWidth(fill.value).fillMaxHeight().background(scheme.primary))
                                             }
                                         }
-                                        if (n == 0) CleanupEntry(enabled = !editing, onClick = onCleanup)
                                     }
                                 }
                                 NetStorageRows(editing) { enterEdit() }
@@ -343,6 +341,7 @@ fun HomeContent(
                 }
             }
             item(key = "#end") {
+                if (!editing) CleanupEntry(onCleanup)
                 if (!canLongPress && !editing) Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp)) {
                     TextAction(stringResource(R.string.home_edit)) { editing = true }
                 }
@@ -398,9 +397,9 @@ private fun RecentTile(item: FileItem, selected: Boolean, thumbnails: Boolean, t
     }
 }
 
-/** "Clean up" under the first storage bar: the last scan's numbers when there is one. */
+/** A quiet "Clean up" line at the very end of Home, with the last scan's numbers when there is one. */
 @Composable
-private fun CleanupEntry(enabled: Boolean, onClick: () -> Unit) {
+private fun CleanupEntry(onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val last = dev.litefiles.data.Cleanup.last
     val sub = if (last == null) stringResource(R.string.clean_entry_hint) else stringResource(
@@ -408,18 +407,15 @@ private fun CleanupEntry(enabled: Boolean, onClick: () -> Unit) {
         formatSize(last.bytes(dev.litefiles.data.CleanTier.SAFE)),
         formatSize(last.bytes(dev.litefiles.data.CleanTier.REVIEW) + last.bytes(dev.litefiles.data.CleanTier.PERSONAL)),
     )
-    Gap(14.dp)
     Row(
-        Modifier.fillMaxWidth().height(60.dp).border(2.dp, scheme.onBackground)
-            .clickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick),
+        Modifier.fillMaxWidth().clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f).padding(start = 14.dp)) {
-            Text(stringResource(R.string.clean_title), style = MaterialTheme.typography.titleMedium)
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.clean_title), style = MaterialTheme.typography.titleSmall, color = scheme.onSurfaceVariant)
             Text(sub, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Box(Modifier.size(56.dp).background(scheme.primary), contentAlignment = Alignment.Center) {
-            Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(22.dp), tint = scheme.onPrimary)
-        }
+        Text("→", style = MaterialTheme.typography.titleLarge, color = scheme.onSurfaceVariant)
     }
 }

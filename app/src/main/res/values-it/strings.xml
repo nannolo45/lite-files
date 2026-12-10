@@ -513,4 +513,6 @@
     <string name="net_err_exists">Esiste già un elemento con quel nome.</string>
     <string name="net_err_hostkey">L\'identità del server è cambiata dall\'ultima connessione, quindi PFM non ha inviato la password. Se non hai reinstallato o sostituito il server, non collegarti. Per fidarti, rimuovi la connessione e aggiungila di nuovo.</string>
     <string name="net_err_unreachable">Impossibile raggiungere il server. Controlla che il telefono sia sulla stessa rete, o che la VPN (es. Tailscale) sia attiva, e che il disco sia acceso.</string>
+    <string name="clean_freed_checked">verificato, non ci sono più</string>
+    <string name="clean_sweeping">Pulizia in corso… %1$d di %2$d</string>
 </resources>
