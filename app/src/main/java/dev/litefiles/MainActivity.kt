@@ -56,12 +56,6 @@ class MainActivity : ComponentActivity() {
         setContent { App(vm, this) }
     }
 
-    override fun onStop() {
-        super.onStop()
-        // Swap the launcher icon only while the app is in the background, so nothing jumps mid-use.
-        if (!isChangingConfigurations) LauncherIcon.sync(this)
-    }
-
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)

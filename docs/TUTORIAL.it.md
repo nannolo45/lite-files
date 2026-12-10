@@ -156,7 +156,7 @@ Le impostazioni sono divise in gruppi. Tocca un gruppo per aprirlo; ne resta ape
 
 Per trovare subito un'impostazione, scrivi in **Cerca nelle impostazioni** in alto. Ogni risultato indica dove si trova (per esempio *Gesti › Scheda Sfoglia*); toccalo per aprire quel gruppo e quella scheda, scorrere fino all'impostazione ed evidenziarla per un attimo.
 
-- **Aspetto**: tema, nero puro, colore di accento, icona dell'app che segue l'accento, animazioni (Normali, Leggere, Disattivate).
+- **Aspetto**: tema, nero puro, colore di accento, animazioni (Normali, Leggere, Disattivate).
 - **File e cartelle**: vista a griglia, righe compatte, file nascosti, prima le cartelle, miniature, dettagli delle righe, dimensioni delle cartelle, formato della data (predefinito del telefono, numerico, prima il giorno, ISO), mostra l'ora e il suo formato (predefinito del telefono, 24 ore, 12 ore).
 - **Icone e pulsanti**: stile delle icone dei file (Minimali, Dettagliate, Piene), se scrivere il tipo di file (PDF, JPG…) nell'icona o sotto il simbolo, dimensione delle icone, i pulsanti della barra in alto, i pulsanti della barra in basso (Icone, Icone + testo, Testo).
 - **Home**: tieni premuto per riorganizzare e la sua durata, quali sezioni mostrare, file recenti (quanti, dimensione dei riquadri, anteprime, lunghezza dell'elenco completo).

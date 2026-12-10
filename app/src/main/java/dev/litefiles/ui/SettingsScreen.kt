@@ -186,7 +186,6 @@ fun SettingsScreen(
                 }
                 Hairline()
             }
-            Toggle(stringResource(R.string.icon_accent), stringResource(R.string.icon_accent_sub), s.iconFollowsAccent) { v -> update { it.copy(iconFollowsAccent = v) } }
             Choice(
                 stringResource(R.string.animations),
                 MotionLevel.entries.map { it to it.label },
@@ -679,7 +678,7 @@ private fun settingsIndex(): List<SettingHit> {
             g.getValue(group) + (tab?.let { " › " + tabs[it] } ?: ""), group, tab,
         )
     }
-    add(0, R.string.theme); add(0, R.string.amoled, R.string.amoled_sub); add(0, R.string.accent); add(0, R.string.icon_accent)
+    add(0, R.string.theme); add(0, R.string.amoled, R.string.amoled_sub); add(0, R.string.accent);
     add(0, R.string.animations, R.string.animations_sub)
     add(10, R.string.grid_view, R.string.grid_view_sub); add(10, R.string.compact, R.string.compact_sub)
     add(10, R.string.show_hidden, R.string.show_hidden_sub); add(10, R.string.folders_first); add(10, R.string.thumbs, R.string.thumbs_sub)

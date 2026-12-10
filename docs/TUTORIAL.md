@@ -156,7 +156,7 @@ Settings are grouped. Tap a group to open it; only one is open at a time.
 
 To find a setting quickly, type in **Search settings** at the top. Each match shows where it lives (for example *Gestures › Browse tab*); tap it to open that group and tab, scroll to the setting and highlight it for a moment.
 
-- **Appearance**: theme, pure black, accent color, whether the app icon follows the accent, animations (Normal, Subtle, Off).
+- **Appearance**: theme, pure black, accent color, animations (Normal, Subtle, Off).
 - **Files and folders**: grid view, compact rows, hidden files, folders first, thumbnails, row details, folder sizes, date format (phone default, numeric, day first, ISO), show the time and its format (phone default, 24-hour, 12-hour).
 - **Icons and buttons**: file icon style (Minimal, Detailed, Solid), whether a file's type (PDF, JPG…) is written in the icon or under its symbol, icon size, the top bar buttons, the bottom bar buttons (Icons, Icons + labels, Labels).
 - **Home**: long-press to rearrange and its duration, which sections are shown, recent files (how many, tile size, previews, length of the full list).
