@@ -13,6 +13,7 @@ PFM (Plain Files Manager) è un gestore file per Android 8.0 e successivi, veloc
 - [Selezionare i file](#selezionare-i-file)
 - [Preferiti e colori delle cartelle](#preferiti-e-colori-delle-cartelle)
 - [File zip](#file-zip)
+- [Pulizia](#pulizia)
 - [Cestino](#cestino)
 - [Gesti](#gesti)
 - [Impostazioni](#impostazioni)
@@ -102,6 +103,16 @@ Categorie, File recenti, Cestino e risultati della ricerca hanno le stesse opzio
 - Tocca un file `.zip` per **estrarlo**: in una nuova cartella (la scelta evidenziata), direttamente nella cartella attuale, oppure lascialo a un'altra app.
 - Seleziona dei file e scegli **Comprimi** per creare uno zip.
 - Si possono estrarre anche gli zip aperti da altre app (per esempio da un download).
+
+## Pulizia
+
+**Pulizia** trova i file che puoi eliminare per liberare spazio. Aprila dal pulsante **Pulizia** sotto la barra della memoria nella home, dal menu laterale o con un gesto (l'azione **Pulizia** in Impostazioni > Gesti). La prima volta analizza tutto il telefono, in pochi secondi; il risultato resta finché PFM è aperta, e il pulsante ↻ ripete la scansione.
+
+- **Da pulire subito** (il riquadro arancione) elenca cose che non serve controllare: il cestino di PFM, il cestino di altre app (i file eliminati di recente dalla Galleria), le cache delle miniature, i file temporanei e i log, le cartelle vuote. Togli la spunta a quello che vuoi tenere, tocca **Pulisci** e poi di nuovo entro tre secondi per confermare. Questi file vengono cancellati definitivamente.
+- **Da controllare** mostra il resto come riquadri, dai più grandi: file grandi (oltre 100 MB), media delle chat (WhatsApp e Telegram, una riga per cartella), duplicati (le copie in più; una copia resta sempre), installatori (file APK), coppie RAW + JPG (la copia JPG di una foto RAW), download vecchi (non modificati da 90 giorni) e screenshot più vecchi di un mese.
+- Tocca un riquadro per vederne i file. Alcuni sono già spuntati: le versioni vecchie degli installatori, le copie in più dei duplicati, le copie JPG delle foto RAW e le cartelle **Sent** di WhatsApp. Tocca una riga per spuntarla, tienila premuta per aprire il file, poi **Sposta nel cestino**. Una barra con **Annulla** resta per 10 secondi.
+- I file nel cestino occupano spazio finché il cestino non si svuota (vedi Cestino qui sotto), o finché non pulisci **Cestino di PFM** dal riquadro arancione.
+- **Cache delle app** chiede ad Android di svuotare la cache di tutte le app insieme. Android tiene chiuse le cartelle delle altre app, quindi PFM non può farlo da sola.
 
 ## Cestino
 

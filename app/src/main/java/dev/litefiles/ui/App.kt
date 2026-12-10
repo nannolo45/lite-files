@@ -52,6 +52,7 @@ fun App(vm: BrowserViewModel, activity: MainActivity) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     var granted by remember { mutableStateOf(activity.hasStoragePermission()) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
+    var showCleanup by rememberSaveable { mutableStateOf(false) }
     // The gesture that opened Settings, if any: doing it again, or its opposite, closes Settings.
     var settingsBy by remember { mutableStateOf<Set<dev.litefiles.data.GestureTrigger>>(emptySet()) }
 
@@ -97,7 +98,10 @@ fun App(vm: BrowserViewModel, activity: MainActivity) {
                         SettingsScreen(settings, vm::updateSettings, activity::requestDefault, activity::applyLanguage, vm.state.value.dir.absolutePath, scroll) { showSettings = false; settingsBy = emptySet() }
                     }
                 }
-                else -> BrowserScreen(vm, activity, settings, onOpenSettings = { back -> settingsBy = back; showSettings = true })
+                showCleanup -> Box(Modifier.enterOnChange(Unit)) {
+                    CleanupScreen(vm, activity, settings) { showCleanup = false }
+                }
+                else -> BrowserScreen(vm, activity, settings, onOpenSettings = { back -> settingsBy = back; showSettings = true }, onOpenCleanup = { showCleanup = true })
             }
           }
         }
