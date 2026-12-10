@@ -86,7 +86,8 @@ fun CleanupScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
     var scanning by remember { mutableStateOf(false) }
     var scanned by remember { mutableIntStateOf(0) }
     var open by rememberSaveable { mutableStateOf<String?>(null) }
-    var swept by remember { mutableLongStateOf(-1L) }
+    var swept by remember { mutableStateOf<Cleanup.SweepResult?>(null) }
+    var sweeping by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var toast by remember { mutableStateOf<String?>(null) }
     var undo by remember { mutableStateOf<Undoable?>(null) }
     var undoLeft by remember { mutableIntStateOf(0) }
@@ -95,7 +96,7 @@ fun CleanupScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
 
     fun rescan() {
         if (scanning) return
-        scanning = true; scanned = 0; swept = -1L
+        scanning = true; scanned = 0; swept = null
         scope.launch {
             val r = withContext(Dispatchers.IO) { Cleanup.scan(ctx, roots) { n -> scope.launch { scanned = n } } }
             report = r; scanning = false
@@ -139,17 +140,21 @@ fun CleanupScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
             }
         } else {
             Overview(
-                report = report, scanning = scanning, scanned = scanned, swept = swept,
+                report = report, scanning = scanning, scanned = scanned, swept = swept, sweeping = sweeping,
                 free = vm.state.value.roots.firstOrNull()?.free ?: 0L,
                 onBack = onClose, onRescan = ::rescan,
                 onSweep = { chosen ->
-                    scope.launch {
-                        val (freed, failed) = withContext(Dispatchers.IO) { Cleanup.deleteForever(chosen, roots) }
-                        Cleanup.drop(chosen.map { it.key }.toSet())
+                    if (sweeping == null) scope.launch {
+                        sweeping = 0 to chosen.size
+                        swept = null
+                        val res = withContext(Dispatchers.IO) {
+                            Cleanup.deleteForever(chosen, roots) { d, t -> scope.launch { sweeping = d to t } }
+                        }
+                        Cleanup.drop(res.goneKeys)
                         report = Cleanup.last
-                        swept = freed
+                        swept = res
+                        sweeping = null
                         vm.refreshRoots()
-                        if (failed > 0) toast = ctx.getString(R.string.clean_failed, failed)
                     }
                 },
                 onOpen = { open = it.name },
@@ -198,7 +203,8 @@ private fun Overview(
     report: CleanReport?,
     scanning: Boolean,
     scanned: Int,
-    swept: Long,
+    swept: Cleanup.SweepResult?,
+    sweeping: Pair<Int, Int>?,
     free: Long,
     onBack: () -> Unit,
     onRescan: () -> Unit,
@@ -209,6 +215,7 @@ private fun Overview(
     val scheme = MaterialTheme.colorScheme
     val off = remember { mutableStateOf(setOf<CleanKind>()) }
     var armed by remember { mutableStateOf(false) }
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     LaunchedEffect(armed) { if (armed) { delay(3000); armed = false } }
     val safeGroups = report?.groups?.filter { it.kind.tier == CleanTier.SAFE }.orEmpty()
     val chosen = safeGroups.filter { it.kind !in off.value }
@@ -236,16 +243,20 @@ private fun Overview(
         }
         if (report != null) {
             item {
-                if (swept >= 0 && safeGroups.isEmpty()) {
-                    Row(Modifier.padding(horizontal = 20.dp).fillMaxWidth().border(2.dp, scheme.onBackground).padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (swept != null) {
+                    Row(Modifier.padding(horizontal = 20.dp).padding(bottom = 12.dp).fillMaxWidth().border(2.dp, scheme.onBackground).padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.Check, null, Modifier.size(34.dp), tint = scheme.primary)
                         HSpace(14.dp)
                         Column {
-                            Text(stringResource(R.string.clean_freed, formatSize(swept)), style = MaterialTheme.typography.headlineSmall)
+                            Text(stringResource(R.string.clean_freed, formatSize(swept.freed)), style = MaterialTheme.typography.headlineSmall)
+                            Text(filesText(swept.files) + " · " + stringResource(R.string.clean_freed_checked), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                            if (swept.failed > 0) Text(stringResource(R.string.clean_failed, swept.failed), style = MaterialTheme.typography.bodySmall, color = scheme.error)
                             Text(stringResource(R.string.clean_freed_body), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                         }
                     }
-                } else if (safeGroups.isEmpty()) {
+                }
+                if (safeGroups.isEmpty() && swept != null) Unit
+                else if (safeGroups.isEmpty()) {
                     Column(Modifier.padding(horizontal = 20.dp).fillMaxWidth().border(2.dp, scheme.outlineVariant).padding(18.dp)) {
                         Caption(stringResource(R.string.clean_safe_now))
                         Gap(6.dp)
@@ -275,9 +286,20 @@ private fun Overview(
                             }
                         }
                         Gap(12.dp)
-                        Box(
+                        if (sweeping != null) {
+                            Column(Modifier.fillMaxWidth().height(56.dp).background(Color.Black).padding(horizontal = 16.dp), verticalArrangement = Arrangement.Center) {
+                                Text(stringResource(R.string.clean_sweeping, sweeping.first, sweeping.second), color = Color.White, style = MaterialTheme.typography.titleSmall)
+                                Gap(8.dp)
+                                LinearProgressIndicator(
+                                    progress = { if (sweeping.second == 0) 0f else sweeping.first.toFloat() / sweeping.second },
+                                    modifier = Modifier.fillMaxWidth().height(4.dp), color = scheme.primary, trackColor = Color(0xFF3A3A3A),
+                                    strokeCap = androidx.compose.ui.graphics.StrokeCap.Butt, gapSize = 0.dp, drawStopIndicator = {},
+                                )
+                            }
+                        } else Box(
                             Modifier.fillMaxWidth().height(56.dp).background(if (armed) Color.White else Color.Black)
                                 .clickable(enabled = chosen.isNotEmpty(), role = Role.Button) {
+                                    haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
                                     if (!armed) armed = true else { armed = false; onSweep(chosen.flatMap { it.items }) }
                                 },
                             contentAlignment = Alignment.Center,
