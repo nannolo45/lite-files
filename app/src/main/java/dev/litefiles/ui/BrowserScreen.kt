@@ -146,6 +146,12 @@ import dev.litefiles.data.Settings
 import dev.litefiles.data.SortRule
 import kotlinx.coroutines.launch
 import java.io.File
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import dev.litefiles.data.net.NetPath
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.runtime.produceState
@@ -177,7 +183,12 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
     LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
 
     val root = vm.currentRoot()
-    val rootLabel = state.roots.firstOrNull { it.dir == root }?.label
+    // A network folder (see NetPath): its connection, if that's where we are.
+    val net = NetPath.isNet(state.dir)
+    val netConn = if (net) vm.netConn() else null
+    val netActions = LocalNetActions.current
+    val upload = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> if (uris.isNotEmpty()) vm.uploadUris(uris) }
+    val rootLabel = netConn?.title ?: state.roots.firstOrNull { it.dir == root }?.label
     val atTop = root != null && state.dir.absolutePath == root.absolutePath
     val selecting = state.selection.isNotEmpty()
     val inVirtual = state.virtual != null
@@ -341,10 +352,19 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
     // ---- selection actions ----
     val selFiles = remember(state.selection) { state.selection.map { File(it) } }
     val single = selFiles.singleOrNull()
+    val selNet = selFiles.any { NetPath.isNet(it) }
     val allDirs = selFiles.isNotEmpty() && selFiles.all { it.isDirectory }
     val allFavorite = allDirs && selFiles.all { it.absolutePath in settings.bookmarks }
     val (selBar, selMenu) = settings.selActions.barAndMenu()
-    fun available(a: SelAction): Boolean = selFiles.isNotEmpty() && when (a) {
+    fun available(a: SelAction): Boolean = selFiles.isNotEmpty() && if (selNet) when (a) {
+        // Network items: what works without a local copy, plus share/open with (downloaded first).
+        SelAction.SHARE -> state.items.plus(state.searchResults.orEmpty()).filter { it.path in state.selection }.none { it.isDir }
+        SelAction.RENAME -> single != null
+        SelAction.OPEN_WITH -> single != null && state.items.plus(state.searchResults.orEmpty()).firstOrNull { it.path == single.path }?.isDir == false
+        SelAction.LOCATE -> single != null && state.searchResults != null
+        SelAction.COPY_TO, SelAction.MOVE_TO, SelAction.DELETE, SelAction.CUT, SelAction.COPY -> true
+        else -> false
+    } else when (a) {
         SelAction.FAVORITE -> allDirs
         SelAction.SHARE -> selFiles.none { it.isDirectory }
         SelAction.RENAME -> single != null
@@ -361,13 +381,16 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
             SelAction.COPY_TO -> dialog = DialogState.Transfer(files, move = false)
             SelAction.MOVE_TO -> dialog = DialogState.Transfer(files, move = true)
             SelAction.FAVORITE -> { vm.setFavorites(files, add = !files.all { it.absolutePath in settings.bookmarks }); vm.clearSelection() }
-            SelAction.SHARE -> activity.share(files)
+            SelAction.SHARE -> if (files.any { NetPath.isNet(it) }) vm.fetchNet(files) { activity.share(it) } else activity.share(files)
             SelAction.DELETE -> if (settings.confirmDelete) dialog = DialogState.Delete(files) else vm.delete(files)
             SelAction.ZIP -> dialog = DialogState.Zip(files)
             SelAction.CUT -> vm.copySelection(cut = true)
             SelAction.COPY -> vm.copySelection(cut = false)
             SelAction.RENAME -> files.singleOrNull()?.let { dialog = DialogState.Rename(it) }
-            SelAction.OPEN_WITH -> files.singleOrNull()?.let { activity.openFile(it, chooser = true) }
+            SelAction.OPEN_WITH -> files.singleOrNull()?.let { f ->
+                if (NetPath.isNet(f)) vm.fetchNet(listOf(f)) { l -> l.firstOrNull()?.let { activity.openFile(it, chooser = true) } }
+                else activity.openFile(f, chooser = true)
+            }
             SelAction.COLOR -> files.singleOrNull()?.let { dialog = DialogState.FolderColor(it) }
             SelAction.PROPERTIES -> dialog = DialogState.Properties(files)
             SelAction.LOCATE -> files.singleOrNull()?.let { vm.reveal(it) }
@@ -400,6 +423,9 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
         when {
             live.selection.isNotEmpty() || live.virtual == Virtual.TrashBin -> vm.toggleSelect(item)
             item.isDir -> vm.open(item.file)
+            NetPath.isNet(item.file) -> vm.fetchNet(listOf(item.file)) { l ->
+                l.firstOrNull()?.let { if (vm.pickMode) activity.deliverPick(it) else activity.openFile(it) }
+            }
             vm.pickMode -> activity.deliverPick(item.file)
             FileOps.isZip(item.file) -> dialog = DialogState.Archive(item.file)
             else -> activity.openFile(item.file)
@@ -445,6 +471,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                             menuItems = if (isTrash) emptyList() else selMenu.filter { available(it) }.map { a -> a.menuLabel(allFavorite) to { perform(a) } },
                             onClose = vm::clearSelection,
                             onSelectAll = vm::selectAll,
+                            netSize = vm::netSize,
                         )
                         mode == 2 -> SearchHeader(state.query, state.dir.name.ifEmpty { "/" }, vm::setQuery) { vm.setSearchActive(false) }
                         else -> MainHeader(
@@ -454,6 +481,9 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                             browsing = browsing,
                             settings = settings,
                             bookmarked = state.dir.absolutePath in settings.bookmarks,
+                            network = net,
+                            onUpload = { upload.launch(arrayOf("*/*")) },
+                            onEditConnection = { netConn?.let { netActions.edit(it.id) } },
                             onMenu = { scope.launch { drawerState.open() } },
                             onSettings = { onOpenSettings(emptySet()) },
                             onSearch = ::startSearch,
@@ -594,19 +624,36 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                         onCleanup = onOpenCleanup,
                     )
                     inVirtual && state.virtualItems == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                    net && state.netError != null && !state.searchActive -> Column(Modifier.fillMaxWidth().padding(20.dp)) {
+                        Column(Modifier.fillMaxWidth().border(2.dp, MaterialTheme.colorScheme.onBackground).padding(18.dp)) {
+                            Caption(stringResource(R.string.net_cant_connect), color = MaterialTheme.colorScheme.primary)
+                            Text(state.netError ?: "", Modifier.padding(top = 6.dp), style = MaterialTheme.typography.titleMedium)
+                            Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                BlockButton(stringResource(R.string.net_retry), accent = true) { vm.refresh() }
+                                LineButton(stringResource(R.string.net_edit)) { netConn?.let { netActions.edit(it.id) } }
+                            }
+                        }
+                    }
                     items.isEmpty() && !state.loading && !state.searching -> Text(
                         when {
                             state.searchActive && state.query.isBlank() -> stringResource(R.string.search_hint, state.dir.name.ifEmpty { "/" })
                             state.searchActive -> stringResource(R.string.no_matches)
                             isTrash -> stringResource(R.string.trash_empty)
                             inVirtual -> stringResource(R.string.nothing_here)
-                            !state.dir.canRead() -> stringResource(R.string.cant_open_folder)
+                            !net && !state.dir.canRead() -> stringResource(R.string.cant_open_folder)
                             else -> stringResource(R.string.empty_folder)
                         },
                         Modifier.padding(20.dp),
                         style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    // Network folders: no thumbnails or counted folder contents (that would mean downloading everything).
+                    net -> CompositionLocalProvider(LocalFolderInfo provides false) {
+                        FileList(vm, state, items, settings.copy(thumbnails = false), sortChain, ::onItemClick) { item, a ->
+                            val sel = a.sel
+                            if (sel == null) { if (item.path !in vm.state.value.selection) vm.toggleSelect(item) } else perform(sel, listOf(item.file))
+                        }
+                    }
                     else -> FileList(vm, state, items, settings, sortChain, ::onItemClick) { item, a ->
                         val sel = a.sel
                         if (sel == null) { if (item.path !in vm.state.value.selection) vm.toggleSelect(item) } else perform(sel, listOf(item.file))
@@ -621,7 +668,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
         DialogState.NewFolder -> NameDialog(stringResource(R.string.menu_new_folder), "", stringResource(R.string.create), { dialog = null }) { vm.mkdir(it); dialog = null }
         DialogState.NewFile -> NameDialog(stringResource(R.string.menu_new_file), "", stringResource(R.string.create), { dialog = null }) { vm.newFile(it); dialog = null }
         is DialogState.Rename -> NameDialog(stringResource(R.string.rename), d.file.name, stringResource(R.string.rename), { dialog = null }) { vm.rename(d.file, it); dialog = null }
-        is DialogState.Delete -> DeleteDialog(d.files, toTrash = settings.trashEnabled && !isTrash, { dialog = null }) { vm.delete(d.files); dialog = null }
+        is DialogState.Delete -> DeleteDialog(d.files, toTrash = settings.trashEnabled && !isTrash && d.files.none { NetPath.isNet(it) }, { dialog = null }) { vm.delete(d.files); dialog = null }
         DialogState.EmptyTrash -> DeleteDialog(state.virtualItems.orEmpty().map { it.file }, toTrash = false, { dialog = null }, title = stringResource(R.string.empty_trash_q)) {
             vm.emptyTrash(); dialog = null
         }
@@ -659,7 +706,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
         )
         is DialogState.Transfer -> FolderPickerDialog(
             title = stringResource(if (d.move) R.string.move_n_to else R.string.copy_n_to, itemsText(d.files.size)),
-            start = state.dir,
+            start = if (net) android.os.Environment.getExternalStorageDirectory() else state.dir,
             roots = state.roots.map { it.dir },
             confirmLabel = stringResource(if (d.move) R.string.move_here else R.string.copy_here),
             onDismiss = { dialog = null },
@@ -879,6 +926,9 @@ private fun MainHeader(
     browsing: Boolean,
     settings: Settings,
     bookmarked: Boolean,
+    network: Boolean = false,
+    onUpload: () -> Unit = {},
+    onEditConnection: () -> Unit = {},
     onMenu: () -> Unit,
     onSettings: () -> Unit,
     onSearch: () -> Unit,
@@ -907,14 +957,17 @@ private fun MainHeader(
                     DropdownMenu(expanded = newMenu, onDismissRequest = { newMenu = false }, shape = RectangleShape) {
                         MenuText(stringResource(R.string.menu_new_folder)) { newMenu = false; onNewFolder() }
                         MenuText(stringResource(R.string.menu_new_file)) { newMenu = false; onNewFile() }
+                        if (network) MenuText(stringResource(R.string.net_upload)) { newMenu = false; onUpload() }
                     }
                 }
                 TopItem.MORE -> if (browsing) Box {
                     SquareIcon(Icons.Filled.MoreVert, stringResource(R.string.more)) { menu = true }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = RectangleShape) {
                         MenuText(stringResource(if (settings.showHidden) R.string.menu_hide_hidden else R.string.menu_show_hidden)) { menu = false; onToggleHidden() }
-                        MenuText(stringResource(if (bookmarked) R.string.menu_unbookmark else R.string.menu_bookmark)) { menu = false; onBookmark() }
-                        MenuText(stringResource(R.string.menu_color)) { menu = false; onColor() }
+                        if (network) MenuText(stringResource(R.string.net_upload)) { menu = false; onUpload() }
+                        if (network) MenuText(stringResource(R.string.net_edit)) { menu = false; onEditConnection() }
+                        if (!network) MenuText(stringResource(if (bookmarked) R.string.menu_unbookmark else R.string.menu_bookmark)) { menu = false; onBookmark() }
+                        if (!network) MenuText(stringResource(R.string.menu_color)) { menu = false; onColor() }
                         MenuText(stringResource(R.string.menu_refresh)) { menu = false; onRefresh() }
                     }
                 }
@@ -944,6 +997,7 @@ private fun SelectionHeader(
     menuItems: List<Pair<String, () -> Unit>>,
     onClose: () -> Unit,
     onSelectAll: () -> Unit,
+    netSize: (String) -> Long? = { null },
 ) {
     var menu by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -964,7 +1018,8 @@ private fun SelectionHeader(
             var bytes = 0L
             for (p in selection) {
                 val f = File(p)
-                bytes += if (f.isDirectory) dev.litefiles.data.FolderStats.get(f).bytes else f.length()
+                bytes += if (NetPath.isNet(f)) netSize(p) ?: 0L
+                else if (f.isDirectory) dev.litefiles.data.FolderStats.get(f).bytes else f.length()
             }
             bytes
         }

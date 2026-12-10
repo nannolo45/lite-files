@@ -38,6 +38,18 @@ interface RemoteFs : Closeable {
     fun rename(from: String, to: String)
 }
 
+/**
+ * Network folders are shown in the normal browser as stand-in paths: /network/<connection id>/<path on the server>.
+ * Nothing real lives there on the phone (the root folder isn't readable), so these never clash with real files.
+ */
+object NetPath {
+    const val ROOT = "/network"
+    fun isNet(f: File): Boolean = f.path == ROOT || f.path.startsWith("$ROOT/")
+    fun of(connId: String, path: String): File = File("$ROOT/$connId" + if (path == "/" || path.isEmpty()) "" else path)
+    fun connId(f: File): String? = if (!isNet(f)) null else f.path.removePrefix("$ROOT/").substringBefore('/').ifEmpty { null }
+    fun path(f: File): String = f.path.removePrefix("$ROOT/").substringAfter('/', "").let { "/$it" }
+}
+
 /** How long to wait for a server to answer a new connection before saying it can't be reached. */
 const val CONNECT_TIMEOUT_MS = 8_000
 
