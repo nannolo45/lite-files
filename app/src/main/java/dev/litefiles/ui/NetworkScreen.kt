@@ -23,6 +23,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.key
 import dev.litefiles.data.RowDetail
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -88,6 +89,7 @@ import dev.litefiles.data.net.NetConn
 import dev.litefiles.data.net.NetProto
 import dev.litefiles.data.net.NetStore
 import dev.litefiles.data.net.NetPath
+import dev.litefiles.data.net.NetSpace
 import dev.litefiles.data.net.Remote
 import dev.litefiles.data.net.RemoteEntry
 import kotlinx.coroutines.Dispatchers
@@ -113,6 +115,8 @@ fun NetStorageRows(editing: Boolean, onEnterEdit: () -> Boolean) {
     val store = remember { NetStore.get(ctx) }
     val conns by store.conns.collectAsStateWithLifecycle()
     val actions = LocalNetActions.current
+    val space by NetSpace.space.collectAsStateWithLifecycle()
+    LaunchedEffect(conns) { NetSpace.refresh(ctx, conns) }
     if (conns.isNotEmpty()) {
         Hairline()
         // In Home's edit mode, hold and drag a volume to change the order (also used by the side menu and Settings).
@@ -120,16 +124,29 @@ fun NetStorageRows(editing: Boolean, onEnterEdit: () -> Boolean) {
             conns, key = { it.id }, editing = editing, onEnterEdit = onEnterEdit,
             onMove = { order -> store.move(order.map { it.id }) },
             onClick = { c -> if (!editing) actions.open(c.id) },
-            columns = 1, rowHeight = 60.dp,
+            columns = 1, rowHeight = if (space.isEmpty()) 60.dp else 76.dp,
         ) { c ->
+            val sp = space[c.id]
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.Dns, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onBackground)
                 HSpace(12.dp)
                 Column(Modifier.weight(1f)) {
-                    Text(c.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Caption(c.proto.label + " · " + c.host)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(c.title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (sp != null) Caption(stringResource(R.string.storage_free, formatSize(sp.free)))
+                    }
+                    Caption(
+                        c.proto.label + " · " + c.host + if (sp != null) " · " + stringResource(R.string.storage_used, formatSize(sp.total - sp.free), formatSize(sp.total)) else "",
+                    )
+                    if (sp != null) {
+                        Gap(6.dp)
+                        val used = (1f - sp.free.toFloat() / sp.total).coerceIn(0f, 1f)
+                        Box(Modifier.fillMaxWidth().height(4.dp).background(MaterialTheme.colorScheme.outlineVariant)) {
+                            Box(Modifier.fillMaxWidth(used).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
+                        }
+                    }
                 }
-                if (!editing) Text("→", style = MaterialTheme.typography.titleLarge)
+                if (!editing && sp == null) Text("→", style = MaterialTheme.typography.titleLarge)
             }
         }
     }
@@ -183,6 +200,7 @@ fun NetConnDialog(id: String?, onDismiss: () -> Unit, onSaved: (String) -> Unit,
         if (old != null && (old.host != c.host || old.portOrDefault != c.portOrDefault || old.proto != c.proto)) c = c.copy(hostKey = "")
         store.put(c, if (old != null && password.isEmpty()) null else password)
         Remote.disconnect(c.id)
+        NetSpace.forget(ctx, c.id)
         onSaved(c.id)
     }
 
@@ -227,7 +245,7 @@ fun NetConnDialog(id: String?, onDismiss: () -> Unit, onSaved: (String) -> Unit,
                     color = MaterialTheme.colorScheme.primary,
                 ) {
                     if (!confirmRemove) confirmRemove = true
-                    else { Remote.disconnect(old.id); store.remove(old.id); onDeleted() }
+                    else { Remote.disconnect(old.id); NetSpace.forget(ctx, old.id); store.remove(old.id); onDeleted() }
                 }
             }
         }

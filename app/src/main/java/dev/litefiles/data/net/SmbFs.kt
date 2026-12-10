@@ -66,6 +66,10 @@ class SmbFs(conn: NetConn, password: String) : RemoteFs {
 
     private fun sp(path: String): String = (base + "/" + path.trim('/')).trim('/').replace('/', '\\')
 
+    override fun space(): Space? = share.shareInformation.let { i ->
+        Space(i.totalSpace, i.callerFreeSpace.takeIf { it > 0 } ?: i.freeSpace).takeIf { it.total > 0 }
+    }
+
     override val alive: Boolean get() = runCatching { connection.isConnected && share.isConnected }.getOrDefault(false)
 
     override fun list(path: String): List<RemoteEntry> =

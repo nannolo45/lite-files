@@ -54,6 +54,11 @@ class SftpFs(conn: NetConn, password: String, onNewKey: (String) -> Unit) : Remo
         return abs.ifEmpty { "/" }.replace("\\", "\\\\").replace("*", "\\*").replace("?", "\\?")
     }
 
+    /** Needs the server's statvfs extension (OpenSSH has it); others report nothing. */
+    override fun space(): Space? = sftp.statVFS(q("/")).let { v ->
+        Space(v.size * 1024, v.availForNonRoot * 1024).takeIf { it.total > 0 }
+    }
+
     override val alive: Boolean get() = session.isConnected && sftp.isConnected && !sftp.isClosed
 
     override fun list(path: String): List<RemoteEntry> =

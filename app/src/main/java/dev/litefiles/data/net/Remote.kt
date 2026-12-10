@@ -38,7 +38,11 @@ interface RemoteFs : Closeable {
     fun mkdir(path: String)
     fun delete(path: String, isDir: Boolean)
     fun rename(from: String, to: String)
+    /** Total and free bytes where the server reports them, else null. */
+    fun space(): Space? = null
 }
+
+data class Space(val total: Long, val free: Long)
 
 /**
  * Network folders are shown in the normal browser as stand-in paths: /network/<connection id>/<path on the server>.
