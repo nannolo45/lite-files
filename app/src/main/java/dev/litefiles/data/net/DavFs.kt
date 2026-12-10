@@ -25,7 +25,7 @@ import java.util.concurrent.TimeUnit
 class DavFs(conn: NetConn, password: String) : RemoteFs {
     private val auth: String? = if (conn.user.isBlank()) null else Credentials.basic(conn.user.trim(), password)
     private val client = OkHttpClient.Builder()
-        .connectTimeout(20, TimeUnit.SECONDS)
+        .connectTimeout(CONNECT_TIMEOUT_MS.toLong(), TimeUnit.MILLISECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
         .writeTimeout(60, TimeUnit.SECONDS)
         .build()

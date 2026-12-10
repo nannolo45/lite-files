@@ -127,6 +127,8 @@ PFM can open folders on a NAS, a computer or a server on your network: **SMB** (
 - **Opening a file** downloads a copy and opens it in the matching app. If you edit it there, save it to the phone and paste it back to the share, because changes don't go back to the server by themselves. The copies are kept under **Settings > Network storage > Downloaded copies**, where you can clear them.
 - **Long-press** to select. From the bar you can **Copy** or **Cut** (then open a phone folder or another network folder and tap **Paste**), **Download** to a phone folder, **Share**, **Rename** or **Delete**. Deleting on the network is permanent, because network files don't go to PFM's trash.
 - **Uploading**: copy or cut files on the phone, open a network folder and tap **Paste**. You can also use **⋮ > Upload from phone** to pick files from any app. **⋮ > New folder** and **⋮ > Edit connection** are in the same menu.
+- **Away from home (Tailscale or another VPN)**: use the server's Tailscale address (`100.x.y.z`) or its MagicDNS name (`nas` or `nas.your-tailnet.ts.net`) as the server address, with the VPN app turned on. You can save the same NAS twice, once with its home address and once with its Tailscale address.
+- **If the server can't be reached** (VPN off, other Wi-Fi, drive asleep), PFM gives up after about 8 seconds and says so, with **Try again** and **Edit connection**. Nothing else in PFM waits for it.
 - Passwords are stored encrypted, with a key kept in Android's keystore. PFM connects only to the servers you add.
 
 ## Trash

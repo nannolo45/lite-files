@@ -38,6 +38,9 @@ interface RemoteFs : Closeable {
     fun rename(from: String, to: String)
 }
 
+/** How long to wait for a server to answer a new connection before saying it can't be reached. */
+const val CONNECT_TIMEOUT_MS = 8_000
+
 /** Thrown when an SFTP server's key differs from the one remembered. */
 class HostKeyChanged(val fingerprint: String) : IOException("host key changed")
 
@@ -100,14 +103,18 @@ object Remote {
     } catch (e: UnknownHostException) {
         throw OpException(R.string.net_err_host)
     } catch (e: SocketTimeoutException) {
-        throw OpException(R.string.net_err_timeout)
-    } catch (e: ConnectException) {
-        throw OpException(R.string.net_err_refused)
+        throw OpException(R.string.net_err_unreachable)
     } catch (e: NoRouteToHostException) {
-        throw OpException(R.string.net_err_refused)
+        throw OpException(R.string.net_err_unreachable)
+    } catch (e: ConnectException) {
+        throw OpException(if (e.message.orEmpty().contains("refused", true)) R.string.net_err_refused else R.string.net_err_unreachable)
     } catch (e: Exception) {
-        val m = (e.message ?: "") + " " + (e.cause?.message ?: "")
+        val m = (e.message ?: "") + " " + (e.cause?.message ?: "") + " " + (e.cause?.javaClass?.simpleName ?: "")
         when {
+            e.cause is UnknownHostException || m.contains("UnknownHost") -> throw OpException(R.string.net_err_host)
+            m.contains("unreachable", true) || m.contains("No route", true) || m.contains("NoRouteToHost") ||
+                m.contains("socket is not established") || m.contains("SocketTimeout") || m.contains("connect timed out", true) ->
+                throw OpException(R.string.net_err_unreachable)
             m.contains("LOGON_FAILURE") || m.contains("Auth fail", true) || m.contains("HTTP 401") -> throw OpException(R.string.net_err_auth)
             m.contains("BAD_NETWORK_NAME") -> throw OpException(R.string.net_err_share)
             m.contains("ACCESS_DENIED") || m.contains("HTTP 403") || m.contains("Permission denied", true) -> throw OpException(R.string.net_err_denied)

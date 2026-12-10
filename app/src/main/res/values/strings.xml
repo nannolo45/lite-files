@@ -503,7 +503,7 @@
     <string name="net_cache_sub">Network files you opened or shared are kept here: %1$s</string>
     <string name="net_cache_hint">Network files you opened or shared</string>
     <string name="net_cache_clear">Clear</string>
-    <string name="net_err_host">Server not found. Check the address and that the phone is on the same network.</string>
+    <string name="net_err_host">Server not found. Check the address. If it\'s a Tailscale name, check that Tailscale is on.</string>
     <string name="net_err_timeout">The server didn\'t answer in time.</string>
     <string name="net_err_refused">The server refused the connection. Check the address, the port and that the service is turned on.</string>
     <string name="net_err_auth">Wrong username or password.</string>
@@ -513,4 +513,5 @@
     <string name="net_err_missing">Not found on the server.</string>
     <string name="net_err_exists">Something with that name is already there.</string>
     <string name="net_err_hostkey">The server\'s identity has changed since the last connection, so PFM didn\'t send the password. If you didn\'t reinstall or replace the server, don\'t connect. To trust it, remove the connection and add it again.</string>
+    <string name="net_err_unreachable">Can\'t reach the server. Check that the phone is on the same network, or that your VPN (e.g. Tailscale) is on, and that the drive is awake.</string>
 </resources>

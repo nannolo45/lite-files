@@ -25,8 +25,10 @@ class SmbFs(conn: NetConn, password: String) : RemoteFs {
     private val client = SMBClient(
         SmbConfig.builder()
             .withSecurityProvider(BCSecurityProvider())
-            .withTimeout(30, TimeUnit.SECONDS)
-            .withSoTimeout(45, TimeUnit.SECONDS)
+            // Fail fast when the server is out of reach (e.g. the VPN is off), instead of hanging.
+            .withSocketFactory(com.hierynomus.protocol.commons.socket.ProxySocketFactory(CONNECT_TIMEOUT_MS))
+            .withTimeout(20, TimeUnit.SECONDS)
+            .withSoTimeout(25, TimeUnit.SECONDS)
             .withDfsEnabled(false)
             .build(),
     )

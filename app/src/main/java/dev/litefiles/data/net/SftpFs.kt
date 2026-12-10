@@ -36,8 +36,8 @@ class SftpFs(conn: NetConn, password: String, onNewKey: (String) -> Unit) : Remo
         // Checked below against the remembered fingerprint, before any file is touched.
         session.setConfig("StrictHostKeyChecking", "no")
         session.setConfig("PreferredAuthentications", "password,keyboard-interactive")
-        session.setTimeout(45_000)
-        session.connect(20_000)
+        session.setTimeout(25_000)
+        session.connect(CONNECT_TIMEOUT_MS)
         val fp = session.hostKey.getFingerPrint(jsch)
         if (conn.hostKey.isNotEmpty() && conn.hostKey != fp) {
             session.disconnect()
@@ -45,7 +45,7 @@ class SftpFs(conn: NetConn, password: String, onNewKey: (String) -> Unit) : Remo
         }
         if (conn.hostKey.isEmpty()) onNewKey(fp)
         sftp = session.openChannel("sftp") as ChannelSftp
-        sftp.connect(20_000)
+        sftp.connect(CONNECT_TIMEOUT_MS)
     }
 
     /** JSch treats * and ? as wildcards; escape them so odd names still work. */

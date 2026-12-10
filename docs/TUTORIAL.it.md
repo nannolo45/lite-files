@@ -127,6 +127,8 @@ PFM può aprire cartelle su un NAS, un computer o un server della tua rete: **SM
 - **Aprire un file** ne scarica una copia e la apre nell'app adatta. Se la modifichi lì, salvala sul telefono e incollala di nuovo nella condivisione, perché le modifiche non tornano al server da sole. Le copie restano in **Impostazioni > Archivi di rete > Copie scaricate**, dove puoi svuotarle.
 - **Tieni premuto** per selezionare. Dalla barra puoi **Copiare** o **Tagliare** (poi apri una cartella del telefono o un'altra cartella di rete e tocca **Incolla**), **Scaricare** in una cartella del telefono, **Condividere**, **Rinominare** o **Eliminare**. Eliminare in rete è definitivo, perché i file di rete non finiscono nel cestino di PFM.
 - **Caricare**: copia o taglia dei file sul telefono, apri una cartella di rete e tocca **Incolla**. Puoi anche usare **⋮ > Carica dal telefono** per scegliere file da qualsiasi app. Nello stesso menu ci sono **⋮ > Nuova cartella** e **⋮ > Modifica connessione**.
+- **Fuori casa (Tailscale o un'altra VPN)**: come indirizzo del server usa quello Tailscale (`100.x.y.z`) o il nome MagicDNS (`nas` o `nas.tua-tailnet.ts.net`), con l'app della VPN attiva. Puoi salvare lo stesso NAS due volte, una con l'indirizzo di casa e una con quello Tailscale.
+- **Se il server non è raggiungibile** (VPN spenta, altro Wi-Fi, disco in standby), PFM rinuncia dopo circa 8 secondi e lo dice, con **Riprova** e **Modifica connessione**. Il resto di PFM non resta in attesa.
 - Le password sono salvate cifrate, con una chiave custodita nel keystore di Android. PFM si collega solo ai server che aggiungi.
 
 ## Cestino

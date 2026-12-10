@@ -502,7 +502,7 @@
     <string name="net_cache_sub">I file di rete aperti o condivisi restano qui: %1$s</string>
     <string name="net_cache_hint">I file di rete aperti o condivisi</string>
     <string name="net_cache_clear">Svuota</string>
-    <string name="net_err_host">Server non trovato. Controlla l\'indirizzo e che il telefono sia sulla stessa rete.</string>
+    <string name="net_err_host">Server non trovato. Controlla l\'indirizzo. Se è un nome Tailscale, controlla che Tailscale sia attivo.</string>
     <string name="net_err_timeout">Il server non ha risposto in tempo.</string>
     <string name="net_err_refused">Il server ha rifiutato la connessione. Controlla indirizzo, porta e che il servizio sia attivo.</string>
     <string name="net_err_auth">Nome utente o password errati.</string>
@@ -512,4 +512,5 @@
     <string name="net_err_missing">Non trovato sul server.</string>
     <string name="net_err_exists">Esiste già un elemento con quel nome.</string>
     <string name="net_err_hostkey">L\'identità del server è cambiata dall\'ultima connessione, quindi PFM non ha inviato la password. Se non hai reinstallato o sostituito il server, non collegarti. Per fidarti, rimuovi la connessione e aggiungila di nuovo.</string>
+    <string name="net_err_unreachable">Impossibile raggiungere il server. Controlla che il telefono sia sulla stessa rete, o che la VPN (es. Tailscale) sia attiva, e che il disco sia acceso.</string>
 </resources>
