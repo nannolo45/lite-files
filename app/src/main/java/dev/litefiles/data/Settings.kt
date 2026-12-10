@@ -301,7 +301,11 @@ data class Settings(
     fun backFor(t: GestureTrigger, home: Boolean): GestureBack = gestureBacks[gestureKey(t, home)] ?: gestureBack
 
     fun sortFor(path: String): List<SortRule> =
-        folderSorts[path] ?: if (path == "#recent") listOf(SortRule(SortBy.DATE, false)) else sortChain
+        folderSorts[path] ?: when (path) {
+            "#recent" -> listOf(SortRule(SortBy.DATE, false))
+            "#cleanup" -> listOf(SortRule(SortBy.SIZE, false))
+            else -> sortChain
+        }
 }
 
 /**
