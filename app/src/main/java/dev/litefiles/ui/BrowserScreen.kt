@@ -38,6 +38,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CleaningServices
+import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.DriveFileRenameOutline
 import androidx.compose.material.icons.filled.Add
@@ -158,7 +160,7 @@ private sealed interface DialogState {
 }
 
 @Composable
-fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settings, onOpenSettings: (Set<GestureTrigger>) -> Unit) {
+fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settings, onOpenSettings: (Set<GestureTrigger>) -> Unit, onOpenCleanup: () -> Unit = {}) {
     val state by vm.state.collectAsStateWithLifecycle()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -253,6 +255,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
             GestureAction.FAVORITE -> dialog = DialogState.Favorites
             GestureAction.MENU -> { menuBy.value = backSet; scope.launch { drawerState.open() } }
             GestureAction.SETTINGS -> onOpenSettings(backSet)
+            GestureAction.CLEANUP -> onOpenCleanup()
         }
         // Remember where we came from when this gesture moved us somewhere else.
         val now = vm.state.value
@@ -413,7 +416,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
         // The drawer's own edge swipe is off: opening it is a mappable gesture, so it never fights "swipe right".
         gesturesEnabled = drawerState.isOpen,
         drawerContent = {
-            DrawerContent(vm, state, settings, { onOpenSettings(emptySet()) }, { scope.launch { drawerState.close() } }) { dir ->
+            DrawerContent(vm, state, settings, { onOpenSettings(emptySet()) }, { scope.launch { drawerState.close() } }, onCleanup = { scope.launch { drawerState.close() }; onOpenCleanup() }) { dir ->
                 vm.open(dir)
                 scope.launch { drawerState.close() }
             }
@@ -580,6 +583,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                         onRecentLongPress = { vm.toggleSelect(it) },
                         onBookmark = { vm.open(File(it)) },
                         onTrash = vm::openTrash,
+                        onCleanup = onOpenCleanup,
                     )
                     inVirtual && state.virtualItems == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
                     items.isEmpty() && !state.loading && !state.searching -> Text(
@@ -1045,6 +1049,7 @@ private fun DrawerContent(
     settings: Settings,
     onSettings: () -> Unit,
     onClose: () -> Unit,
+    onCleanup: () -> Unit = {},
     onOpen: (File) -> Unit,
 ) {
     val ext = Environment.getExternalStorageDirectory()
@@ -1086,6 +1091,7 @@ private fun DrawerContent(
             if (settings.trashEnabled) DrawerRow(
                 stringResource(R.string.trash), null, state.virtual == Virtual.TrashBin, icon = Icons.Outlined.Delete to Icons.Filled.Delete,
             ) { vm.openTrash(); onClose() }
+            DrawerRow(stringResource(R.string.clean_title), null, false, icon = Icons.Outlined.CleaningServices to Icons.Filled.CleaningServices) { onCleanup() }
             DrawerRow(stringResource(R.string.nav_settings), null, false, icon = Icons.Outlined.Settings to Icons.Filled.Settings) { onSettings() }
             Gap(16.dp)
         }

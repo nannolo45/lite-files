@@ -155,6 +155,7 @@ enum class GestureAction(@StringRes val label: Int, val onHome: Boolean = true) 
     OPEN_PATH(R.string.ga_open_path),
     MENU(R.string.ga_menu),
     SETTINGS(R.string.nav_settings),
+    CLEANUP(R.string.clean_title),
 }
 
 val DefaultGestures: Map<GestureTrigger, GestureAction> = mapOf(
