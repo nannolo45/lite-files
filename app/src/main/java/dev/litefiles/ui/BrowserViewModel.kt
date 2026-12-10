@@ -8,6 +8,8 @@ import dev.litefiles.R
 import dev.litefiles.data.Category
 import dev.litefiles.data.OpException
 import dev.litefiles.data.FileItem
+import dev.litefiles.data.FileKind
+import android.graphics.Bitmap
 import dev.litefiles.data.Library
 import dev.litefiles.data.FileOps
 import dev.litefiles.data.Settings
@@ -576,6 +578,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun extract(zip: File, intoOwnFolder: Boolean) {
+        if (NetPath.isNet(zip)) { extractNet(zip, intoOwnFolder); return }
         val parent = zip.parentFile ?: return
         val dest = if (intoOwnFolder) FileOps.uniqueTarget(parent, zip.nameWithoutExtension) else parent
         runOp(R.string.busy_extracting) { progress ->
@@ -601,6 +604,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
 
     fun zip(files: List<File>, name: String) {
         val dest = _state.value.dir
+        if (NetPath.isNet(dest)) { zipNet(files, name.trim(), dest); return }
         runOp(R.string.busy_compressing) { progress ->
             val z = FileOps.zip(files, dest, name.trim(), progress)
             FileOps.scan(getApplication(), listOf(z))
@@ -634,6 +638,60 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
 
     fun openNetwork(connId: String) = open(NetPath.of(connId, "/"))
 
+    /** A connection was deleted: drop its favorites and folder colors. */
+    fun forgetNetwork(connId: String) {
+        val root = NetPath.of(connId, "/").path
+        fun gone(p: String) = p == root || p.startsWith("$root/")
+        updateSettings { s -> s.copy(bookmarks = s.bookmarks.filterNot(::gone), folderColors = s.folderColors.filterKeys { !gone(it) }) }
+    }
+
+    fun netIsDir(path: String): Boolean = netEntries[path]?.isDir == true
+
+    /** Zip network items: fetched to a temporary folder, zipped there, the zip sent back next to them. */
+    private fun zipNet(files: List<File>, name: String, dest: File) {
+        val conn = netConn(dest) ?: return
+        val entries = files.mapNotNull { netEntries[it.path] }
+        val ctx = getApplication<Application>()
+        runOp(R.string.busy_compressing) { p ->
+            val tmp = File(ctx.cacheDir, "net-zip").apply { deleteRecursively(); mkdirs() }
+            try {
+                val src = File(tmp, "src").apply { mkdirs() }
+                val local = Remote.use(ctx, conn) { fs -> entries.map { Remote.download(fs, it, src, p) } }
+                val z = FileOps.zip(local, tmp, name, p)
+                val path = Remote.use(ctx, conn) { Remote.upload(it, z, NetPath.path(dest), p) }
+                str(R.string.msg_created, Remote.nameOf(path))
+            } finally {
+                tmp.deleteRecursively()
+            }
+        }
+    }
+
+    /** Extract a network zip: fetched, extracted on the phone, the contents sent back next to it. */
+    private fun extractNet(zip: File, intoOwnFolder: Boolean) {
+        val conn = netConn(zip) ?: return
+        val e = netEntries[zip.path] ?: return
+        val parent = Remote.parent(e.path)
+        val ctx = getApplication<Application>()
+        runOp(R.string.busy_extracting) { p ->
+            val tmp = File(ctx.cacheDir, "net-unzip").apply { deleteRecursively(); mkdirs() }
+            try {
+                val archive = Remote.use(ctx, conn) { Remote.download(it, e, tmp, p) }
+                val out = File(tmp, zip.nameWithoutExtension.ifEmpty { "archive" })
+                val n = archive.inputStream().use { FileOps.unzip(it, out, p) }
+                archive.delete()
+                if (intoOwnFolder) {
+                    val made = Remote.use(ctx, conn) { Remote.upload(it, out, parent, p) }
+                    str(R.string.msg_extracted_to, filesN(n), Remote.nameOf(made))
+                } else {
+                    Remote.use(ctx, conn) { fs -> out.listFiles()?.forEach { Remote.upload(fs, it, parent, p) } }
+                    str(R.string.msg_extracted, filesN(n))
+                }
+            } finally {
+                tmp.deleteRecursively()
+            }
+        }
+    }
+
     /** Size of a selected network file (folders: null). */
     fun netSize(path: String): Long? = netEntries[path]?.takeIf { !it.isDir }?.size
 
@@ -641,6 +699,19 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         val f = NetPath.of(conn.id, e.path)
         netEntries[f.path] = e
         return FileItem(f, e.name, e.isDir, e.size, e.modified, -1, e.hidden, note)
+    }
+
+    /** Thumbnails for network pictures and videos on screen. */
+    val netThumbs = object : ThumbSource {
+        override fun cached(item: FileItem, px: Int): Bitmap? {
+            val e = netEntries[item.path] ?: return null
+            return NetPath.connId(item.file)?.let { dev.litefiles.data.net.NetThumbs.cached(it, e, px) }
+        }
+        override suspend fun load(item: FileItem, kind: FileKind, px: Int): Bitmap? {
+            val e = netEntries[item.path] ?: return null
+            val conn = netConn(item.file) ?: return null
+            return withContext(Dispatchers.IO) { dev.litefiles.data.net.NetThumbs.load(getApplication(), conn, e, kind, px) }
+        }
     }
 
     private fun explain(e: Throwable): String = when (e) {

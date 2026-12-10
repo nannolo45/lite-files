@@ -155,15 +155,25 @@ fun BigKindIcon(item: FileItem) {
     }
 }
 
+/** Where thumbnails of network files come from (the browser provides one). */
+interface ThumbSource {
+    fun cached(item: FileItem, px: Int): Bitmap?
+    suspend fun load(item: FileItem, kind: FileKind, px: Int): Bitmap?
+}
+val LocalThumbSource = staticCompositionLocalOf<ThumbSource?> { null }
+
 @Composable
 fun rememberThumbnail(item: FileItem, px: Int, enabled: Boolean): Bitmap? {
     val kind = FileOps.kindOf(item)
+    val net = dev.litefiles.data.net.NetPath.isNet(item.file)
+    val source = if (net) LocalThumbSource.current else null
+    val on = enabled && (!net || source != null)
     val thumb: Bitmap? by produceState(
-        initialValue = if (enabled) Thumbnails.cached(item.file) else null,
-        item.path, item.lastModified, enabled,
+        initialValue = if (!on) null else if (net) source!!.cached(item, px) else Thumbnails.cached(item.file),
+        item.path, item.lastModified, on,
     ) {
-        if (enabled && (kind == FileKind.IMAGE || kind == FileKind.VIDEO) && value == null) {
-            value = withContext(Dispatchers.IO) { Thumbnails.load(item.file, kind, px) }
+        if (on && (kind == FileKind.IMAGE || kind == FileKind.VIDEO) && value == null) {
+            value = if (net) source!!.load(item, kind, px) else withContext(Dispatchers.IO) { Thumbnails.load(item.file, kind, px) }
         }
     }
     return thumb

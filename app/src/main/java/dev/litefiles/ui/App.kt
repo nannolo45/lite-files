@@ -118,7 +118,11 @@ fun App(vm: BrowserViewModel, activity: MainActivity) {
                         if (id.isEmpty()) netActions.open(saved)
                         else if (dev.litefiles.data.net.NetPath.connId(vm.state.value.dir) == saved) vm.refresh()
                     },
-                    onDeleted = { if (dev.litefiles.data.net.NetPath.connId(vm.state.value.dir) == id) vm.goHome(); netEdit = null },
+                    onDeleted = {
+                        if (dev.litefiles.data.net.NetPath.connId(vm.state.value.dir) == id) vm.goHome()
+                        vm.forgetNetwork(id)
+                        netEdit = null
+                    },
                 )
             }
           }
