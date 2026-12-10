@@ -552,17 +552,20 @@ fun NetConnDialog(id: String?, onDismiss: () -> Unit, onSaved: (String) -> Unit,
     var confirmRemove by remember { mutableStateOf(false) }
     LaunchedEffect(confirmRemove) { if (confirmRemove) { delay(3000); confirmRemove = false } }
 
-    val hostOk = host.isNotBlank() && !host.contains('/') && !host.contains(' ')
+    // People paste whole addresses: \\nas\share, smb://nas/share, nas/share. Split off the host; the rest is the share/path.
+    val hostClean = host.trim().replace('\\', '/').replace(Regex("^[a-zA-Z]+://"), "").trimStart('/')
+    val hostOnly = hostClean.substringBefore('/').trimEnd(':')
+    val pathFromHost = hostClean.substringAfter('/', "").trim('/')
+    val hostOk = hostOnly.isNotBlank() && !hostOnly.contains(' ')
     val portOk = port.isEmpty() || port.toIntOrNull()?.let { it in 1..65535 } == true
-    val pathOk = proto != NetProto.SMB || path.trim('/', ' ').isNotEmpty()
+    val pathOk = proto != NetProto.SMB || path.trim('/', ' ').isNotEmpty() || pathFromHost.isNotEmpty()
     val valid = hostOk && portOk && pathOk
 
     fun save() {
         if (!valid) return
-        val cleanHost = host.trim().removePrefix("smb://").removePrefix("sftp://").removePrefix("https://").removePrefix("http://").trimEnd('/')
         var c = start.copy(
-            name = name.trim(), proto = proto, host = cleanHost, port = port.toIntOrNull() ?: 0,
-            path = path.trim(), user = user.trim(), domain = domain.trim(), secure = secure,
+            name = name.trim(), proto = proto, host = hostOnly, port = port.toIntOrNull() ?: 0,
+            path = path.trim().ifEmpty { pathFromHost }, user = user.trim(), domain = domain.trim(), secure = secure,
         )
         // A different server must prove itself again.
         if (old != null && (old.host != c.host || old.portOrDefault != c.portOrDefault || old.proto != c.proto)) c = c.copy(hostKey = "")
