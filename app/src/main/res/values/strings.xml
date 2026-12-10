@@ -530,4 +530,6 @@
     <string name="net_stage_connect"> while connecting</string>
     <string name="net_stage_login"> while logging in</string>
     <string name="net_stage_share"> while opening the share</string>
+    <string name="net_searching">Searching… %1$d items listed</string>
+    <string name="net_no_results">No matches</string>
 </resources>

@@ -529,4 +529,6 @@
     <string name="net_stage_connect"> durante la connessione</string>
     <string name="net_stage_login"> durante l\'accesso</string>
     <string name="net_stage_share"> aprendo la condivisione</string>
+    <string name="net_searching">Ricerca… %1$d elementi letti</string>
+    <string name="net_no_results">Nessun risultato</string>
 </resources>

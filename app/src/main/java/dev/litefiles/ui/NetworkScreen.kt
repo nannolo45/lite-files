@@ -14,6 +14,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.key
+import dev.litefiles.data.RowDetail
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -85,6 +93,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.isActive
 import java.io.File
 
 /** Ways into network storage from anywhere in the app (Home, side menu, Settings). */
@@ -160,11 +169,49 @@ fun NetworkScreen(
         selection = selection.filterTo(HashSet()) { p -> entries?.any { it.path == p } == true }
     }
 
-    val shown = remember(entries, settings.showHidden) {
-        entries.orEmpty()
-            .filter { settings.showHidden || !it.hidden }
-            .sortedWith(compareBy<RemoteEntry> { !it.isDir }.thenComparator { a, b -> naturalCompare(a.name, b.name) })
+    // Same sorting, hidden-file and view settings as phone folders. A per-folder sort is remembered under this key.
+    val sortPath = "net:${conn.id}$path"
+    val chain = settings.sortFor(sortPath)
+    var showSort by remember { mutableStateOf(false) }
+    fun arrange(list: List<RemoteEntry>): List<Pair<FileItem, RemoteEntry>> = list
+        .filter { settings.showHidden || !it.hidden }
+        .map { it.asItem(conn.id) to it }
+        .sortedWith(Comparator { a, b -> FileOps.comparator(chain, settings.foldersFirst).compare(a.first, b.first) })
+    val folderRows = remember(entries, settings.showHidden, chain, settings.foldersFirst) { arrange(entries.orEmpty()) }
+
+    // Search: names in this folder and everything under it. The tree is listed once in the background
+    // (results grow as it goes) and typing only filters it, like search on the phone.
+    var searchOn by rememberSaveable(connId) { mutableStateOf(false) }
+    var query by rememberSaveable(connId) { mutableStateOf("") }
+    var tree by remember { mutableStateOf<List<RemoteEntry>>(emptyList()) }
+    var indexing by remember { mutableStateOf(false) }
+    LaunchedEffect(searchOn, path, connKey) {
+        tree = emptyList()
+        if (!searchOn) return@LaunchedEffect
+        indexing = true
+        withContext(Dispatchers.IO) {
+            val acc = ArrayList<RemoteEntry>()
+            val queue = ArrayDeque(listOf(path))
+            var published = 0L
+            while (queue.isNotEmpty() && kotlinx.coroutines.currentCoroutineContext().isActive && acc.size < 200_000) {
+                val d = queue.removeFirst()
+                val l = runCatching { Remote.use(ctx, conn) { it.list(d) } }.getOrDefault(emptyList())
+                acc.addAll(l)
+                l.filter { it.isDir }.forEach { queue.add(it.path) }
+                val now = System.currentTimeMillis()
+                if (now - published > 400) { published = now; val snap = acc.toList(); withContext(Dispatchers.Main) { tree = snap } }
+            }
+            val snap = acc.toList()
+            withContext(Dispatchers.Main) { tree = snap }
+        }
+        indexing = false
     }
+    val results = remember(tree, query, settings.showHidden, chain, settings.foldersFirst) {
+        val q = query.trim()
+        if (!searchOn || q.isEmpty()) null else arrange(tree.filter { it.name.contains(q, ignoreCase = true) }).take(1000)
+    }
+    val rows = results ?: folderRows
+    val shown = rows.map { it.second }
     val selected = shown.filter { it.path in selection }
 
     /** Run a network job with a busy line; [block] returns the message to show when it's done. */
@@ -257,6 +304,7 @@ fun NetworkScreen(
     BackHandler {
         when {
             selection.isNotEmpty() -> selection = emptySet()
+            searchOn -> { searchOn = false; query = "" }
             path != "/" -> path = Remote.parent(path)
             else -> onClose()
         }
@@ -265,12 +313,15 @@ fun NetworkScreen(
     Column(Modifier.fillMaxSize().background(scheme.background)) {
         // ---- header ----
         Column(Modifier.statusBarsPadding()) {
-            if (selection.isEmpty()) {
+            if (searchOn && selection.isEmpty()) {
+                SearchHeader(query, if (path == "/") conn.title else Remote.nameOf(path), { query = it }) { searchOn = false; query = "" }
+            } else if (selection.isEmpty()) {
                 Row(Modifier.padding(start = 4.dp, top = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     SquareIcon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(if (path == "/") R.string.back else R.string.up)) {
                         if (path == "/") onClose() else path = Remote.parent(path)
                     }
                     Box(Modifier.weight(1f))
+                    SquareIcon(Icons.Filled.Search, stringResource(R.string.search)) { searchOn = true }
                     SquareIcon(Icons.Filled.Refresh, stringResource(R.string.menu_refresh)) { reload++ }
                     Box {
                         SquareIcon(Icons.Filled.MoreVert, stringResource(R.string.more)) { menu = true }
@@ -278,6 +329,9 @@ fun NetworkScreen(
                             NetMenuItem(stringResource(R.string.menu_new_folder)) { menu = false; dialog = NetDialog.NewFolder }
                             NetMenuItem(stringResource(R.string.net_upload)) { menu = false; upload.launch(arrayOf("*/*")) }
                             NetMenuItem(stringResource(R.string.select_all)) { menu = false; selection = shown.mapTo(HashSet()) { it.path } }
+                            NetMenuItem(stringResource(if (settings.showHidden) R.string.menu_hide_hidden else R.string.menu_show_hidden)) {
+                                menu = false; vm.updateSettings { it.copy(showHidden = !it.showHidden) }
+                            }
                             NetMenuItem(stringResource(R.string.net_edit)) { menu = false; actions.edit(conn.id) }
                         }
                     }
@@ -313,6 +367,17 @@ fun NetworkScreen(
                 )
                 if (!b.isNullOrBlank()) Caption(b, Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 6.dp))
             }
+            if (searchOn && indexing && selection.isEmpty()) Caption(
+                stringResource(R.string.net_searching, tree.size), Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp),
+            )
+            if (selection.isEmpty() && error == null && (!searchOn || results != null)) SortViewRow(
+                chain = chain,
+                folderOnly = sortPath in settings.folderSorts,
+                count = rows.size,
+                grid = settings.gridView,
+                onSort = { showSort = true },
+                onGrid = { g -> vm.updateSettings { it.copy(gridView = g) } },
+            )
         }
 
         // ---- list ----
@@ -329,22 +394,48 @@ fun NetworkScreen(
                         }
                     }
                 }
-                entries != null && shown.isEmpty() -> Text(
-                    stringResource(R.string.empty_folder), Modifier.padding(20.dp),
+                rows.isEmpty() && (entries != null || results != null) -> Text(
+                    stringResource(if (results != null) R.string.net_no_results else R.string.empty_folder), Modifier.padding(20.dp),
                     style = MaterialTheme.typography.titleMedium, color = scheme.onSurfaceVariant,
                 )
-                else -> LazyColumn(Modifier.fillMaxSize()) {
-                    items(shown, key = { it.path }) { e ->
+                else -> {
+                    fun tap(e: RemoteEntry) {
                         val sel = e.path in selection
-                        RemoteRow(
-                            e.asItem(conn.id), sel,
-                            onClick = {
-                                if (busy != null) Unit
-                                else if (selection.isNotEmpty()) selection = if (sel) selection - e.path else selection + e.path
-                                else open(e)
-                            },
-                            onLongClick = { selection = if (sel) selection - e.path else selection + e.path },
-                        )
+                        when {
+                            busy != null -> Unit
+                            selection.isNotEmpty() -> selection = if (sel) selection - e.path else selection + e.path
+                            results != null && e.isDir -> { searchOn = false; query = ""; path = e.path }
+                            else -> open(e)
+                        }
+                    }
+                    fun hold(e: RemoteEntry) { selection = if (e.path in selection) selection - e.path else selection + e.path }
+                    // Network folders have no counted contents: keep folder rows to their date.
+                    val rowDetails = LocalRowDetails.current.filter { it != RowDetail.CONTENTS }
+                    val endDetails = LocalEndDetails.current
+                    CompositionLocalProvider(LocalFolderInfo provides false) {
+                        key(path, settings.gridView, results != null) {
+                            if (settings.gridView) LazyVerticalGrid(
+                                GridCells.Adaptive(108.dp * LocalIconScale.current), Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(12.dp, 8.dp, 12.dp, 24.dp),
+                            ) {
+                                gridItems(rows, key = { it.second.path }) { (item, e) ->
+                                    FileCell(item, e.path in selection, thumbnails = false, { tap(e) }, { hold(e) })
+                                }
+                            } else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+                                items(rows, key = { it.second.path }) { (item, e) ->
+                                    CompositionLocalProvider(
+                                        LocalRowDetails provides if (item.isDir) rowDetails.filter { it != RowDetail.SIZE } else rowDetails,
+                                        LocalEndDetails provides if (item.isDir) endDetails.filter { it != RowDetail.SIZE } else endDetails,
+                                    ) {
+                                        FileRow(
+                                            item = item, selected = e.path in selection, compact = settings.compactRows, thumbnails = false,
+                                            extraLine = if (results != null) Remote.parent(e.path) else null,
+                                            onClick = { tap(e) }, onLongClick = { hold(e) },
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -400,6 +491,16 @@ fun NetworkScreen(
         }
     }
 
+    if (showSort) SortSheet(
+        folderName = if (path == "/") conn.title else Remote.nameOf(path),
+        initialChain = chain,
+        initiallyFolderOnly = sortPath in settings.folderSorts,
+        foldersFirst = settings.foldersFirst,
+        onFoldersFirst = { v -> vm.updateSettings { it.copy(foldersFirst = v) } },
+        onApply = { c, only -> vm.setSort(sortPath, c, only) },
+        onDismiss = { showSort = false },
+    )
+
     when (val d = dialog) {
         NetDialog.NewFolder -> NameDialog(stringResource(R.string.menu_new_folder), "", stringResource(R.string.create), { dialog = null }) { name ->
             dialog = null
@@ -436,64 +537,9 @@ fun NetworkScreen(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun RemoteRow(item: FileItem, selected: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    val fg = if (selected) scheme.background else scheme.onBackground
-    val sub = if (selected) scheme.background.copy(alpha = 0.7f) else scheme.onSurfaceVariant
-    Column(Modifier.fillMaxWidth().background(if (selected) scheme.onBackground else scheme.background).combinedClickable(onClick = onClick, onLongClick = onLongClick)) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 9.dp).alpha(if (item.hidden) 0.55f else 1f),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            val box = 36.dp * LocalIconScale.current
-            if (selected) Box(Modifier.size(box), contentAlignment = Alignment.Center) {
-                Icon(Icons.Filled.Check, null, Modifier.size(20.dp), tint = scheme.primary)
-            } else FileMarker(item, box, thumbnails = false)
-            Box(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    item.name, color = fg, maxLines = 1, overflow = TextOverflow.MiddleEllipsis, style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = if (item.isDir) FontWeight.Bold else FontWeight.Normal,
-                )
-                val date = if (item.lastModified > 0) listDate(item.lastModified) else ""
-                if (date.isNotEmpty()) Text(date, style = MaterialTheme.typography.bodySmall, color = sub, maxLines = 1)
-            }
-            if (!item.isDir) {
-                Box(Modifier.width(12.dp))
-                Text(formatSize(item.size), color = fg, maxLines = 1, style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"))
-            }
-        }
-        if (!selected) Hairline(Modifier.padding(start = 20.dp))
-    }
-}
-
 @Composable
 private fun NetMenuItem(text: String, onClick: () -> Unit) =
     DropdownMenuItem(text = { Text(text, style = MaterialTheme.typography.bodyLarge) }, onClick = onClick)
-
-/** Names compared the way people read them: "file 2" before "file 10". */
-private fun naturalCompare(a: String, b: String): Int {
-    var i = 0; var j = 0
-    while (i < a.length && j < b.length) {
-        val ca = a[i]; val cb = b[j]
-        if (ca.isDigit() && cb.isDigit()) {
-            val si = i; val sj = j
-            while (i < a.length && a[i].isDigit()) i++
-            while (j < b.length && b[j].isDigit()) j++
-            val na = a.substring(si, i).trimStart('0'); val nb = b.substring(sj, j).trimStart('0')
-            if (na.length != nb.length) return na.length - nb.length
-            val c = na.compareTo(nb)
-            if (c != 0) return c
-        } else {
-            val c = ca.lowercaseChar().compareTo(cb.lowercaseChar())
-            if (c != 0) return c
-            i++; j++
-        }
-    }
-    return (a.length - i) - (b.length - j)
-}
 
 // ---------------------------------------------------------------------------------------------------------------
 // Saved connections: rows for Home / side menu / Settings, and the editor.
