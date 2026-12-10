@@ -43,6 +43,9 @@ import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.DriveFileRenameOutline
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.filled.Dns
+import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
@@ -528,7 +531,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
-                                    stringResource(if (clip.cut) R.string.clip_move_here else R.string.clip_copy_here, itemsText(clip.files.size)),
+                                    stringResource(if (clip.cut) R.string.clip_move_here else R.string.clip_copy_here, itemsText(clip.count)),
                                     Modifier.weight(1f), color = MaterialTheme.colorScheme.background,
                                     style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 )
@@ -1097,6 +1100,12 @@ private fun DrawerContent(
                     icon = if (r.dir == ext) Icons.Outlined.PhoneAndroid to Icons.Filled.PhoneAndroid else Icons.Outlined.SdCard to Icons.Filled.SdCard,
                 ) { onOpen(r.dir) }
             }
+            val netActions = LocalNetActions.current
+            val conns by remember { dev.litefiles.data.net.NetStore.get(vm.getApplication()) }.conns.collectAsStateWithLifecycle()
+            conns.forEach { c ->
+                DrawerRow(c.title, c.proto.label + " · " + c.host, false, icon = Icons.Outlined.Dns to Icons.Filled.Dns) { onClose(); netActions.open(c.id) }
+            }
+            DrawerRow(stringResource(R.string.net_add), null, false, icon = Icons.Outlined.Add to Icons.Filled.Add) { onClose(); netActions.add() }
             Caption(stringResource(R.string.section_places), Modifier.padding(start = 20.dp, top = 16.dp, bottom = 4.dp))
             quick.forEach { (label, dir, icon) -> DrawerRow(stringResource(label), null, state.dir == dir && state.virtual == null, icon = icon) { onOpen(dir) } }
             if (settings.bookmarks.isNotEmpty()) {

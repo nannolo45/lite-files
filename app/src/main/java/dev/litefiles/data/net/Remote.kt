@@ -1,0 +1,212 @@
+package dev.litefiles.data.net
+
+import android.content.Context
+import dev.litefiles.R
+import dev.litefiles.data.FileOps
+import dev.litefiles.data.OpException
+import java.io.Closeable
+import java.io.File
+import java.io.FilterInputStream
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+import java.net.ConnectException
+import java.net.NoRouteToHostException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+
+/** One file or folder on a network location. [path] is relative to the connection's top folder and starts with "/". */
+data class RemoteEntry(
+    val name: String,
+    val path: String,
+    val isDir: Boolean,
+    val size: Long,
+    val modified: Long,
+    val hidden: Boolean = name.startsWith("."),
+)
+
+/** The few operations PFM needs from a network file system. Paths are "/"-separated, relative to the connection. */
+interface RemoteFs : Closeable {
+    val alive: Boolean
+    fun list(path: String): List<RemoteEntry>
+    /** null when nothing is there. */
+    fun stat(path: String): RemoteEntry?
+    fun read(path: String, out: OutputStream)
+    fun write(path: String, input: InputStream, size: Long)
+    fun mkdir(path: String)
+    fun delete(path: String, isDir: Boolean)
+    fun rename(from: String, to: String)
+}
+
+/** Thrown when an SFTP server's key differs from the one remembered. */
+class HostKeyChanged(val fingerprint: String) : IOException("host key changed")
+
+object Remote {
+    private val open = HashMap<String, RemoteFs>()
+    private val locks = HashMap<String, Any>()
+
+    private fun lockFor(id: String): Any = synchronized(locks) { locks.getOrPut(id) { Any() } }
+
+    fun join(dir: String, name: String): String = if (dir == "/" || dir.isEmpty()) "/$name" else "${dir.trimEnd('/')}/$name"
+    fun parent(path: String): String = path.trimEnd('/').substringBeforeLast('/', "").ifEmpty { "/" }
+    fun nameOf(path: String): String = path.trimEnd('/').substringAfterLast('/')
+
+    private fun connect(ctx: Context, conn: NetConn): RemoteFs {
+        val pw = NetStore.get(ctx).password(conn.id)
+        return when (conn.proto) {
+            NetProto.SMB -> SmbFs(conn, pw)
+            NetProto.SFTP -> SftpFs(conn, pw) { fp -> NetStore.get(ctx).rememberHostKey(conn.id, fp) }
+            NetProto.WEBDAV -> DavFs(conn, pw)
+        }
+    }
+
+    /**
+     * Run [block] on the connection's file system, connecting first if needed. One operation at a time per
+     * connection. If the connection dropped, it reconnects once and tries again.
+     */
+    fun <T> use(ctx: Context, conn: NetConn, block: (RemoteFs) -> T): T = synchronized(lockFor(conn.id)) {
+        val fs: RemoteFs = synchronized(open) { open[conn.id] }?.takeIf { it.alive } ?: reconnect(ctx, conn)
+        try {
+            explained { block(fs) }
+        } catch (e: IOException) {
+            if (fs.alive) throw e
+            runCatching { fs.close() }
+            val again = reconnect(ctx, conn)
+            explained { block(again) }
+        }
+    }
+
+    private fun reconnect(ctx: Context, conn: NetConn): RemoteFs {
+        val fs = explained { connect(ctx, conn) }
+        synchronized(open) { open.put(conn.id, fs) }?.let { old -> runCatching { old.close() } }
+        return fs
+    }
+
+    /** Drop a connection, e.g. after its settings changed. */
+    fun disconnect(id: String) {
+        val fs = synchronized(open) { open.remove(id) } ?: return
+        Thread { runCatching { fs.close() } }.start()
+    }
+
+    fun disconnectAll() = synchronized(open) { open.keys.toList() }.forEach(::disconnect)
+
+    /** Turn library errors into messages people can act on. */
+    private inline fun <T> explained(block: () -> T): T = try {
+        block()
+    } catch (e: OpException) {
+        throw e
+    } catch (e: HostKeyChanged) {
+        throw OpException(R.string.net_err_hostkey)
+    } catch (e: UnknownHostException) {
+        throw OpException(R.string.net_err_host)
+    } catch (e: SocketTimeoutException) {
+        throw OpException(R.string.net_err_timeout)
+    } catch (e: ConnectException) {
+        throw OpException(R.string.net_err_refused)
+    } catch (e: NoRouteToHostException) {
+        throw OpException(R.string.net_err_refused)
+    } catch (e: Exception) {
+        val m = (e.message ?: "") + " " + (e.cause?.message ?: "")
+        when {
+            m.contains("LOGON_FAILURE") || m.contains("Auth fail", true) || m.contains("HTTP 401") -> throw OpException(R.string.net_err_auth)
+            m.contains("BAD_NETWORK_NAME") -> throw OpException(R.string.net_err_share)
+            m.contains("ACCESS_DENIED") || m.contains("HTTP 403") || m.contains("Permission denied", true) -> throw OpException(R.string.net_err_denied)
+            m.contains("OBJECT_NAME_NOT_FOUND") || m.contains("OBJECT_PATH_NOT_FOUND") || m.contains("HTTP 404") || m.contains("No such file", true) -> throw OpException(R.string.net_err_missing)
+            m.contains("OBJECT_NAME_COLLISION") || m.contains("HTTP 412") -> throw OpException(R.string.net_err_exists)
+            m.contains("timeout", true) || m.contains("timed out", true) -> throw OpException(R.string.net_err_timeout)
+            m.contains("Connection refused", true) -> throw OpException(R.string.net_err_refused)
+            e is IOException -> throw e
+            else -> throw IOException(e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName, e)
+        }
+    }
+
+    // ---- transfers ----
+
+    /** A name in [dir] that isn't taken yet: "a.txt", then "a (1).txt", ... */
+    fun uniqueName(fs: RemoteFs, dir: String, name: String): String {
+        if (fs.stat(join(dir, name)) == null) return name
+        val dot = name.lastIndexOf('.').takeIf { it > 0 } ?: name.length
+        val base = name.substring(0, dot); val ext = name.substring(dot)
+        var i = 1
+        while (fs.stat(join(dir, "$base ($i)$ext")) != null) i++
+        return "$base ($i)$ext"
+    }
+
+    /** Copy [entry] (a file or a whole folder) from the network into the local folder [dest]. */
+    fun download(fs: RemoteFs, entry: RemoteEntry, dest: File, onProgress: (String) -> Unit): File {
+        val target = FileOps.uniqueTarget(dest, entry.name)
+        fetch(fs, entry, target, onProgress)
+        return target
+    }
+
+    private fun fetch(fs: RemoteFs, entry: RemoteEntry, target: File, onProgress: (String) -> Unit) {
+        if (Thread.currentThread().isInterrupted) throw IOException("cancelled")
+        if (entry.isDir) {
+            if (!target.isDirectory && !target.mkdirs()) throw OpException(R.string.err_create_folder)
+            fs.list(entry.path).forEach { fetch(fs, it, File(target, it.name), onProgress) }
+        } else {
+            onProgress(entry.name)
+            val part = File(target.parentFile, ".${target.name}.part")
+            try {
+                part.outputStream().use { fs.read(entry.path, it) }
+                if (!part.renameTo(target)) throw IOException("rename failed")
+                if (entry.modified > 0) target.setLastModified(entry.modified)
+            } finally {
+                part.delete()
+            }
+        }
+    }
+
+    /** Copy a local file or folder into the network folder [dir]. Returns its new path. */
+    fun upload(fs: RemoteFs, src: File, dir: String, onProgress: (String) -> Unit): String {
+        val path = join(dir, uniqueName(fs, dir, src.name))
+        send(fs, src, path, onProgress)
+        return path
+    }
+
+    private fun send(fs: RemoteFs, src: File, path: String, onProgress: (String) -> Unit) {
+        if (src.isDirectory) {
+            fs.mkdir(path)
+            src.listFiles()?.forEach { send(fs, it, join(path, it.name), onProgress) }
+        } else {
+            onProgress(src.name)
+            src.inputStream().use { fs.write(path, it, src.length()) }
+        }
+    }
+
+    /** Upload from any stream (e.g. a file picked in another app). */
+    fun uploadStream(fs: RemoteFs, input: InputStream, name: String, size: Long, dir: String): String {
+        val path = join(dir, uniqueName(fs, dir, name))
+        fs.write(path, input, size)
+        return path
+    }
+
+    fun deleteTree(fs: RemoteFs, entry: RemoteEntry) {
+        if (entry.isDir) fs.list(entry.path).forEach { deleteTree(fs, it) }
+        fs.delete(entry.path, entry.isDir)
+    }
+
+    /** Where opened network files are kept (deleted with "Clear downloaded copies" or by Android when space runs low). */
+    fun cacheRoot(ctx: Context): File = File(ctx.cacheDir, "network")
+
+    /** A local copy of a network file, for opening or sharing. Reused while the file hasn't changed. */
+    fun cached(ctx: Context, fs: RemoteFs, connId: String, entry: RemoteEntry, onProgress: (String) -> Unit): File {
+        val f = File(File(cacheRoot(ctx), connId), entry.path.trimStart('/'))
+        if (f.isFile && f.length() == entry.size && (entry.modified <= 0 || f.lastModified() == entry.modified)) return f
+        f.parentFile?.mkdirs()
+        f.delete()
+        fetch(fs, entry, f, onProgress)
+        return f
+    }
+
+    fun cacheSize(ctx: Context): Long = cacheRoot(ctx).walkBottomUp().filter { it.isFile }.sumOf { it.length() }
+    fun clearCache(ctx: Context) { cacheRoot(ctx).deleteRecursively() }
+}
+
+/** Counts bytes as they pass, so long transfers can be cancelled between chunks. */
+internal class CountingInput(input: InputStream) : FilterInputStream(input) {
+    override fun read(b: ByteArray, off: Int, len: Int): Int {
+        if (Thread.currentThread().isInterrupted) throw IOException("cancelled")
+        return super.read(b, off, len)
+    }
+}

@@ -13,7 +13,7 @@
     <string name="new_item">Nuovo</string>
     <string name="menu">Menu</string>
     <string name="perm_title">Consenti l\'accesso ai tuoi file</string>
-    <string name="perm_body">PFM ha bisogno dell\'“Accesso a tutti i file” per sfogliare, copiare, spostare ed eliminare i file ovunque sul telefono. Nulla lascia il dispositivo: l\'app non ha accesso a internet.</string>
+    <string name="perm_body">PFM ha bisogno dell\'“Accesso a tutti i file” per sfogliare, copiare, spostare ed eliminare i file ovunque sul telefono. Nulla lascia il dispositivo, a meno che tu non aggiunga un archivio di rete, e in quel caso solo verso i server che aggiungi.</string>
     <string name="perm_grant">Concedi accesso</string>
     <string name="nav_home">Home</string>
     <string name="nav_browse">Sfoglia</string>
@@ -153,7 +153,7 @@
     <string name="never">Mai</string>
     <string name="make_default">Imposta PFM come predefinita</string>
     <string name="make_default_sub">Apre una cartella così puoi scegliere PFM e toccare “Sempre”. Da quel momento gestirà i link alle cartelle, “Visualizza download” e i file zip. ColorOS mantiene la sua app File: puoi nasconderla o disattivarla dalle info dell\'app.</string>
-    <string name="about_body">Niente pubblicità, niente tracciamento, nessun accesso a internet.</string>
+    <string name="about_body">Niente pubblicità, niente tracciamento. Va in rete solo per raggiungere gli archivi di rete che aggiungi.</string>
     <string name="lang_system">Sistema</string>
     <string name="msg_copied">%1$s copiati</string>
     <string name="msg_ready_move">%1$s pronti da spostare</string>
@@ -454,4 +454,62 @@
     <string name="clean_old_hint">Non modificati da 90 giorni</string>
     <string name="clean_shots">Screenshot</string>
     <string name="clean_shots_hint">Screenshot e registrazioni dello schermo più vecchi di un mese</string>
+    <!-- Network storage -->
+    <string name="net_section">Archivi di rete</string>
+    <string name="net_sum">NAS e cartelle condivise via SMB, SFTP o WebDAV</string>
+    <string name="net_saved">Connessioni salvate</string>
+    <string name="net_saved_hint">Compaiono nella Home sotto la memoria del telefono. Le password sono cifrate con una chiave custodita nel keystore di Android.</string>
+    <string name="net_add">Aggiungi archivio di rete</string>
+    <string name="net_add_sub">Un NAS, una cartella condivisa di Windows, un server SFTP o WebDAV</string>
+    <string name="net_new">Nuova connessione</string>
+    <string name="net_edit">Modifica connessione</string>
+    <string name="net_save">Salva</string>
+    <string name="net_protocol">Protocollo</string>
+    <string name="net_name">Nome</string>
+    <string name="net_name_hint">Mostrato nella Home, es. NAS</string>
+    <string name="net_host">Indirizzo del server</string>
+    <string name="net_host_hint">es. 192.168.1.20 o nas.local</string>
+    <string name="net_share">Condivisione (e cartella)</string>
+    <string name="net_share_hint">Il nome della cartella condivisa, es. foto o foto/2024</string>
+    <string name="net_folder">Cartella iniziale</string>
+    <string name="net_folder_hint">es. /volume1/foto. Vuoto = la cartella principale del server</string>
+    <string name="net_dav_hint">Il percorso WebDAV, es. /remote.php/dav/files/UTENTE</string>
+    <string name="net_user">Nome utente</string>
+    <string name="net_user_guest">Vuoto = accesso come ospite</string>
+    <string name="net_user_needed">Il tuo account sul server</string>
+    <string name="net_password">Password</string>
+    <string name="net_password_keep">Lascia vuoto per tenere la password salvata</string>
+    <string name="net_domain">Dominio (di solito vuoto)</string>
+    <string name="net_https">Usa HTTPS</string>
+    <string name="net_port">Porta (vuoto = %1$d)</string>
+    <string name="net_remove">Rimuovi questa connessione</string>
+    <string name="net_remove_confirm">Tocca di nuovo per rimuovere</string>
+    <string name="net_cant_connect">Impossibile aprire</string>
+    <string name="net_retry">Riprova</string>
+    <string name="net_upload">Carica dal telefono</string>
+    <string name="net_download">Scarica</string>
+    <string name="net_download_to">Scarica in</string>
+    <string name="net_selected">%1$d selezionati</string>
+    <string name="net_busy_opening">Apertura</string>
+    <string name="net_busy_downloading">Download</string>
+    <string name="net_busy_uploading">Caricamento</string>
+    <string name="net_msg_uploaded">Caricati %1$s</string>
+    <string name="net_msg_downloaded">%1$s scaricati in %2$s</string>
+    <string name="net_clip_hint">%1$s pronti: apri una cartella del telefono o un\'altra cartella di rete e tocca Incolla</string>
+    <string name="net_delete_title">Eliminare %1$s dal server?</string>
+    <string name="net_delete_body">I file di rete non finiscono nel cestino di PFM. Non si può annullare.</string>
+    <string name="net_cache">Copie scaricate</string>
+    <string name="net_cache_sub">I file di rete aperti o condivisi restano qui: %1$s</string>
+    <string name="net_cache_hint">I file di rete aperti o condivisi</string>
+    <string name="net_cache_clear">Svuota</string>
+    <string name="net_err_host">Server non trovato. Controlla l\'indirizzo e che il telefono sia sulla stessa rete.</string>
+    <string name="net_err_timeout">Il server non ha risposto in tempo.</string>
+    <string name="net_err_refused">Il server ha rifiutato la connessione. Controlla indirizzo, porta e che il servizio sia attivo.</string>
+    <string name="net_err_auth">Nome utente o password errati.</string>
+    <string name="net_err_share">Condivisione non trovata. Controlla il nome.</string>
+    <string name="net_err_no_share">Scrivi il nome della condivisione, es. foto.</string>
+    <string name="net_err_denied">Accesso negato.</string>
+    <string name="net_err_missing">Non trovato sul server.</string>
+    <string name="net_err_exists">Esiste già un elemento con quel nome.</string>
+    <string name="net_err_hostkey">L\'identità del server è cambiata dall\'ultima connessione, quindi PFM non ha inviato la password. Se non hai reinstallato o sostituito il server, non collegarti. Per fidarti, rimuovi la connessione e aggiungila di nuovo.</string>
 </resources>

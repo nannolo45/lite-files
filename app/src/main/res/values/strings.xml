@@ -14,7 +14,7 @@
     <string name="new_item">New</string>
     <string name="menu">Menu</string>
     <string name="perm_title">Allow access to your files</string>
-    <string name="perm_body">PFM needs “All files access” to browse, copy, move and delete files anywhere on your phone. Nothing leaves your device: the app has no internet permission.</string>
+    <string name="perm_body">PFM needs “All files access” to browse, copy, move and delete files anywhere on your phone. Nothing leaves your device unless you add network storage, and then only to the servers you add.</string>
     <string name="perm_grant">Grant access</string>
     <string name="nav_home">Home</string>
     <string name="nav_browse">Browse</string>
@@ -154,7 +154,7 @@
     <string name="never">Never</string>
     <string name="make_default">Make PFM the default</string>
     <string name="make_default_sub">Opens a folder so you can pick PFM and tap “Always”. It then handles folder links, “View downloads” and zip files. ColorOS keeps its own Files app; you can hide or disable it in its app info.</string>
-    <string name="about_body">No ads, no trackers, no internet permission.</string>
+    <string name="about_body">No ads, no trackers. It only goes online to reach the network storage you add.</string>
     <string name="lang_system">System</string>
     <string name="msg_copied">%1$s copied</string>
     <string name="msg_ready_move">%1$s ready to move</string>
@@ -455,4 +455,62 @@
     <string name="clean_old_hint">Not changed for 90 days</string>
     <string name="clean_shots">Screenshots</string>
     <string name="clean_shots_hint">Screenshots and screen recordings older than a month</string>
+    <!-- Network storage -->
+    <string name="net_section">Network storage</string>
+    <string name="net_sum">NAS and shared folders over SMB, SFTP or WebDAV</string>
+    <string name="net_saved">Saved connections</string>
+    <string name="net_saved_hint">They show on Home under the phone\'s storage. Passwords are encrypted with a key kept in Android\'s keystore.</string>
+    <string name="net_add">Add network storage</string>
+    <string name="net_add_sub">A NAS, a Windows shared folder, an SFTP server or WebDAV</string>
+    <string name="net_new">New connection</string>
+    <string name="net_edit">Edit connection</string>
+    <string name="net_save">Save</string>
+    <string name="net_protocol">Protocol</string>
+    <string name="net_name">Name</string>
+    <string name="net_name_hint">Shown on Home, e.g. NAS</string>
+    <string name="net_host">Server address</string>
+    <string name="net_host_hint">e.g. 192.168.1.20 or nas.local</string>
+    <string name="net_share">Share (and folder)</string>
+    <string name="net_share_hint">The shared folder\'s name, e.g. photos or photos/2024</string>
+    <string name="net_folder">Start folder</string>
+    <string name="net_folder_hint">e.g. /volume1/photos. Empty = the server\'s top folder</string>
+    <string name="net_dav_hint">The WebDAV path, e.g. /remote.php/dav/files/USER</string>
+    <string name="net_user">Username</string>
+    <string name="net_user_guest">Empty = guest access</string>
+    <string name="net_user_needed">Your account on the server</string>
+    <string name="net_password">Password</string>
+    <string name="net_password_keep">Leave empty to keep the saved password</string>
+    <string name="net_domain">Domain (usually empty)</string>
+    <string name="net_https">Use HTTPS</string>
+    <string name="net_port">Port (empty = %1$d)</string>
+    <string name="net_remove">Remove this connection</string>
+    <string name="net_remove_confirm">Tap again to remove</string>
+    <string name="net_cant_connect">Can\'t open</string>
+    <string name="net_retry">Try again</string>
+    <string name="net_upload">Upload from phone</string>
+    <string name="net_download">Download</string>
+    <string name="net_download_to">Download to</string>
+    <string name="net_selected">%1$d selected</string>
+    <string name="net_busy_opening">Opening</string>
+    <string name="net_busy_downloading">Downloading</string>
+    <string name="net_busy_uploading">Uploading</string>
+    <string name="net_msg_uploaded">Uploaded %1$s</string>
+    <string name="net_msg_downloaded">%1$s downloaded to %2$s</string>
+    <string name="net_clip_hint">%1$s ready: open a phone folder or another network folder and tap Paste</string>
+    <string name="net_delete_title">Delete %1$s from the server?</string>
+    <string name="net_delete_body">Network files don\'t go to PFM\'s trash. This can\'t be undone.</string>
+    <string name="net_cache">Downloaded copies</string>
+    <string name="net_cache_sub">Network files you opened or shared are kept here: %1$s</string>
+    <string name="net_cache_hint">Network files you opened or shared</string>
+    <string name="net_cache_clear">Clear</string>
+    <string name="net_err_host">Server not found. Check the address and that the phone is on the same network.</string>
+    <string name="net_err_timeout">The server didn\'t answer in time.</string>
+    <string name="net_err_refused">The server refused the connection. Check the address, the port and that the service is turned on.</string>
+    <string name="net_err_auth">Wrong username or password.</string>
+    <string name="net_err_share">Share not found. Check its name.</string>
+    <string name="net_err_no_share">Type the share\'s name, e.g. photos.</string>
+    <string name="net_err_denied">Access denied.</string>
+    <string name="net_err_missing">Not found on the server.</string>
+    <string name="net_err_exists">Something with that name is already there.</string>
+    <string name="net_err_hostkey">The server\'s identity has changed since the last connection, so PFM didn\'t send the password. If you didn\'t reinstall or replace the server, don\'t connect. To trust it, remove the connection and add it again.</string>
 </resources>

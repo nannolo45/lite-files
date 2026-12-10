@@ -270,7 +270,7 @@ fun HomeContent(
                                     }
                                 }
 
-                                HomeSection.STORAGE -> state.roots.forEachIndexed { n, r ->
+                                HomeSection.STORAGE -> { state.roots.forEachIndexed { n, r ->
                                     if (n > 0) Hairline()
                                     Column(
                                         Modifier.fillMaxWidth()
@@ -299,6 +299,8 @@ fun HomeContent(
                                         }
                                         if (n == 0) CleanupEntry(enabled = !editing, onClick = onCleanup)
                                     }
+                                }
+                                NetStorageRows(editing) { enterEdit() }
                                 }
 
                                 HomeSection.CATEGORIES -> ReorderGrid(

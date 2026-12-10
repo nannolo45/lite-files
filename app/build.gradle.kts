@@ -18,7 +18,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        versionName = "0.14.${System.getenv("GITHUB_RUN_NUMBER") ?: "0"}"
+        versionName = "0.15.${System.getenv("GITHUB_RUN_NUMBER") ?: "0"}"
     }
 
     signingConfigs {
@@ -51,7 +51,7 @@ android {
         includeInBundle = false
     }
     packaging {
-        resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "DebugProbesKt.bin", "kotlin-tooling-metadata.json")
+        resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "/META-INF/versions/9/OSGI-INF/MANIFEST.MF", "/META-INF/*.SF", "/META-INF/*.DSA", "/META-INF/*.RSA", "DebugProbesKt.bin", "kotlin-tooling-metadata.json")
     }
 }
 
@@ -65,6 +65,10 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.compose.ui:ui")
+    // Network storage: SMB (NAS / Windows shares), SFTP, WebDAV
+    implementation("com.hierynomus:smbj:0.14.0")
+    implementation("com.github.mwiede:jsch:2.28.9")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
 }
 
 kotlin {

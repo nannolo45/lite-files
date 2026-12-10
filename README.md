@@ -10,7 +10,7 @@ A fast, lightweight, customizable file manager for Android (8.0+), built with Ko
 - Favorites with folder colors, storage usage, quick links (Downloads, Camera, Documents…)
 - Themes: system/light/dark, pure black, wallpaper colors or a custom accent
 - Can be set as the default for opening folders and as a file picker for other apps
-- No ads, no trackers, no internet permission
+- No ads, no trackers; goes online only to reach network storage you add (SMB, SFTP, WebDAV)
 
 ## Install
 Every push to `main` builds a signed APK and publishes it under **Releases**. Open the APK on your phone to install or update.
