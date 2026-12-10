@@ -637,10 +637,10 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     /** Size of a selected network file (folders: null). */
     fun netSize(path: String): Long? = netEntries[path]?.takeIf { !it.isDir }?.size
 
-    private fun netItem(conn: NetConn, e: RemoteEntry): FileItem {
+    private fun netItem(conn: NetConn, e: RemoteEntry, note: String? = null): FileItem {
         val f = NetPath.of(conn.id, e.path)
         netEntries[f.path] = e
-        return FileItem(f, e.name, e.isDir, e.size, e.modified, -1, e.hidden)
+        return FileItem(f, e.name, e.isDir, e.size, e.modified, -1, e.hidden, note)
     }
 
     private fun explain(e: Throwable): String = when (e) {
@@ -712,7 +712,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         val conn = netConn() ?: return
         if (q.isEmpty()) return
         val found = withContext(Dispatchers.Default) {
-            netIndex.filter { it.name.contains(q, ignoreCase = true) }.take(1000).map { netItem(conn, it) }
+            netIndex.filter { it.name.contains(q, ignoreCase = true) }.take(1000).map { netItem(conn, it, conn.title + Remote.parent(it.path).trimEnd('/')) }
         }
         if (_state.value.query.trim() == q) _state.update { it.copy(searchResults = found, searching = !netIndexDone) }
     }

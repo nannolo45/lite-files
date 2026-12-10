@@ -258,6 +258,8 @@ fun metaLine(item: FileItem, stat: FolderStat? = null, details: List<RowDetail> 
                 !item.isDir -> formatSize(item.size)
                 stat != null -> formatSize(stat.bytes)
                 LocalFolderInfo.current -> "…"
+                // Unknown (network folders): leave it out.
+                item.childCount < 0 -> null
                 else -> res.getQuantityString(R.plurals.items, item.childCount, item.childCount)
             }
             RowDetail.DATE -> listDate(item.lastModified)
