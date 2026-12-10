@@ -30,7 +30,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-data class Clipboard(val files: List<File>, val cut: Boolean)
+/** Network items waiting to be pasted, with the connection they came from. */
+data class RemoteClip(val conn: dev.litefiles.data.net.NetConn, val dir: String, val entries: List<dev.litefiles.data.net.RemoteEntry>)
+
+/** Copied or cut items: local [files], or network items in [remote]. */
+data class Clipboard(val files: List<File>, val cut: Boolean, val remote: RemoteClip? = null) {
+    val count: Int get() = remote?.entries?.size ?: files.size
+}
 
 data class UiState(
     val dir: File = Environment.getExternalStorageDirectory(),
@@ -431,9 +437,31 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
 
     fun clearClipboard() = _state.update { it.copy(clipboard = null) }
 
+    /** Copy or cut items on a network location, to paste in a phone folder or another network folder. */
+    fun setRemoteClipboard(clip: RemoteClip, cut: Boolean) {
+        _state.update { it.copy(clipboard = Clipboard(emptyList(), cut, clip)) }
+    }
+
     fun paste() {
         val clip = _state.value.clipboard ?: return
         val dest = _state.value.dir
+        val remote = clip.remote
+        if (remote != null) {
+            runOp(if (clip.cut) R.string.busy_moving else R.string.busy_copying) { progress ->
+                val ctx = getApplication<Application>()
+                val created = dev.litefiles.data.net.Remote.use(ctx, remote.conn) { fs ->
+                    remote.entries.map { e ->
+                        val f = dev.litefiles.data.net.Remote.download(fs, e, dest, progress)
+                        if (clip.cut) dev.litefiles.data.net.Remote.deleteTree(fs, e)
+                        f
+                    }
+                }
+                FileOps.scan(ctx, created)
+                _state.update { it.copy(clipboard = null) }
+                str(if (clip.cut) R.string.msg_moved else R.string.msg_copied, items(created.size))
+            }
+            return
+        }
         runOp(if (clip.cut) R.string.busy_moving else R.string.busy_copying) { progress ->
             val created = FileOps.transfer(clip.files, dest, clip.cut, progress)
             FileOps.scan(getApplication(), created + if (clip.cut) clip.files else emptyList())

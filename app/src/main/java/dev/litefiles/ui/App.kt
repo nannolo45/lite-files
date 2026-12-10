@@ -53,6 +53,10 @@ fun App(vm: BrowserViewModel, activity: MainActivity) {
     var granted by remember { mutableStateOf(activity.hasStoragePermission()) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showCleanup by rememberSaveable { mutableStateOf(false) }
+    // The network location being browsed (connection id), and the one being edited ("" = a new one).
+    var showNetwork by rememberSaveable { mutableStateOf<String?>(null) }
+    var netEdit by rememberSaveable { mutableStateOf<String?>(null) }
+    val netActions = remember { NetActions(open = { showNetwork = it }, add = { netEdit = "" }, edit = { netEdit = it }) }
     // The gesture that opened Settings, if any: doing it again, or its opposite, closes Settings.
     var settingsBy by remember { mutableStateOf<Set<dev.litefiles.data.GestureTrigger>>(emptySet()) }
 
@@ -82,6 +86,7 @@ fun App(vm: BrowserViewModel, activity: MainActivity) {
             LocalTypeLabel provides settings.typeLabel, LocalFolderInfo provides settings.folderInfo,
             LocalRowDetails provides settings.rowDetails.filter { settings.detailPlaces[it] == dev.litefiles.data.DetailPlace.LINE },
             LocalEndDetails provides settings.rowDetails.filter { settings.detailPlaces[it] == dev.litefiles.data.DetailPlace.END },
+            LocalNetActions provides netActions,
           ) {
             when {
                 !granted -> PermissionScreen(activity) { granted = activity.hasStoragePermission() }
@@ -101,7 +106,18 @@ fun App(vm: BrowserViewModel, activity: MainActivity) {
                 showCleanup -> Box(Modifier.enterOnChange(Unit)) {
                     CleanupScreen(vm, activity, settings) { showCleanup = false }
                 }
+                showNetwork != null -> Box(Modifier.enterOnChange(showNetwork)) {
+                    NetworkScreen(vm, activity, settings, showNetwork!!, onOpenLocal = { dir -> showNetwork = null; vm.open(dir) }) { showNetwork = null }
+                }
                 else -> BrowserScreen(vm, activity, settings, onOpenSettings = { back -> settingsBy = back; showSettings = true }, onOpenCleanup = { showCleanup = true })
+            }
+            netEdit?.let { id ->
+                NetConnDialog(
+                    id.ifEmpty { null },
+                    onDismiss = { netEdit = null },
+                    onSaved = { saved -> netEdit = null; if (id.isEmpty()) { showSettings = false; showNetwork = saved } },
+                    onDeleted = { if (showNetwork == id) showNetwork = null; netEdit = null },
+                )
             }
           }
         }

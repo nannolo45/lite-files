@@ -10,6 +10,8 @@
         android:maxSdkVersion="29"
         tools:ignore="ScopedStorage" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Network storage (SMB / SFTP / WebDAV): only connects to servers the user adds. -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <queries>
         <intent>

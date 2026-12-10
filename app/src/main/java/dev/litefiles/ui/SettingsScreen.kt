@@ -46,6 +46,7 @@ import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.MutableState
@@ -90,6 +91,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.setValue
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.CheckBox
@@ -467,6 +469,30 @@ fun SettingsScreen(
                 labelFor = { d -> if (d == 0) stringResource(R.string.never) else stringResource(R.string.days_n, d) },
             ) { d -> update { it.copy(trashDays = d) } }
         }
+        Group(11, Icons.Outlined.Dns, stringResource(R.string.net_section), stringResource(R.string.net_sum), open) {
+            val netActions = LocalNetActions.current
+            val conns by remember { dev.litefiles.data.net.NetStore.get(ctx) }.conns.collectAsStateWithLifecycle()
+            Section(stringResource(R.string.net_saved), stringResource(R.string.net_saved_hint))
+            conns.forEach { c ->
+                ListRow(c.title, c.address, onClick = { netActions.edit(c.id) }) { Text("→", style = MaterialTheme.typography.titleLarge) }
+                Hairline()
+            }
+            val addTitle = stringResource(R.string.net_add)
+            Box(Modifier.findMark(addTitle)) {
+                ListRow(addTitle, stringResource(R.string.net_add_sub), onClick = netActions.add) { Text("+", style = MaterialTheme.typography.titleLarge) }
+            }
+            Hairline()
+            var cache by remember { androidx.compose.runtime.mutableLongStateOf(-1L) }
+            LaunchedEffect(Unit) { cache = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { dev.litefiles.data.net.Remote.cacheSize(ctx) } }
+            val cacheTitle = stringResource(R.string.net_cache)
+            Box(Modifier.findMark(cacheTitle)) {
+                ListRow(cacheTitle, stringResource(R.string.net_cache_sub, formatSize(cache.coerceAtLeast(0))), onClick = {
+                    Thread { dev.litefiles.data.net.Remote.clearCache(ctx) }.start()
+                    cache = 0
+                }) { Text(stringResource(R.string.net_cache_clear), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) }
+            }
+            Hairline()
+        }
         Group(5, Icons.Outlined.Language, stringResource(R.string.sec_language), stringResource(R.string.sum_language), open) {
             Choice(
                 stringResource(R.string.sec_language),
@@ -669,7 +695,7 @@ private class SettingHit(val title: String, val sub: String?, val where: String,
 private fun settingsIndex(): List<SettingHit> {
     val g = mapOf(
         0 to R.string.sec_appearance, 10 to R.string.sec_lists, 1 to R.string.sec_icons, 2 to R.string.sec_home, 9 to R.string.sec_gestures,
-        3 to R.string.sec_selection, 4 to R.string.sec_files, 5 to R.string.sec_language, 6 to R.string.sec_default, 7 to R.string.sec_about,
+        3 to R.string.sec_selection, 4 to R.string.sec_files, 11 to R.string.net_section, 5 to R.string.sec_language, 6 to R.string.sec_default, 7 to R.string.sec_about,
     ).mapValues { stringResource(it.value) }
     val tabs = listOf(R.string.gt_home, R.string.gt_lists, R.string.gt_browse, R.string.gt_file).map { stringResource(it) }
     val out = ArrayList<SettingHit>()
@@ -702,6 +728,7 @@ private fun settingsIndex(): List<SettingHit> {
     add(9, R.string.gb_title, R.string.gb_sub)
     add(3, R.string.drag_select, R.string.drag_select_sub); add(3, R.string.drag_select_sens); add(3, R.string.sel_actions, R.string.sel_hint)
     add(4, R.string.confirm_delete); add(4, R.string.use_trash, R.string.use_trash_sub); add(4, R.string.trash_after)
+    add(11, R.string.net_add, R.string.net_add_sub); add(11, R.string.net_cache, R.string.net_cache_hint)
     add(5, R.string.sec_language); add(6, R.string.make_default); add(7, R.string.tutorial)
     return out
 }

@@ -2,7 +2,7 @@
 
 *[Leggi in italiano](TUTORIAL.it.md)*
 
-PFM (Plain Files Manager) is a fast, plain file manager for Android 8.0 and newer. It has no ads, no trackers and no internet permission. This page walks through everything it can do.
+PFM (Plain Files Manager) is a fast, plain file manager for Android 8.0 and newer. It has no ads and no trackers, and it only goes online to reach network storage you add yourself. This page walks through everything it can do.
 
 - [Install and first start](#install-and-first-start)
 - [Home](#home)
@@ -14,6 +14,7 @@ PFM (Plain Files Manager) is a fast, plain file manager for Android 8.0 and newe
 - [Favorites and folder colors](#favorites-and-folder-colors)
 - [Zip files](#zip-files)
 - [Clean up](#clean-up)
+- [Network storage](#network-storage)
 - [Trash](#trash)
 - [Gestures](#gestures)
 - [Settings](#settings)
@@ -114,6 +115,22 @@ Categories, Recent files, Trash and search results have the same SORT and VIEW o
 - Files moved to the trash still take space until the trash empties (see Trash below), or until you clean **PFM trash** from the orange panel.
 - **App caches** asks Android to clear the cache of every app at once. Android keeps other apps' folders closed, so PFM can't do this itself.
 
+## Network storage
+
+PFM can open folders on a NAS, a computer or a server on your network: **SMB** (Windows shared folders and most NAS boxes: Synology, QNAP, TrueNAS, a router's USB disk), **SFTP** (any machine with SSH) and **WebDAV** (Nextcloud, ownCloud and many NAS web shares).
+
+- Tap **+ Add network storage** under the storage bar on Home (also in the side menu and in **Settings > Network storage**). Pick the protocol and type the server's address (for example `192.168.1.20` or `nas.local`).
+  - **SMB**: type the share's name, optionally followed by a folder (`photos` or `photos/2024`). Leave the username empty for guest access. The domain is usually empty.
+  - **SFTP**: your username and password on that machine, and optionally the folder to start in (`/volume1/photos`). The first time, PFM remembers the server's key. If the key ever changes, PFM stops before sending your password. If you reinstalled the server on purpose, remove the connection and add it again.
+  - **WebDAV**: the WebDAV path (for Nextcloud, `/remote.php/dav/files/USER`). Turn off **Use HTTPS** only for plain http servers on your home network.
+- Saved connections appear under the phone's storage on Home and in the side menu. Tap one to browse it. Tap a folder to go in, and use ← or the back gesture to go up.
+- **Opening a file** downloads a copy and opens it in the matching app. If you edit it there, save it to the phone and paste it back to the share, because changes don't go back to the server by themselves. The copies are kept under **Settings > Network storage > Downloaded copies**, where you can clear them.
+- **Long-press** to select. From the bar you can **Copy** or **Cut** (then open a phone folder or another network folder and tap **Paste**), **Download** to a phone folder, **Share**, **Rename** or **Delete**. Deleting on the network is permanent, because network files don't go to PFM's trash.
+- **Uploading**: copy or cut files on the phone, open a network folder and tap **Paste**. You can also use **⋮ > Upload from phone** to pick files from any app. **⋮ > New folder** and **⋮ > Edit connection** are in the same menu.
+- **Away from home (Tailscale or another VPN)**: use the server's Tailscale address (`100.x.y.z`) or its MagicDNS name (`nas` or `nas.your-tailnet.ts.net`) as the server address, with the VPN app turned on. You can save the same NAS twice, once with its home address and once with its Tailscale address.
+- **If the server can't be reached** (VPN off, other Wi-Fi, drive asleep), PFM gives up after about 8 seconds and says so, with **Try again** and **Edit connection**. Nothing else in PFM waits for it.
+- Passwords are stored encrypted, with a key kept in Android's keystore. PFM connects only to the servers you add.
+
 ## Trash
 
 Deleted files go to the Trash first, if it is on in **Settings > Delete and trash**. From the Trash you can **Restore** files or **Delete forever**. Trash is emptied automatically after 7, 14, 30 or 90 days, or never.
@@ -174,6 +191,7 @@ To find a setting quickly, type in **Search settings** at the top. Each match sh
 - **Gestures**: four tabs (Home, Folders, Files, Browse tab), see [Gestures](#gestures).
 - **Selection actions**: swipe to select, and which actions sit in the bottom bar or the ⋮ menu.
 - **Delete and trash**: confirm delete, trash and when it empties itself.
+- **Network storage**: saved connections (tap one to edit or remove it), add a new one, and clear the downloaded copies of network files.
 - **Language**: system, English or Italiano.
 - **Default app** and **About** (with a link to this page).
 

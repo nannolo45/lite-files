@@ -2,7 +2,7 @@
 
 *[Read in English](TUTORIAL.md)*
 
-PFM (Plain Files Manager) è un gestore file per Android 8.0 e successivi, veloce e senza fronzoli. Non ha pubblicità, tracker né permesso di accesso a internet. Questa pagina spiega tutto quello che sa fare.
+PFM (Plain Files Manager) è un gestore file per Android 8.0 e successivi, veloce e senza fronzoli. Non ha pubblicità né tracker, e va in rete solo per raggiungere gli archivi di rete che aggiungi tu. Questa pagina spiega tutto quello che sa fare.
 
 - [Installazione e primo avvio](#installazione-e-primo-avvio)
 - [Home](#home)
@@ -14,6 +14,7 @@ PFM (Plain Files Manager) è un gestore file per Android 8.0 e successivi, veloc
 - [Preferiti e colori delle cartelle](#preferiti-e-colori-delle-cartelle)
 - [File zip](#file-zip)
 - [Pulizia](#pulizia)
+- [Archivi di rete](#archivi-di-rete)
 - [Cestino](#cestino)
 - [Gesti](#gesti)
 - [Impostazioni](#impostazioni)
@@ -114,6 +115,22 @@ Categorie, File recenti, Cestino e risultati della ricerca hanno le stesse opzio
 - I file nel cestino occupano spazio finché il cestino non si svuota (vedi Cestino qui sotto), o finché non pulisci **Cestino di PFM** dal riquadro arancione.
 - **Cache delle app** chiede ad Android di svuotare la cache di tutte le app insieme. Android tiene chiuse le cartelle delle altre app, quindi PFM non può farlo da sola.
 
+## Archivi di rete
+
+PFM può aprire cartelle su un NAS, un computer o un server della tua rete: **SMB** (cartelle condivise di Windows e la maggior parte dei NAS: Synology, QNAP, TrueNAS, il disco USB del router), **SFTP** (qualsiasi macchina con SSH) e **WebDAV** (Nextcloud, ownCloud e molte condivisioni web dei NAS).
+
+- Tocca **+ Aggiungi archivio di rete** sotto la barra della memoria nella Home (c'è anche nel menu laterale e in **Impostazioni > Archivi di rete**). Scegli il protocollo e scrivi l'indirizzo del server (per esempio `192.168.1.20` o `nas.local`).
+  - **SMB**: scrivi il nome della condivisione, eventualmente seguito da una cartella (`foto` o `foto/2024`). Lascia vuoto il nome utente per l'accesso come ospite. Il dominio di solito resta vuoto.
+  - **SFTP**: il tuo nome utente e la password su quella macchina, e se vuoi la cartella da cui partire (`/volume1/foto`). La prima volta PFM memorizza la chiave del server. Se la chiave cambia, PFM si ferma prima di inviare la password. Se hai reinstallato il server di proposito, rimuovi la connessione e aggiungila di nuovo.
+  - **WebDAV**: il percorso WebDAV (per Nextcloud `/remote.php/dav/files/UTENTE`). Disattiva **Usa HTTPS** solo per server http semplici sulla rete di casa.
+- Le connessioni salvate compaiono nella Home sotto la memoria del telefono e nel menu laterale. Toccane una per sfogliarla. Tocca una cartella per entrare, e usa ← o il gesto indietro per risalire.
+- **Aprire un file** ne scarica una copia e la apre nell'app adatta. Se la modifichi lì, salvala sul telefono e incollala di nuovo nella condivisione, perché le modifiche non tornano al server da sole. Le copie restano in **Impostazioni > Archivi di rete > Copie scaricate**, dove puoi svuotarle.
+- **Tieni premuto** per selezionare. Dalla barra puoi **Copiare** o **Tagliare** (poi apri una cartella del telefono o un'altra cartella di rete e tocca **Incolla**), **Scaricare** in una cartella del telefono, **Condividere**, **Rinominare** o **Eliminare**. Eliminare in rete è definitivo, perché i file di rete non finiscono nel cestino di PFM.
+- **Caricare**: copia o taglia dei file sul telefono, apri una cartella di rete e tocca **Incolla**. Puoi anche usare **⋮ > Carica dal telefono** per scegliere file da qualsiasi app. Nello stesso menu ci sono **⋮ > Nuova cartella** e **⋮ > Modifica connessione**.
+- **Fuori casa (Tailscale o un'altra VPN)**: come indirizzo del server usa quello Tailscale (`100.x.y.z`) o il nome MagicDNS (`nas` o `nas.tua-tailnet.ts.net`), con l'app della VPN attiva. Puoi salvare lo stesso NAS due volte, una con l'indirizzo di casa e una con quello Tailscale.
+- **Se il server non è raggiungibile** (VPN spenta, altro Wi-Fi, disco in standby), PFM rinuncia dopo circa 8 secondi e lo dice, con **Riprova** e **Modifica connessione**. Il resto di PFM non resta in attesa.
+- Le password sono salvate cifrate, con una chiave custodita nel keystore di Android. PFM si collega solo ai server che aggiungi.
+
 ## Cestino
 
 Se il Cestino è attivo in **Impostazioni > Eliminazione e cestino**, i file eliminati finiscono prima lì. Dal Cestino puoi **Ripristinare** i file oppure **Eliminarli per sempre**. Il Cestino si svuota da solo dopo 7, 14, 30 o 90 giorni, oppure mai.
@@ -174,6 +191,7 @@ Per trovare subito un'impostazione, scrivi in **Cerca nelle impostazioni** in al
 - **Gesti**: quattro schede (Home, Cartelle, File, Scheda Sfoglia), vedi [Gesti](#gesti).
 - **Azioni sulla selezione**: scorri per selezionare e quali azioni stanno nella barra in basso o nel menu ⋮.
 - **Eliminazione e cestino**: conferma eliminazione, cestino e quando si svuota da solo.
+- **Archivi di rete**: connessioni salvate (toccane una per modificarla o rimuoverla), aggiungerne una nuova e svuotare le copie scaricate dei file di rete.
 - **Lingua**: sistema, English o Italiano.
 - **App predefinita** e **Informazioni** (con un link a questa pagina).
 
