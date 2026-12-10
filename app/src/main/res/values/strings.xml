@@ -455,4 +455,6 @@
     <string name="clean_old_hint">Not changed for 90 days</string>
     <string name="clean_shots">Screenshots</string>
     <string name="clean_shots_hint">Screenshots and screen recordings older than a month</string>
+    <string name="clean_freed_checked">checked, they\'re gone</string>
+    <string name="clean_sweeping">Cleaning… %1$d of %2$d</string>
 </resources>
