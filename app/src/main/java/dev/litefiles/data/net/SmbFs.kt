@@ -30,6 +30,11 @@ class SmbFs(conn: NetConn, password: String) : RemoteFs {
             .withTimeout(20, TimeUnit.SECONDS)
             .withSoTimeout(25, TimeUnit.SECONDS)
             .withDfsEnabled(false)
+            // Start with the old-style negotiate so an SMB1-only server is recognised and explained
+            // instead of just hanging up; still settles on SMB 2/3.
+            .withMultiProtocolNegotiate(true)
+            // Use SMB3 encryption where the server offers it (some shares require it).
+            .withEncryptData(true)
             .build(),
     )
     private val connection: Connection

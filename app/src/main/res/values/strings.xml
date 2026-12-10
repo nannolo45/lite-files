@@ -524,4 +524,7 @@
     <string name="clean_view_list">List view</string>
     <string name="clean_moving">Moving to trash… %1$d of %2$d</string>
     <string name="clean_deleting">Deleting… %1$d of %2$d</string>
+    <string name="net_err_smb1">This server only speaks SMB1, which is old and unsafe, so PFM doesn\'t support it. Turn on SMB2 or SMB3 in the NAS\'s file sharing settings.</string>
+    <string name="net_err_closed">The server accepted the connection, then closed it without answering. Over Tailscale this usually means Tailscale on the NAS runs inside a container and doesn\'t pass file sharing through: try the NAS\'s home address with Tailscale subnet routing, or run Tailscale with host networking. Otherwise check that SMB is on and allows this device.</string>
+    <string name="net_err_other">Something went wrong talking to the server: %1$s</string>
 </resources>
