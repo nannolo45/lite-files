@@ -27,6 +27,9 @@ class PlacesProvider : DocumentsProvider() {
         private const val PLACES = "places"
         private const val PREFIX = "f:"
 
+        /** Document id of a real folder or file: "f:" + its absolute path. */
+        fun idOf(f: File) = PREFIX + f.absolutePath
+
         private val ROOT_COLS = arrayOf(
             Root.COLUMN_ROOT_ID, Root.COLUMN_DOCUMENT_ID, Root.COLUMN_TITLE, Root.COLUMN_SUMMARY,
             Root.COLUMN_FLAGS, Root.COLUMN_ICON, Root.COLUMN_AVAILABLE_BYTES, Root.COLUMN_MIME_TYPES,
@@ -43,8 +46,6 @@ class PlacesProvider : DocumentsProvider() {
         if (!id.startsWith(PREFIX)) throw FileNotFoundException(id)
         return File(id.removePrefix(PREFIX))
     }
-
-    private fun idOf(f: File) = PREFIX + f.absolutePath
 
     private fun mime(f: File): String =
         if (f.isDirectory) Document.MIME_TYPE_DIR
