@@ -208,8 +208,12 @@ class MainActivity : ComponentActivity() {
      * Android's picker gives), with lasting read and write rights, plus the plain path for apps that read files directly.
      */
     fun deliverFolder(dir: File) {
-        val uri = DocumentsContract.buildTreeDocumentUri(dev.litefiles.data.PlacesProvider.AUTHORITY, dev.litefiles.data.PlacesProvider.idOf(dir))
-        val data = Intent().setData(uri).putExtra(EXTRA_PATH, dir.absolutePath)
+        // A network folder has no path on the phone: only its tree address, read through our provider.
+        val netConn = dev.litefiles.data.net.NetPath.connId(dir)
+        val id = if (netConn != null) dev.litefiles.data.PlacesProvider.netIdOf(netConn, dev.litefiles.data.net.NetPath.path(dir))
+        else dev.litefiles.data.PlacesProvider.idOf(dir)
+        val uri = DocumentsContract.buildTreeDocumentUri(dev.litefiles.data.PlacesProvider.AUTHORITY, id)
+        val data = Intent().setData(uri).apply { if (netConn == null) putExtra(EXTRA_PATH, dir.absolutePath) }
             .addFlags(
                 Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
                     Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION,
