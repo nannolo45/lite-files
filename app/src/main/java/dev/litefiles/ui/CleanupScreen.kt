@@ -212,7 +212,7 @@ fun CleanupScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                 }
             }
             toast?.let { t ->
-                Text(t, Modifier.fillMaxWidth().padding(top = 8.dp).background(MaterialTheme.colorScheme.onBackground).padding(14.dp),
+                Text(t, Modifier.fillMaxWidth().padding(top = 8.dp).background(MaterialTheme.colorScheme.onBackground).padding(Space.l),
                     color = MaterialTheme.colorScheme.background, style = MaterialTheme.typography.bodyMedium)
             }
         }
@@ -251,11 +251,11 @@ private fun Overview(
                 if (free > 0) Caption(stringResource(R.string.storage_free, formatSize(free)), Modifier.padding(end = 4.dp))
                 SquareIcon(Icons.Filled.Refresh, stringResource(R.string.clean_rescan), onClick = onRescan)
             }
-            Text(stringResource(R.string.clean_title), style = MaterialTheme.typography.displaySmall, modifier = Modifier.padding(horizontal = 20.dp))
+            Text(stringResource(R.string.clean_title), style = MaterialTheme.typography.displaySmall, modifier = Modifier.padding(horizontal = Space.edge))
             Gap(16.dp)
         }
         if (scanning) item {
-            Column(Modifier.padding(horizontal = 20.dp)) {
+            Column(Modifier.padding(horizontal = Space.edge)) {
                 Caption(stringResource(R.string.clean_scanning, scanned))
                 Gap(8.dp)
                 LinearProgressIndicator(Modifier.fillMaxWidth().height(6.dp), color = scheme.primary, trackColor = scheme.outlineVariant, strokeCap = androidx.compose.ui.graphics.StrokeCap.Butt)
@@ -265,9 +265,9 @@ private fun Overview(
         if (report != null) {
             item {
                 if (swept != null) {
-                    Row(Modifier.padding(horizontal = 20.dp).padding(bottom = 12.dp).fillMaxWidth().border(2.dp, scheme.onBackground).padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.padding(horizontal = Space.edge).padding(bottom = 12.dp).fillMaxWidth().border(2.dp, scheme.onBackground).padding(Space.l), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.Check, null, Modifier.size(34.dp), tint = scheme.primary)
-                        HSpace(14.dp)
+                        HSpace(Space.iconGap)
                         Column {
                             Text(stringResource(R.string.clean_freed, formatSize(swept.freed)), style = MaterialTheme.typography.headlineSmall)
                             Text(filesText(swept.files) + " · " + stringResource(R.string.clean_freed_checked), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
@@ -278,17 +278,17 @@ private fun Overview(
                 }
                 if (safeGroups.isEmpty() && swept != null) Unit
                 else if (safeGroups.isEmpty()) {
-                    Column(Modifier.padding(horizontal = 20.dp).fillMaxWidth().border(2.dp, scheme.outlineVariant).padding(18.dp)) {
+                    Column(Modifier.padding(horizontal = Space.edge).fillMaxWidth().border(2.dp, scheme.outlineVariant).padding(Space.l)) {
                         Caption(stringResource(R.string.clean_safe_now))
-                        Gap(6.dp)
+                        Gap(Space.s)
                         Text(stringResource(R.string.clean_nothing_safe), style = MaterialTheme.typography.titleMedium)
                     }
                 } else {
                     val onAccent = scheme.onPrimary
-                    Column(Modifier.padding(horizontal = 20.dp).fillMaxWidth().background(scheme.primary).padding(18.dp)) {
+                    Column(Modifier.padding(horizontal = Space.edge).fillMaxWidth().background(scheme.primary).padding(Space.l)) {
                         Caption(stringResource(R.string.clean_safe_now), color = onAccent)
                         Text(formatSize(safeBytes), color = onAccent, fontSize = 60.sp, lineHeight = 62.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-2.5).sp, fontFamily = MaterialTheme.typography.displaySmall.fontFamily)
-                        Gap(10.dp)
+                        Gap(Space.m)
                         safeGroups.forEach { g ->
                             val on = g.kind !in off.value
                             Box(Modifier.fillMaxWidth().height(1.dp).background(onAccent.copy(alpha = 0.35f)))
@@ -301,7 +301,7 @@ private fun Overview(
                                 Box(Modifier.size(20.dp).background(if (on) onAccent else Color.Transparent).border(2.dp, onAccent), contentAlignment = Alignment.Center) {
                                     if (on) Icon(Icons.Filled.Check, null, Modifier.size(14.dp), tint = scheme.primary)
                                 }
-                                HSpace(12.dp)
+                                HSpace(Space.iconGap)
                                 Text(stringResource(g.kind.label), Modifier.weight(1f), color = onAccent, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(if (g.kind == CleanKind.EMPTY) g.count.toString() else formatSize(g.bytes), color = onAccent, style = MaterialTheme.typography.labelLarge)
                             }
@@ -336,14 +336,14 @@ private fun Overview(
                 }
             }
             item {
-                Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.padding(start = Space.edge, end = Space.edge, top = Space.xl, bottom = Space.m), verticalAlignment = Alignment.CenterVertically) {
                     Caption(stringResource(R.string.clean_worth_a_look), Modifier.weight(1f))
                     Text(formatSize(looks.sumOf { it.bytes }), style = MaterialTheme.typography.labelLarge)
                 }
             }
             val cards: List<CleanGroup?> = looks + listOf(null)
             items(cards.chunked(2)) { pair ->
-                Row(Modifier.padding(horizontal = 20.dp).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.padding(horizontal = Space.edge).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     pair.forEach { g ->
                         if (g == null) CacheCard(Modifier.weight(1f), onAppCaches) else GroupCard(g, Modifier.weight(1f)) { onOpen(g.kind) }
                     }
@@ -351,7 +351,7 @@ private fun Overview(
                 }
             }
             if (looks.isEmpty() && !scanning) item {
-                Text(stringResource(R.string.clean_all_clear), Modifier.padding(horizontal = 20.dp, vertical = 8.dp), color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.clean_all_clear), Modifier.padding(horizontal = Space.edge, vertical = 8.dp), color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
             }
             item { Gap(96.dp) }
         }
@@ -364,10 +364,10 @@ private fun GroupCard(g: CleanGroup, modifier: Modifier, onClick: () -> Unit) {
     Column(
         modifier.heightIn(min = 120.dp)
             .background(if (g.kind.tier == CleanTier.PERSONAL) scheme.surfaceContainerLow else scheme.surfaceContainerHigh)
-            .clickable(role = Role.Button, onClick = onClick).padding(14.dp),
+            .clickable(role = Role.Button, onClick = onClick).padding(Space.l),
     ) {
         Text(formatSize(g.bytes), style = MaterialTheme.typography.headlineSmall, maxLines = 1)
-        Gap(6.dp)
+        Gap(Space.s)
         Text(stringResource(g.kind.label), style = MaterialTheme.typography.titleSmall, maxLines = 2)
         Text(filesText(g.count), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
     }
@@ -376,7 +376,7 @@ private fun GroupCard(g: CleanGroup, modifier: Modifier, onClick: () -> Unit) {
 @Composable
 private fun CacheCard(modifier: Modifier, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Column(modifier.heightIn(min = 120.dp).border(1.dp, scheme.outline.copy(alpha = 0.4f)).clickable(role = Role.Button, onClick = onClick).padding(14.dp)) {
+    Column(modifier.heightIn(min = 120.dp).border(1.dp, scheme.outline.copy(alpha = 0.4f)).clickable(role = Role.Button, onClick = onClick).padding(Space.l)) {
         Text(stringResource(R.string.clean_caches), style = MaterialTheme.typography.titleSmall)
         Gap(4.dp)
         Text(stringResource(R.string.clean_caches_hint), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
@@ -445,15 +445,15 @@ private fun ReviewList(
         Row(Modifier.padding(start = 4.dp, top = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             SquareIcon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), onClick = onBack)
         }
-        Text(stringResource(group.kind.label), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(horizontal = 20.dp))
+        Text(stringResource(group.kind.label), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(horizontal = Space.edge))
         Text(
             stringResource(group.kind.hint) + " · " + formatSize(group.bytes),
-            Modifier.padding(horizontal = 20.dp, vertical = 6.dp), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant,
+            Modifier.padding(horizontal = Space.edge, vertical = Space.s), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant,
         )
         // Search.
-        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(start = Space.edge, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.Search, null, Modifier.size(20.dp), tint = scheme.onSurfaceVariant)
-            HSpace(12.dp)
+            HSpace(Space.iconGap)
             Box(Modifier.weight(1f).padding(vertical = 12.dp)) {
                 if (query.isEmpty()) Text(stringResource(R.string.clean_search), style = MaterialTheme.typography.titleSmall, color = scheme.onSurfaceVariant)
                 BasicTextField(
@@ -471,11 +471,11 @@ private fun ReviewList(
         Hairline()
         Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = !busy, role = Role.Checkbox) { sel = if (allOn) sel - shownKeys else sel + shownKeys }
-                .padding(horizontal = 20.dp),
+                .padding(horizontal = Space.edge),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SquareCheck(allOn)
-            HSpace(14.dp)
+            HSpace(Space.iconGap)
             Caption(stringResource(R.string.select_all), Modifier.weight(1f), color = scheme.onBackground)
         }
         Hairline()
@@ -501,7 +501,7 @@ private fun ReviewList(
             }
         }
         // White bar: what will go and the button; while moving, the progress instead.
-        if (moving != null) Column(Modifier.fillMaxWidth().height(64.dp).background(scheme.onBackground).padding(horizontal = 20.dp), verticalArrangement = Arrangement.Center) {
+        if (moving != null) Column(Modifier.fillMaxWidth().height(64.dp).background(scheme.onBackground).padding(horizontal = Space.edge), verticalArrangement = Arrangement.Center) {
             Text(
                 stringResource(if (toTrash) R.string.clean_moving else R.string.clean_deleting, moving.first, moving.second),
                 style = MaterialTheme.typography.titleSmall, color = scheme.background,
@@ -513,7 +513,7 @@ private fun ReviewList(
                 strokeCap = androidx.compose.ui.graphics.StrokeCap.Butt, gapSize = 0.dp, drawStopIndicator = {},
             )
         } else Row(Modifier.fillMaxWidth().height(64.dp).background(scheme.onBackground), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f).padding(start = 20.dp)) {
+            Column(Modifier.weight(1f).padding(start = Space.edge)) {
                 Caption(
                     if (chosen.isEmpty()) stringResource(R.string.clean_none_selected) else stringResource(R.string.clean_selected, chosen.size),
                     color = scheme.background.copy(alpha = 0.6f),
@@ -522,7 +522,7 @@ private fun ReviewList(
             }
             Box(
                 Modifier.height(64.dp).background(if (chosen.isEmpty()) scheme.onSurfaceVariant else scheme.primary)
-                    .clickable(enabled = chosen.isNotEmpty(), role = Role.Button) { confirm = true }.padding(horizontal = 22.dp),
+                    .clickable(enabled = chosen.isNotEmpty(), role = Role.Button) { confirm = true }.padding(horizontal = Space.xl),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(stringResource(if (toTrash) R.string.move_to_trash else R.string.delete), style = MaterialTheme.typography.titleMedium, color = scheme.onPrimary)

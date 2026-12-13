@@ -23,7 +23,14 @@ object Thumbnails {
     fun load(file: File, kind: FileKind, px: Int): Bitmap? {
         val k = key(file)
         cache.get(k)?.let { return it }
-        val bmp = runCatching {
+        val bmp = make(file, kind, px) ?: return null
+        cache.put(k, bmp)
+        return bmp
+    }
+
+    /** Make a thumbnail without caching it. Blocking. */
+    fun make(file: File, kind: FileKind, px: Int): Bitmap? =
+        runCatching {
             when (kind) {
                 FileKind.IMAGE -> runCatching {
                     if (Build.VERSION.SDK_INT >= 29) ThumbnailUtils.createImageThumbnail(file, Size(px, px), CancellationSignal())
@@ -34,10 +41,10 @@ object Thumbnails {
                 } else null
                 else -> null
             }
-        }.getOrNull() ?: return null
-        cache.put(k, bmp)
-        return bmp
-    }
+        }.getOrNull()
+
+    /** A small picture held in memory, decoded at about [px]. */
+    fun decodeBytes(bytes: ByteArray, px: Int): Bitmap? = runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size, sampled(bytes, px)) }.getOrNull()
 
     /** Raw photos (DNG, CR2, NEF…) carry a JPEG preview inside; use it when the image itself can't be decoded. */
     private fun embeddedPreview(file: File, px: Int): Bitmap? = runCatching {

@@ -28,6 +28,7 @@
         android:localeConfig="@xml/locales_config"
         android:requestLegacyExternalStorage="true"
         android:supportsRtl="true"
+        android:usesCleartextTraffic="true"
         android:theme="@style/Theme.LiteFiles"
         tools:targetApi="36">
 
@@ -69,6 +70,11 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.OPENABLE" />
                 <data android:mimeType="*/*" />
+            </intent-filter>
+            <!-- Pick a folder for another app (darktable for Android); answers with a tree address and the path -->
+            <intent-filter>
+                <action android:name="dev.litefiles.action.PICK_FOLDER" />
+                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.PICK" />

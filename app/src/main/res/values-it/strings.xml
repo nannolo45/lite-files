@@ -60,6 +60,9 @@
     <string name="no_matches">Nessun risultato</string>
     <string name="search_hint">Cerca in %1$s</string>
     <string name="choose_file">Scegli un file</string>
+    <string name="choose_folder">Scegli una cartella</string>
+    <string name="pick_folder_use">Usa questa cartella</string>
+    <string name="pick_folder_open_one">Apri una cartella per sceglierla</string>
     <string name="folder_label">Cartella</string>
     <string name="menu_new_folder">Nuova cartella</string>
     <string name="menu_new_file">Nuovo file</string>
@@ -400,7 +403,8 @@
     </plurals>
     <string name="clean_title">Pulizia</string>
     <string name="clean_entry_hint">Trova i file che puoi eliminare</string>
-    <string name="clean_entry_numbers">%1$s da pulire subito · %2$s da controllare</string>
+    <string name="clean_entry_safe">%1$s da pulire subito</string>
+    <string name="clean_entry_review">%1$s da controllare</string>
     <string name="clean_rescan">Ripeti la scansione</string>
     <string name="clean_scanning">Scansione · %1$d file</string>
     <string name="clean_safe_now">Da pulire subito</string>
@@ -518,4 +522,12 @@
     <string name="clean_search">Cerca in questo elenco</string>
     <string name="clean_moving">Spostamento nel cestino… %1$d di %2$d</string>
     <string name="clean_deleting">Eliminazione… %1$d di %2$d</string>
+    <string name="net_err_smb1">Questo server parla solo SMB1, vecchio e poco sicuro, quindi PFM non lo supporta. Attiva SMB2 o SMB3 nelle impostazioni di condivisione file del NAS.</string>
+    <string name="net_err_closed">Il server ha chiuso la connessione%1$s senza rispondere. Controlla che SMB sia attivo nelle impostazioni dei servizi file del NAS, che SMB2 o SMB3 siano consentiti e che nessuna restrizione per IP o dispositivo blocchi questo telefono.</string>
+    <string name="net_err_other">Qualcosa è andato storto%1$s: %2$s</string>
+    <string name="net_stage_connect"> durante la connessione</string>
+    <string name="net_stage_login"> durante l\'accesso</string>
+    <string name="net_stage_share"> aprendo la condivisione</string>
+    <string name="net_searching">Ricerca… %1$d elementi letti</string>
+    <string name="net_no_results">Nessun risultato</string>
 </resources>

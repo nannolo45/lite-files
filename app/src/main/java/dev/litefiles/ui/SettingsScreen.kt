@@ -130,7 +130,7 @@ fun SettingsScreen(
         Row(Modifier.padding(start = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             SquareIcon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), onClick = onBack)
         }
-        Text(stringResource(R.string.nav_settings), style = MaterialTheme.typography.displaySmall, modifier = Modifier.padding(horizontal = 20.dp))
+        Text(stringResource(R.string.nav_settings), style = MaterialTheme.typography.displaySmall, modifier = Modifier.padding(horizontal = Space.edge))
         Gap(12.dp)
         val open = rememberSaveable { mutableStateOf<Int?>(null) }
         // Gesture tab, hoisted so a search result can switch to it.
@@ -144,7 +144,7 @@ fun SettingsScreen(
         if (query.isNotBlank()) {
             val hits = settingsIndex().filter { h -> query.trim().lowercase().let { q -> h.title.lowercase().contains(q) || h.where.lowercase().contains(q) || (h.sub?.lowercase()?.contains(q) == true) } }
             if (hits.isEmpty()) Text(
-                stringResource(R.string.settings_no_match), Modifier.padding(20.dp),
+                stringResource(R.string.settings_no_match), Modifier.padding(Space.edge),
                 style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             hits.forEach { h ->
@@ -167,12 +167,12 @@ fun SettingsScreen(
             ) { m -> update { it.copy(themeMode = m) } }
             Toggle(stringResource(R.string.amoled), stringResource(R.string.amoled_sub), s.amoled) { v -> update { it.copy(amoled = v) } }
             if (!s.dynamicColor || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-                Column(Modifier.findMark(stringResource(R.string.accent)).padding(horizontal = 20.dp, vertical = 12.dp)) {
+                Column(Modifier.findMark(stringResource(R.string.accent)).padding(horizontal = Space.edge, vertical = 12.dp)) {
                     Text(stringResource(R.string.accent), style = MaterialTheme.typography.bodyLarge)
                     FlowRow(
-                        Modifier.padding(top = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        Modifier.padding(top = Space.m),
+                        horizontalArrangement = Arrangement.spacedBy(Space.m),
+                        verticalArrangement = Arrangement.spacedBy(Space.m),
                     ) {
                         AccentChoices.forEach { c ->
                             val selected = s.accent == c
@@ -301,7 +301,7 @@ fun SettingsScreen(
         }
         Group(9, Icons.Outlined.Swipe, stringResource(R.string.sec_gestures), stringResource(R.string.sum_gestures), open) {
             Text(
-                stringResource(R.string.gestures_hint), Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                stringResource(R.string.gestures_hint), Modifier.padding(horizontal = Space.edge, vertical = 8.dp),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             // Four tabs: Home, folders and lists, the Browse tab, swiping a file. Each has its own sensitivity.
@@ -313,7 +313,7 @@ fun SettingsScreen(
             ) { tab = it }
             Text(
                 stringResource(listOf(R.string.gt_home_sub, R.string.gt_lists_sub, R.string.gt_browse_sub, R.string.gt_file_sub)[tab]),
-                Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+                Modifier.padding(horizontal = Space.edge, vertical = Space.m),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             val sensNow = when (tab) { 0 -> s.homeGestureSensitivity; 1 -> s.gestureSensitivity; 2 -> s.browseSensitivity; else -> s.fileSwipeSensitivity }
@@ -363,7 +363,7 @@ fun SettingsScreen(
                         }
                         if (current.opens) {
                             androidx.compose.material3.HorizontalDivider()
-                            Caption(stringResource(R.string.gb_title), Modifier.padding(horizontal = 12.dp, vertical = 6.dp), color = MaterialTheme.colorScheme.primary)
+                            Caption(stringResource(R.string.gb_title), Modifier.padding(horizontal = 12.dp, vertical = Space.s), color = MaterialTheme.colorScheme.primary)
                             GestureBack.entries.forEach { b ->
                                 DropdownMenuItem(
                                     text = {
@@ -428,7 +428,7 @@ fun SettingsScreen(
                 Hairline()
             }
             Rule()
-            TextAction(stringResource(R.string.reset), modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp)) {
+            TextAction(stringResource(R.string.reset), modifier = Modifier.padding(horizontal = Space.l, vertical = 4.dp)) {
                 update {
                     val d = Settings()
                     it.copy(
@@ -513,7 +513,7 @@ fun SettingsScreen(
         Group(7, Icons.Outlined.Info, stringResource(R.string.sec_about), stringResource(R.string.sum_about), open) {
             Text(
                 "PFM $version · Plain Files Manager\n" + stringResource(R.string.about_body),
-                Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                Modifier.padding(horizontal = Space.edge, vertical = 8.dp),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Hairline()
@@ -539,7 +539,7 @@ private fun Group(id: Int, icon: ImageVector, title: String, summary: String, op
     val ms = motionMs()
     Column {
         Row(
-            Modifier.fillMaxWidth().clickable { open.value = if (expanded) null else id }.padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 16.dp),
+            Modifier.fillMaxWidth().clickable { open.value = if (expanded) null else id }.padding(start = Space.edge, end = 12.dp, top = 16.dp, bottom = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // Icons follow the "bottom bar buttons" choice: hidden when set to labels only.
@@ -581,11 +581,11 @@ private fun <T> Choice(
     preview: (@Composable () -> Unit)? = null,
     onPick: (T) -> Unit,
 ) {
-    Column(Modifier.findMark(title).fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 6.dp)) {
+    Column(Modifier.findMark(title).fillMaxWidth().padding(start = Space.edge, end = Space.edge, top = 12.dp, bottom = Space.s)) {
         Text(title, style = MaterialTheme.typography.bodyLarge)
         if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         preview?.invoke()
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.l)) {
             options.forEach { (value, _) ->
                 TextAction(labelFor(value), selected = value == selected) { onPick(value) }
             }
@@ -626,7 +626,7 @@ private fun GestureTargetDialog(initial: String, currentDir: String, favorites: 
 private fun GestureTabs(tabs: List<Pair<Int, String>>, selected: Int, onPick: (Int) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp).height(androidx.compose.foundation.layout.IntrinsicSize.Min)
+        Modifier.fillMaxWidth().padding(horizontal = Space.edge, vertical = Space.m).height(androidx.compose.foundation.layout.IntrinsicSize.Min)
             .border(2.dp, scheme.onBackground),
     ) {
         tabs.forEachIndexed { pos, (i, label) ->
@@ -652,7 +652,7 @@ private fun GestureTabs(tabs: List<Pair<Int, String>>, selected: Int, onPick: (I
 private fun IconListRow(icon: ImageVector, title: String, sub: String, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().findMark(title).clickable(onClick = onClick), verticalAlignment = Alignment.CenterVertically) {
         if (LocalButtonStyle.current != dev.litefiles.data.ButtonStyle.LABELS) {
-            Icon(icon, null, Modifier.padding(start = 20.dp).size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(icon, null, Modifier.padding(start = Space.edge).size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Box(Modifier.weight(1f)) {
             ListRow(title, sub, onClick = onClick) { Text("▾", style = MaterialTheme.typography.titleLarge) }
@@ -736,9 +736,9 @@ private fun settingsIndex(): List<SettingHit> {
 /** The search field at the top of Settings. */
 @Composable
 private fun SettingsSearchField(query: String, onQuery: (String) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(start = Space.edge, end = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Filled.Search, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        HSpace(12.dp)
+        HSpace(Space.iconGap)
         Box(Modifier.weight(1f).padding(vertical = 12.dp)) {
             if (query.isEmpty()) Text(stringResource(R.string.settings_search), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             androidx.compose.foundation.text.BasicTextField(
@@ -755,7 +755,7 @@ private fun SettingsSearchField(query: String, onQuery: (String) -> Unit) {
 /** A sub-heading inside a group, with an optional hint under it. The same everywhere in Settings. */
 @Composable
 private fun Section(title: String, hint: String? = null) {
-    Column(Modifier.findMark(title).fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 6.dp)) {
+    Column(Modifier.findMark(title).fillMaxWidth().padding(start = Space.edge, end = Space.edge, top = Space.xl, bottom = Space.s)) {
         Caption(title, color = MaterialTheme.colorScheme.primary)
         if (hint != null) Text(
             hint, Modifier.padding(top = 4.dp),
@@ -783,10 +783,10 @@ private fun <T> PlacementList(
 ) {
     ReorderList(items, key = key, onMove = onMove, rowHeight = 72.dp) { t, handle ->
         Column(Modifier.fillMaxSize()) {
-            Row(Modifier.weight(1f).padding(start = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).padding(start = Space.edge), verticalAlignment = Alignment.CenterVertically) {
                 if (icon != null) {
                     Icon(icon(t), null, Modifier.size(22.dp))
-                    HSpace(14.dp)
+                    HSpace(Space.iconGap)
                 }
                 Column(Modifier.weight(1f)) {
                     Text(label(t), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -807,7 +807,7 @@ private fun <T> PlacementList(
             Hairline()
         }
     }
-    TextAction(stringResource(R.string.reset), modifier = Modifier.padding(horizontal = 18.dp)) { onReset() }
+    TextAction(stringResource(R.string.reset), modifier = Modifier.padding(horizontal = Space.l)) { onReset() }
     Hairline()
 }
 

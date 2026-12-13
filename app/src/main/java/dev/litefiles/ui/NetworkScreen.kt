@@ -14,7 +14,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.key
+import dev.litefiles.data.RowDetail
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -38,6 +47,7 @@ import androidx.compose.material.icons.outlined.ContentCut
 import androidx.compose.material.icons.outlined.CopyAll
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.DriveFileRenameOutline
 import androidx.compose.material.icons.outlined.Share
@@ -79,12 +89,15 @@ import dev.litefiles.data.Settings
 import dev.litefiles.data.net.NetConn
 import dev.litefiles.data.net.NetProto
 import dev.litefiles.data.net.NetStore
+import dev.litefiles.data.net.NetPath
+import dev.litefiles.data.net.NetSpace
 import dev.litefiles.data.net.Remote
 import dev.litefiles.data.net.RemoteEntry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.isActive
 import java.io.File
 
 /** Ways into network storage from anywhere in the app (Home, side menu, Settings). */
@@ -92,443 +105,62 @@ class NetActions(val open: (String) -> Unit, val add: () -> Unit, val edit: (Str
 
 val LocalNetActions = staticCompositionLocalOf { NetActions({}, {}, {}) }
 
-/** A network item dressed as a [FileItem], so it gets the same icons and colours as local files. */
-private fun RemoteEntry.asItem(connId: String) =
-    FileItem(File("/network/$connId$path"), name, isDir, size, modified, -1, hidden)
-
-private fun explain(ctx: android.content.Context, e: Throwable): String = when (e) {
-    is OpException -> ctx.getString(e.res, *e.args)
-    else -> e.message?.takeIf { it.isNotBlank() } ?: ctx.getString(R.string.msg_error)
-}
-
-private sealed interface NetDialog {
-    data object NewFolder : NetDialog
-    data class Rename(val entry: RemoteEntry) : NetDialog
-    data class Delete(val entries: List<RemoteEntry>) : NetDialog
-    data class DownloadTo(val entries: List<RemoteEntry>) : NetDialog
-}
-
-/**
- * Browse one network location. Tap a folder to go in, a file to open a copy of it. Long-press to select; selected
- * items can be copied or cut (then pasted in a phone folder or another network folder), downloaded, shared,
- * renamed or deleted. Copied phone files are pasted here to upload them.
- */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-fun NetworkScreen(
-    vm: BrowserViewModel,
-    activity: MainActivity,
-    settings: Settings,
-    connId: String,
-    onOpenLocal: (File) -> Unit,
-    onClose: () -> Unit,
-) {
-    val ctx = LocalContext.current
-    val store = remember { NetStore.get(ctx) }
-    val conns by store.conns.collectAsStateWithLifecycle()
-    val found = conns.firstOrNull { it.id == connId }
-    if (found == null) {
-        LaunchedEffect(Unit) { onClose() }
-        return
-    }
-    val conn: NetConn = found
-    val state by vm.state.collectAsStateWithLifecycle()
-    val actions = LocalNetActions.current
-    val scope = rememberCoroutineScope()
-    val scheme = MaterialTheme.colorScheme
-
-    var path by rememberSaveable(connId) { mutableStateOf("/") }
-    var entries by remember { mutableStateOf<List<RemoteEntry>?>(null) }
-    var loading by remember { mutableStateOf(true) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var busy by remember { mutableStateOf<String?>(null) }
-    var selection by remember { mutableStateOf(setOf<String>()) }
-    var reload by remember { mutableIntStateOf(0) }
-    var dialog by remember { mutableStateOf<NetDialog?>(null) }
-    var toast by remember { mutableStateOf<String?>(null) }
-    var menu by remember { mutableStateOf(false) }
-    LaunchedEffect(toast) { if (toast != null) { delay(3500); toast = null } }
-
-    // The remembered SFTP key changing must not reload the list.
-    val connKey = conn.copy(hostKey = "")
-    LaunchedEffect(connKey, path, reload) {
-        loading = true
-        val r = withContext(Dispatchers.IO) { runCatching { Remote.use(ctx, conn) { it.list(path) } } }
-        r.onSuccess { list -> entries = list; error = null }
-            .onFailure { e -> error = explain(ctx, e); entries = null }
-        loading = false
-        selection = selection.filterTo(HashSet()) { p -> entries?.any { it.path == p } == true }
-    }
-
-    val shown = remember(entries, settings.showHidden) {
-        entries.orEmpty()
-            .filter { settings.showHidden || !it.hidden }
-            .sortedWith(compareBy<RemoteEntry> { !it.isDir }.thenComparator { a, b -> naturalCompare(a.name, b.name) })
-    }
-    val selected = shown.filter { it.path in selection }
-
-    /** Run a network job with a busy line; [block] returns the message to show when it's done. */
-    fun op(label: Int?, block: suspend ((String) -> Unit) -> String?) {
-        if (busy != null) return
-        val text = label?.let { ctx.getString(it) } ?: ""
-        busy = text
-        scope.launch {
-            val r = withContext(Dispatchers.IO) { runCatching { block { name -> busy = "$text $name" } } }
-            busy = null
-            selection = emptySet()
-            r.onSuccess { m -> if (m != null) toast = m }.onFailure { e -> toast = explain(ctx, e) }
-            reload++
-        }
-    }
-    fun items(n: Int) = ctx.resources.getQuantityString(R.plurals.items, n, n)
-
-    fun open(e: RemoteEntry) {
-        if (e.isDir) { path = e.path; selection = emptySet(); return }
-        op(R.string.net_busy_opening) { p ->
-            val f = Remote.use(ctx, conn) { Remote.cached(ctx, it, conn.id, e, p) }
-            withContext(Dispatchers.Main) { activity.openFile(f) }
-            null
-        }
-    }
-
-    fun paste() {
-        val clip = state.clipboard ?: return
-        val here = path
-        op(if (clip.cut) R.string.busy_moving else R.string.busy_copying) { p ->
-            val remote = clip.remote
-            val n = when {
-                remote == null -> {
-                    val sent = Remote.use(ctx, conn) { fs -> clip.files.count { f -> Remote.upload(fs, f, here, p); true } }
-                    if (clip.cut) { FileOps.delete(clip.files); FileOps.scan(ctx, clip.files) }
-                    sent
-                }
-                // Same server: a move is just a rename.
-                remote.conn.id == conn.id && clip.cut -> Remote.use(ctx, conn) { fs ->
-                    remote.entries.count { e ->
-                        if (Remote.parent(e.path) == here) false
-                        else { p(e.name); fs.rename(e.path, Remote.join(here, Remote.uniqueName(fs, here, e.name))); true }
-                    }
-                }
-                // Another server, or a copy: through a temporary local copy.
-                else -> {
-                    val tmp = File(ctx.cacheDir, "net-transfer").apply { deleteRecursively(); mkdirs() }
-                    try {
-                        remote.entries.count { e ->
-                            val local = Remote.use(ctx, remote.conn) { Remote.download(it, e, tmp, p) }
-                            Remote.use(ctx, conn) { Remote.upload(it, local, here, p) }
-                            if (clip.cut) Remote.use(ctx, remote.conn) { Remote.deleteTree(it, e) }
-                            local.deleteRecursively()
-                            true
-                        }
-                    } finally {
-                        tmp.deleteRecursively()
-                    }
-                }
-            }
-            withContext(Dispatchers.Main) { vm.clearClipboard() }
-            ctx.getString(if (clip.cut) R.string.msg_moved else R.string.msg_copied, items(n))
-        }
-    }
-
-    val upload = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris: List<Uri> ->
-        if (uris.isEmpty()) return@rememberLauncherForActivityResult
-        val here = path
-        op(R.string.net_busy_uploading) { p ->
-            val cr = ctx.contentResolver
-            Remote.use(ctx, conn) { fs ->
-                uris.forEach { uri ->
-                    var name = uri.lastPathSegment?.substringAfterLast('/') ?: "file"
-                    var size = -1L
-                    cr.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { c ->
-                        if (c.moveToFirst()) {
-                            c.getString(0)?.let { name = it }
-                            if (!c.isNull(1)) size = c.getLong(1)
-                        }
-                    }
-                    p(name)
-                    val input = cr.openInputStream(uri) ?: throw OpException(R.string.msg_error)
-                    input.use { Remote.uploadStream(fs, it, name, size, here) }
-                }
-            }
-            ctx.getString(R.string.net_msg_uploaded, items(uris.size))
-        }
-    }
-
-    BackHandler {
-        when {
-            selection.isNotEmpty() -> selection = emptySet()
-            path != "/" -> path = Remote.parent(path)
-            else -> onClose()
-        }
-    }
-
-    Column(Modifier.fillMaxSize().background(scheme.background)) {
-        // ---- header ----
-        Column(Modifier.statusBarsPadding()) {
-            if (selection.isEmpty()) {
-                Row(Modifier.padding(start = 4.dp, top = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    SquareIcon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(if (path == "/") R.string.back else R.string.up)) {
-                        if (path == "/") onClose() else path = Remote.parent(path)
-                    }
-                    Box(Modifier.weight(1f))
-                    SquareIcon(Icons.Filled.Refresh, stringResource(R.string.menu_refresh)) { reload++ }
-                    Box {
-                        SquareIcon(Icons.Filled.MoreVert, stringResource(R.string.more)) { menu = true }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = RectangleShape) {
-                            NetMenuItem(stringResource(R.string.menu_new_folder)) { menu = false; dialog = NetDialog.NewFolder }
-                            NetMenuItem(stringResource(R.string.net_upload)) { menu = false; upload.launch(arrayOf("*/*")) }
-                            NetMenuItem(stringResource(R.string.select_all)) { menu = false; selection = shown.mapTo(HashSet()) { it.path } }
-                            NetMenuItem(stringResource(R.string.net_edit)) { menu = false; actions.edit(conn.id) }
-                        }
-                    }
-                }
-                Text(
-                    if (path == "/") conn.title else Remote.nameOf(path),
-                    Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.displaySmall,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-                Caption(
-                    conn.proto.label + " · " + conn.host + (if (path == "/") "" else " · " + path.trimStart('/')),
-                    Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 12.dp),
-                )
-            } else {
-                Row(Modifier.padding(start = 4.dp, top = 8.dp, end = 4.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    SquareIcon(Icons.Filled.Close, stringResource(R.string.close)) { selection = emptySet() }
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.net_selected, selection.size), style = MaterialTheme.typography.titleLarge)
-                        val bytes = selected.filter { !it.isDir }.sumOf { it.size }
-                        if (bytes > 0) Caption(formatSize(bytes))
-                    }
-                    TextAction(stringResource(R.string.select_all), color = scheme.onBackground, modifier = Modifier.padding(end = 12.dp)) {
-                        selection = shown.mapTo(HashSet()) { it.path }
-                    }
-                }
-            }
-            Rule()
-            val b = busy
-            if (b != null || loading) {
-                LinearProgressIndicator(
-                    Modifier.fillMaxWidth().height(4.dp), color = scheme.primary, trackColor = scheme.outlineVariant,
-                    strokeCap = androidx.compose.ui.graphics.StrokeCap.Butt,
-                )
-                if (!b.isNullOrBlank()) Caption(b, Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 6.dp))
-            }
-        }
-
-        // ---- list ----
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            val err = error
-            when {
-                err != null -> Column(Modifier.fillMaxWidth().padding(20.dp)) {
-                    Column(Modifier.fillMaxWidth().border(2.dp, scheme.onBackground).padding(18.dp)) {
-                        Caption(stringResource(R.string.net_cant_connect), color = scheme.primary)
-                        Text(err, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.titleMedium)
-                        Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            BlockButton(stringResource(R.string.net_retry), accent = true) { reload++ }
-                            LineButton(stringResource(R.string.net_edit)) { actions.edit(conn.id) }
-                        }
-                    }
-                }
-                entries != null && shown.isEmpty() -> Text(
-                    stringResource(R.string.empty_folder), Modifier.padding(20.dp),
-                    style = MaterialTheme.typography.titleMedium, color = scheme.onSurfaceVariant,
-                )
-                else -> LazyColumn(Modifier.fillMaxSize()) {
-                    items(shown, key = { it.path }) { e ->
-                        val sel = e.path in selection
-                        RemoteRow(
-                            e.asItem(conn.id), sel,
-                            onClick = {
-                                if (busy != null) Unit
-                                else if (selection.isNotEmpty()) selection = if (sel) selection - e.path else selection + e.path
-                                else open(e)
-                            },
-                            onLongClick = { selection = if (sel) selection - e.path else selection + e.path },
-                        )
-                    }
-                }
-            }
-        }
-
-        // ---- bottom ----
-        toast?.let { t ->
-            Text(
-                t, Modifier.fillMaxWidth().background(scheme.onBackground).clickable { toast = null }.padding(14.dp),
-                color = scheme.background, style = MaterialTheme.typography.bodyMedium,
-            )
-        }
-        val clip = state.clipboard
-        when {
-            selection.isNotEmpty() -> BlackBar {
-                BarCell(stringResource(R.string.act_copy), Icons.Outlined.CopyAll) {
-                    vm.setRemoteClipboard(RemoteClip(conn, path, selected), cut = false)
-                    toast = ctx.getString(R.string.net_clip_hint, items(selected.size)); selection = emptySet()
-                }
-                BarCell(stringResource(R.string.act_cut), Icons.Outlined.ContentCut) {
-                    vm.setRemoteClipboard(RemoteClip(conn, path, selected), cut = true)
-                    toast = ctx.getString(R.string.net_clip_hint, items(selected.size)); selection = emptySet()
-                }
-                BarCell(stringResource(R.string.net_download), Icons.Outlined.Download, enabled = busy == null) { dialog = NetDialog.DownloadTo(selected) }
-                BarCell(stringResource(R.string.act_share), Icons.Outlined.Share, enabled = busy == null && selected.any { !it.isDir }) {
-                    val files = selected.filter { !it.isDir }
-                    op(R.string.net_busy_downloading) { p ->
-                        val local = Remote.use(ctx, conn) { fs -> files.map { Remote.cached(ctx, fs, conn.id, it, p) } }
-                        withContext(Dispatchers.Main) { activity.share(local) }
-                        null
-                    }
-                }
-                BarCell(stringResource(R.string.rename), Icons.Outlined.DriveFileRenameOutline, enabled = busy == null && selected.size == 1) {
-                    dialog = NetDialog.Rename(selected.first())
-                }
-                BarCell(stringResource(R.string.delete), Icons.Outlined.Delete, color = scheme.primary, enabled = busy == null) {
-                    dialog = NetDialog.Delete(selected)
-                }
-            }
-            clip != null && error == null -> Row(
-                Modifier.fillMaxWidth().background(scheme.onBackground).navigationBarsPadding().padding(start = 20.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    stringResource(if (clip.cut) R.string.clip_move_here else R.string.clip_copy_here, itemsText(clip.count)),
-                    Modifier.weight(1f), color = scheme.background,
-                    style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                )
-                TextAction(stringResource(R.string.cancel), color = scheme.background, modifier = Modifier.padding(horizontal = 12.dp), onClick = vm::clearClipboard)
-                BlockButton(stringResource(R.string.paste), accent = true, enabled = busy == null && !loading) { paste() }
-            }
-            else -> Box(Modifier.navigationBarsPadding())
-        }
-    }
-
-    when (val d = dialog) {
-        NetDialog.NewFolder -> NameDialog(stringResource(R.string.menu_new_folder), "", stringResource(R.string.create), { dialog = null }) { name ->
-            dialog = null
-            val here = path
-            op(null) { Remote.use(ctx, conn) { it.mkdir(Remote.join(here, name.trim())) }; null }
-        }
-        is NetDialog.Rename -> NameDialog(stringResource(R.string.rename), d.entry.name, stringResource(R.string.rename), { dialog = null }) { name ->
-            dialog = null
-            op(null) { Remote.use(ctx, conn) { it.rename(d.entry.path, Remote.join(Remote.parent(d.entry.path), name.trim())) }; null }
-        }
-        is NetDialog.Delete -> SwissDialog(
-            stringResource(R.string.net_delete_title, items(d.entries.size)), { dialog = null },
-            stringResource(R.string.delete) to {
-                dialog = null
-                op(R.string.busy_deleting) {
-                    Remote.use(ctx, conn) { fs -> d.entries.forEach { e -> Remote.deleteTree(fs, e) } }
-                    ctx.getString(R.string.msg_deleted, items(d.entries.size))
-                }
-            },
-            destructive = true,
-        ) { Text(stringResource(R.string.net_delete_body)) }
-        is NetDialog.DownloadTo -> FolderPickerDialog(
-            stringResource(R.string.net_download_to), vm.state.value.dir, vm.rootDirs(), stringResource(R.string.net_download),
-            onDismiss = { dialog = null },
-        ) { dest ->
-            dialog = null
-            op(R.string.net_busy_downloading) { p ->
-                val made = Remote.use(ctx, conn) { fs -> d.entries.map { Remote.download(fs, it, dest, p) } }
-                FileOps.scan(ctx, made)
-                ctx.getString(R.string.net_msg_downloaded, items(made.size), dest.name)
-            }
-        }
-        null -> Unit
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun RemoteRow(item: FileItem, selected: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    val fg = if (selected) scheme.background else scheme.onBackground
-    val sub = if (selected) scheme.background.copy(alpha = 0.7f) else scheme.onSurfaceVariant
-    Column(Modifier.fillMaxWidth().background(if (selected) scheme.onBackground else scheme.background).combinedClickable(onClick = onClick, onLongClick = onLongClick)) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 9.dp).alpha(if (item.hidden) 0.55f else 1f),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            val box = 36.dp * LocalIconScale.current
-            if (selected) Box(Modifier.size(box), contentAlignment = Alignment.Center) {
-                Icon(Icons.Filled.Check, null, Modifier.size(20.dp), tint = scheme.primary)
-            } else FileMarker(item, box, thumbnails = false)
-            Box(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    item.name, color = fg, maxLines = 1, overflow = TextOverflow.MiddleEllipsis, style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = if (item.isDir) FontWeight.Bold else FontWeight.Normal,
-                )
-                val date = if (item.lastModified > 0) listDate(item.lastModified) else ""
-                if (date.isNotEmpty()) Text(date, style = MaterialTheme.typography.bodySmall, color = sub, maxLines = 1)
-            }
-            if (!item.isDir) {
-                Box(Modifier.width(12.dp))
-                Text(formatSize(item.size), color = fg, maxLines = 1, style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"))
-            }
-        }
-        if (!selected) Hairline(Modifier.padding(start = 20.dp))
-    }
-}
-
-@Composable
-private fun NetMenuItem(text: String, onClick: () -> Unit) =
-    DropdownMenuItem(text = { Text(text, style = MaterialTheme.typography.bodyLarge) }, onClick = onClick)
-
-/** Names compared the way people read them: "file 2" before "file 10". */
-private fun naturalCompare(a: String, b: String): Int {
-    var i = 0; var j = 0
-    while (i < a.length && j < b.length) {
-        val ca = a[i]; val cb = b[j]
-        if (ca.isDigit() && cb.isDigit()) {
-            val si = i; val sj = j
-            while (i < a.length && a[i].isDigit()) i++
-            while (j < b.length && b[j].isDigit()) j++
-            val na = a.substring(si, i).trimStart('0'); val nb = b.substring(sj, j).trimStart('0')
-            if (na.length != nb.length) return na.length - nb.length
-            val c = na.compareTo(nb)
-            if (c != 0) return c
-        } else {
-            val c = ca.lowercaseChar().compareTo(cb.lowercaseChar())
-            if (c != 0) return c
-            i++; j++
-        }
-    }
-    return (a.length - i) - (b.length - j)
-}
-
 // ---------------------------------------------------------------------------------------------------------------
 // Saved connections: rows for Home / side menu / Settings, and the editor.
 
 /** Network locations listed under the phone's own storage on Home. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun NetStorageRows(editing: Boolean, onEnterEdit: () -> Unit) {
+fun NetStorageRows(editing: Boolean, onEnterEdit: () -> Boolean) {
     val ctx = LocalContext.current
-    val conns by remember { NetStore.get(ctx) }.conns.collectAsStateWithLifecycle()
+    val store = remember { NetStore.get(ctx) }
+    val conns by store.conns.collectAsStateWithLifecycle()
     val actions = LocalNetActions.current
-    conns.forEach { c ->
+    val space by NetSpace.space.collectAsStateWithLifecycle()
+    LaunchedEffect(conns) { NetSpace.refresh(ctx, conns) }
+    if (conns.isNotEmpty()) {
         Hairline()
-        Row(
-            Modifier.fillMaxWidth().combinedClickable(onClick = { if (!editing) actions.open(c.id) }, onLongClick = onEnterEdit)
-                .padding(horizontal = 20.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Outlined.Dns, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onBackground)
-            HSpace(12.dp)
-            Column(Modifier.weight(1f)) {
-                Text(c.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Caption(c.proto.label + " · " + c.host)
+        // In Home's edit mode, hold and drag a volume to change the order (also used by the side menu and Settings).
+        ReorderGrid(
+            conns, key = { it.id }, editing = editing, onEnterEdit = onEnterEdit,
+            onMove = { order -> store.move(order.map { it.id }) },
+            onClick = { c -> if (!editing) actions.open(c.id) },
+            columns = 1, rowHeight = if (space.isEmpty()) homeRowHeight() else homeRowHeight() + Space.l + Space.xs,
+        ) { c ->
+            val sp = space[c.id]
+            Row(Modifier.fillMaxWidth().padding(horizontal = Space.edge), verticalAlignment = Alignment.CenterVertically) {
+                GlyphIcon(Icons.Outlined.Dns, Icons.Filled.Dns, MaterialTheme.colorScheme.onBackground, homeIconSize())
+                HSpace(Space.iconGap)
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(c.title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (sp != null) Caption(stringResource(R.string.storage_free, formatSize(sp.free)))
+                    }
+                    Caption(
+                        c.proto.label + " · " + c.host + if (sp != null) " · " + stringResource(R.string.storage_used, formatSize(sp.total - sp.free), formatSize(sp.total)) else "",
+                    )
+                    if (sp != null) {
+                        Gap(Space.s)
+                        val used = (1f - sp.free.toFloat() / sp.total).coerceIn(0f, 1f)
+                        Box(Modifier.fillMaxWidth().height(4.dp).background(MaterialTheme.colorScheme.outlineVariant)) {
+                            Box(Modifier.fillMaxWidth(used).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
+                        }
+                    }
+                }
+                if (!editing && sp == null) Text("→", style = MaterialTheme.typography.titleLarge)
             }
-            Text("→", style = MaterialTheme.typography.titleLarge)
         }
     }
     Hairline()
     Row(
-        Modifier.fillMaxWidth().combinedClickable(onClick = { if (!editing) actions.add() }, onLongClick = onEnterEdit)
-            .heightIn(min = 48.dp).padding(horizontal = 20.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().combinedClickable(onClick = { if (!editing) actions.add() }, onLongClick = { onEnterEdit() })
+            .heightIn(min = 48.dp).padding(horizontal = Space.edge, vertical = Space.m),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("+", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
-        HSpace(12.dp)
+        Box(Modifier.size(homeIconSize()), contentAlignment = Alignment.Center) {
+            Text("+", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+        }
+        HSpace(Space.iconGap)
         Caption(stringResource(R.string.net_add), color = MaterialTheme.colorScheme.primary)
     }
 }
@@ -552,22 +184,26 @@ fun NetConnDialog(id: String?, onDismiss: () -> Unit, onSaved: (String) -> Unit,
     var confirmRemove by remember { mutableStateOf(false) }
     LaunchedEffect(confirmRemove) { if (confirmRemove) { delay(3000); confirmRemove = false } }
 
-    val hostOk = host.isNotBlank() && !host.contains('/') && !host.contains(' ')
+    // People paste whole addresses: \\nas\share, smb://nas/share, nas/share. Split off the host; the rest is the share/path.
+    val hostClean = host.trim().replace('\\', '/').replace(Regex("^[a-zA-Z]+://"), "").trimStart('/')
+    val hostOnly = hostClean.substringBefore('/').trimEnd(':')
+    val pathFromHost = hostClean.substringAfter('/', "").trim('/')
+    val hostOk = hostOnly.isNotBlank() && !hostOnly.contains(' ')
     val portOk = port.isEmpty() || port.toIntOrNull()?.let { it in 1..65535 } == true
-    val pathOk = proto != NetProto.SMB || path.trim('/', ' ').isNotEmpty()
+    val pathOk = proto != NetProto.SMB || path.trim('/', ' ').isNotEmpty() || pathFromHost.isNotEmpty()
     val valid = hostOk && portOk && pathOk
 
     fun save() {
         if (!valid) return
-        val cleanHost = host.trim().removePrefix("smb://").removePrefix("sftp://").removePrefix("https://").removePrefix("http://").trimEnd('/')
         var c = start.copy(
-            name = name.trim(), proto = proto, host = cleanHost, port = port.toIntOrNull() ?: 0,
-            path = path.trim(), user = user.trim(), domain = domain.trim(), secure = secure,
+            name = name.trim(), proto = proto, host = hostOnly, port = port.toIntOrNull() ?: 0,
+            path = path.trim().ifEmpty { pathFromHost }, user = user.trim(), domain = domain.trim(), secure = secure,
         )
         // A different server must prove itself again.
         if (old != null && (old.host != c.host || old.portOrDefault != c.portOrDefault || old.proto != c.proto)) c = c.copy(hostKey = "")
         store.put(c, if (old != null && password.isEmpty()) null else password)
         Remote.disconnect(c.id)
+        NetSpace.forget(ctx, c.id)
         onSaved(c.id)
     }
 
@@ -612,7 +248,7 @@ fun NetConnDialog(id: String?, onDismiss: () -> Unit, onSaved: (String) -> Unit,
                     color = MaterialTheme.colorScheme.primary,
                 ) {
                     if (!confirmRemove) confirmRemove = true
-                    else { Remote.disconnect(old.id); store.remove(old.id); onDeleted() }
+                    else { Remote.disconnect(old.id); NetSpace.forget(ctx, old.id); store.remove(old.id); onDeleted() }
                 }
             }
         }
@@ -638,4 +274,16 @@ private fun NetField(
         keyboardOptions = KeyboardOptions(keyboardType = keyboard, autoCorrectEnabled = false),
         modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
     )
+}
+
+/** The name shown for a favorite folder: a network location's top folder is called by its connection's name. */
+@Composable
+fun placeName(p: String): String {
+    val f = java.io.File(p)
+    if (NetPath.isNet(f) && NetPath.path(f) == "/") {
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        val conns by remember { NetStore.get(ctx) }.conns.collectAsStateWithLifecycle()
+        return conns.firstOrNull { it.id == NetPath.connId(f) }?.title ?: f.name
+    }
+    return f.name.ifEmpty { "/" }
 }

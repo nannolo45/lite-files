@@ -146,6 +146,12 @@ import dev.litefiles.data.Settings
 import dev.litefiles.data.SortRule
 import kotlinx.coroutines.launch
 import java.io.File
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import dev.litefiles.data.net.NetPath
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.runtime.produceState
@@ -177,7 +183,12 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
     LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
 
     val root = vm.currentRoot()
-    val rootLabel = state.roots.firstOrNull { it.dir == root }?.label
+    // A network folder (see NetPath): its connection, if that's where we are.
+    val net = NetPath.isNet(state.dir)
+    val netConn = if (net) vm.netConn() else null
+    val netActions = LocalNetActions.current
+    val upload = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> if (uris.isNotEmpty()) vm.uploadUris(uris) }
+    val rootLabel = netConn?.title ?: state.roots.firstOrNull { it.dir == root }?.label
     val atTop = root != null && state.dir.absolutePath == root.absolutePath
     val selecting = state.selection.isNotEmpty()
     val inVirtual = state.virtual != null
@@ -341,10 +352,22 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
     // ---- selection actions ----
     val selFiles = remember(state.selection) { state.selection.map { File(it) } }
     val single = selFiles.singleOrNull()
-    val allDirs = selFiles.isNotEmpty() && selFiles.all { it.isDirectory }
+    val selNet = selFiles.any { NetPath.isNet(it) }
+    fun isDir(f: File) = if (NetPath.isNet(f)) vm.netIsDir(f.path) else f.isDirectory
+    val allDirs = selFiles.isNotEmpty() && selFiles.all { isDir(it) }
     val allFavorite = allDirs && selFiles.all { it.absolutePath in settings.bookmarks }
     val (selBar, selMenu) = settings.selActions.barAndMenu()
-    fun available(a: SelAction): Boolean = selFiles.isNotEmpty() && when (a) {
+    fun available(a: SelAction): Boolean = selFiles.isNotEmpty() && if (selNet) when (a) {
+        // Network items: what works without a local copy, plus share/open with (downloaded first).
+        SelAction.SHARE -> state.items.plus(state.searchResults.orEmpty()).filter { it.path in state.selection }.none { it.isDir }
+        SelAction.RENAME -> single != null
+        SelAction.OPEN_WITH -> single != null && state.items.plus(state.searchResults.orEmpty()).firstOrNull { it.path == single.path }?.isDir == false
+        SelAction.LOCATE -> single != null && state.searchResults != null
+        SelAction.FAVORITE -> allDirs
+        SelAction.COLOR -> single != null && isDir(single)
+        SelAction.COPY_TO, SelAction.MOVE_TO, SelAction.DELETE, SelAction.CUT, SelAction.COPY, SelAction.ZIP -> true
+        else -> false
+    } else when (a) {
         SelAction.FAVORITE -> allDirs
         SelAction.SHARE -> selFiles.none { it.isDirectory }
         SelAction.RENAME -> single != null
@@ -361,13 +384,16 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
             SelAction.COPY_TO -> dialog = DialogState.Transfer(files, move = false)
             SelAction.MOVE_TO -> dialog = DialogState.Transfer(files, move = true)
             SelAction.FAVORITE -> { vm.setFavorites(files, add = !files.all { it.absolutePath in settings.bookmarks }); vm.clearSelection() }
-            SelAction.SHARE -> activity.share(files)
+            SelAction.SHARE -> if (files.any { NetPath.isNet(it) }) vm.fetchNet(files) { activity.share(it) } else activity.share(files)
             SelAction.DELETE -> if (settings.confirmDelete) dialog = DialogState.Delete(files) else vm.delete(files)
             SelAction.ZIP -> dialog = DialogState.Zip(files)
             SelAction.CUT -> vm.copySelection(cut = true)
             SelAction.COPY -> vm.copySelection(cut = false)
             SelAction.RENAME -> files.singleOrNull()?.let { dialog = DialogState.Rename(it) }
-            SelAction.OPEN_WITH -> files.singleOrNull()?.let { activity.openFile(it, chooser = true) }
+            SelAction.OPEN_WITH -> files.singleOrNull()?.let { f ->
+                if (NetPath.isNet(f)) vm.fetchNet(listOf(f)) { l -> l.firstOrNull()?.let { activity.openFile(it, chooser = true) } }
+                else activity.openFile(f, chooser = true)
+            }
             SelAction.COLOR -> files.singleOrNull()?.let { dialog = DialogState.FolderColor(it) }
             SelAction.PROPERTIES -> dialog = DialogState.Properties(files)
             SelAction.LOCATE -> files.singleOrNull()?.let { vm.reveal(it) }
@@ -400,6 +426,11 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
         when {
             live.selection.isNotEmpty() || live.virtual == Virtual.TrashBin -> vm.toggleSelect(item)
             item.isDir -> vm.open(item.file)
+            NetPath.isNet(item.file) && !vm.pickMode && FileOps.isZipName(item.name) -> dialog = DialogState.Archive(item.file)
+            NetPath.isNet(item.file) -> vm.fetchNet(listOf(item.file)) { l ->
+                l.firstOrNull()?.let { if (vm.pickFolderMode) Unit else if (vm.pickMode) activity.deliverPick(it) else activity.openFile(it) }
+            }
+            vm.pickFolderMode -> Unit
             vm.pickMode -> activity.deliverPick(item.file)
             FileOps.isZip(item.file) -> dialog = DialogState.Archive(item.file)
             else -> activity.openFile(item.file)
@@ -445,15 +476,20 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                             menuItems = if (isTrash) emptyList() else selMenu.filter { available(it) }.map { a -> a.menuLabel(allFavorite) to { perform(a) } },
                             onClose = vm::clearSelection,
                             onSelectAll = vm::selectAll,
+                            netSize = vm::netSize,
                         )
                         mode == 2 -> SearchHeader(state.query, state.dir.name.ifEmpty { "/" }, vm::setQuery) { vm.setSearchActive(false) }
                         else -> MainHeader(
                             home = state.home,
                             title = if (state.home) stringResource(R.string.home_title) else title,
                             pickMode = vm.pickMode,
+                            pickFolder = vm.pickFolderMode,
                             browsing = browsing,
                             settings = settings,
                             bookmarked = state.dir.absolutePath in settings.bookmarks,
+                            network = net,
+                            onUpload = { upload.launch(arrayOf("*/*")) },
+                            onEditConnection = { netConn?.let { netActions.edit(it.id) } },
                             onMenu = { scope.launch { drawerState.open() } },
                             onSettings = { onOpenSettings(emptySet()) },
                             onSearch = ::startSearch,
@@ -480,7 +516,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                         onGrid = { g -> vm.updateSettings { it.copy(gridView = g) } },
                     )
                     if (isTrash && !selecting) Row(
-                        Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp),
+                        Modifier.fillMaxWidth().padding(start = Space.edge, end = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
@@ -496,7 +532,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                     if (busy != null || state.searching || state.refreshing || (state.loading && state.items.isEmpty() && browsing)) {
                         LinearProgressIndicator(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.primary, trackColor = Color.Transparent)
                         if (busy != null) Text(
-                            busy, Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                            busy, Modifier.padding(horizontal = Space.edge, vertical = 4.dp),
                             style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                     }
@@ -527,7 +563,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                         AnimatedVisibility(browsing && clip != null, enter = if (motion) expandVertically(tween(ms)) + fadeIn(tween(ms)) else EnterTransition.None, exit = if (motion) shrinkVertically(tween(ms)) + fadeOut(tween(ms)) else ExitTransition.None) {
                             if (clip != null) {
                             Row(
-                                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.onBackground).padding(start = 20.dp),
+                                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.onBackground).padding(start = Space.edge),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
@@ -540,6 +576,23 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                             }
                         }
                             }
+                        // Folder picking: the open folder's name and "use this folder".
+                        if (vm.pickFolderMode) {
+                            // Network folders too: the asking app reads them in place through PlacesProvider.
+                            val usable = browsing && !state.searchActive && (if (net) state.netError == null && NetPath.connId(state.dir) != null else state.dir.isDirectory)
+                            Row(
+                                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.onBackground).navigationBarsPadding().padding(start = Space.edge),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    if (usable) title else stringResource(R.string.pick_folder_open_one),
+                                    Modifier.weight(1f), color = MaterialTheme.colorScheme.background,
+                                    style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                )
+                                TextAction(stringResource(R.string.cancel), color = MaterialTheme.colorScheme.background, modifier = Modifier.padding(horizontal = 12.dp)) { activity.finish() }
+                                BlockButton(stringResource(R.string.pick_folder_use), accent = true, enabled = usable) { activity.deliverFolder(state.dir) }
+                            }
+                        }
                         if (!vm.pickMode) BlackBar {
                             BarCell(stringResource(R.string.nav_home), Icons.Outlined.Home, selected = state.home, onClick = vm::goHome)
                             // Browse shows the open folder's name; swipe it to walk up and back down the tree.
@@ -594,19 +647,37 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                         onCleanup = onOpenCleanup,
                     )
                     inVirtual && state.virtualItems == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                    net && state.netError != null && !state.searchActive -> Column(Modifier.fillMaxWidth().padding(Space.edge)) {
+                        Column(Modifier.fillMaxWidth().border(2.dp, MaterialTheme.colorScheme.onBackground).padding(Space.l)) {
+                            Caption(stringResource(R.string.net_cant_connect), color = MaterialTheme.colorScheme.primary)
+                            Text(state.netError ?: "", Modifier.padding(top = Space.s), style = MaterialTheme.typography.titleMedium)
+                            Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                BlockButton(stringResource(R.string.net_retry), accent = true) { vm.refresh() }
+                                LineButton(stringResource(R.string.net_edit)) { netConn?.let { netActions.edit(it.id) } }
+                            }
+                        }
+                    }
                     items.isEmpty() && !state.loading && !state.searching -> Text(
                         when {
                             state.searchActive && state.query.isBlank() -> stringResource(R.string.search_hint, state.dir.name.ifEmpty { "/" })
                             state.searchActive -> stringResource(R.string.no_matches)
                             isTrash -> stringResource(R.string.trash_empty)
                             inVirtual -> stringResource(R.string.nothing_here)
-                            !state.dir.canRead() -> stringResource(R.string.cant_open_folder)
+                            !net && !state.dir.canRead() -> stringResource(R.string.cant_open_folder)
                             else -> stringResource(R.string.empty_folder)
                         },
-                        Modifier.padding(20.dp),
+                        Modifier.padding(Space.edge),
                         style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    // Network folders: no counted folder contents (that would mean listing every subfolder);
+                    // thumbnails come from the server, cached on the phone.
+                    net -> CompositionLocalProvider(LocalFolderInfo provides false, LocalThumbSource provides vm.netThumbs) {
+                        FileList(vm, state, items, settings, sortChain, ::onItemClick) { item, a ->
+                            val sel = a.sel
+                            if (sel == null) { if (item.path !in vm.state.value.selection) vm.toggleSelect(item) } else perform(sel, listOf(item.file))
+                        }
+                    }
                     else -> FileList(vm, state, items, settings, sortChain, ::onItemClick) { item, a ->
                         val sel = a.sel
                         if (sel == null) { if (item.path !in vm.state.value.selection) vm.toggleSelect(item) } else perform(sel, listOf(item.file))
@@ -621,7 +692,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
         DialogState.NewFolder -> NameDialog(stringResource(R.string.menu_new_folder), "", stringResource(R.string.create), { dialog = null }) { vm.mkdir(it); dialog = null }
         DialogState.NewFile -> NameDialog(stringResource(R.string.menu_new_file), "", stringResource(R.string.create), { dialog = null }) { vm.newFile(it); dialog = null }
         is DialogState.Rename -> NameDialog(stringResource(R.string.rename), d.file.name, stringResource(R.string.rename), { dialog = null }) { vm.rename(d.file, it); dialog = null }
-        is DialogState.Delete -> DeleteDialog(d.files, toTrash = settings.trashEnabled && !isTrash, { dialog = null }) { vm.delete(d.files); dialog = null }
+        is DialogState.Delete -> DeleteDialog(d.files, toTrash = settings.trashEnabled && !isTrash && d.files.none { NetPath.isNet(it) }, { dialog = null }) { vm.delete(d.files); dialog = null }
         DialogState.EmptyTrash -> DeleteDialog(state.virtualItems.orEmpty().map { it.file }, toTrash = false, { dialog = null }, title = stringResource(R.string.empty_trash_q)) {
             vm.emptyTrash(); dialog = null
         }
@@ -635,14 +706,14 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         KindIcon(FileKind.FOLDER, settings.folderColors[p]?.let { Color(it) } ?: MaterialTheme.colorScheme.onBackground, 32.dp)
-                        HSpace(12.dp)
-                        Text(File(p).name.ifEmpty { "/" }, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        HSpace(Space.iconGap)
+                        Text(placeName(p), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Hairline()
                 }
             }
         }
-        is DialogState.FolderColor -> FolderColorDialog(d.dir.name.ifEmpty { "/" }, settings.folderColors[d.dir.absolutePath], { dialog = null }) {
+        is DialogState.FolderColor -> FolderColorDialog(placeName(d.dir.path), settings.folderColors[d.dir.absolutePath], { dialog = null }) {
             vm.setFolderColor(d.dir, it)
             vm.clearSelection()
             dialog = null
@@ -659,7 +730,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
         )
         is DialogState.Transfer -> FolderPickerDialog(
             title = stringResource(if (d.move) R.string.move_n_to else R.string.copy_n_to, itemsText(d.files.size)),
-            start = state.dir,
+            start = if (net) android.os.Environment.getExternalStorageDirectory() else state.dir,
             roots = state.roots.map { it.dir },
             confirmLabel = stringResource(if (d.move) R.string.move_here else R.string.copy_here),
             onDismiss = { dialog = null },
@@ -667,11 +738,16 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
         is DialogState.Archive -> ArchiveDialog(
             d.file, { dialog = null },
             onExtract = { own -> vm.extract(d.file, own); dialog = null },
-            onOpenWith = { activity.openFile(d.file, chooser = true); dialog = null },
+            onOpenWith = {
+                if (NetPath.isNet(d.file)) vm.fetchNet(listOf(d.file)) { l -> l.firstOrNull()?.let { activity.openFile(it, chooser = true) } }
+                else activity.openFile(d.file, chooser = true)
+                dialog = null
+            },
+            size = if (NetPath.isNet(d.file)) vm.netSize(d.file.path) ?: 0L else d.file.length(),
         )
         is DialogState.Zip -> NameDialog(
             stringResource(R.string.dlg_compress),
-            (d.files.singleOrNull()?.nameWithoutExtension ?: state.dir.name.ifEmpty { "Archive" }) + ".zip",
+            (d.files.singleOrNull()?.nameWithoutExtension ?: (if (net && atTop) rootLabel else null) ?: state.dir.name.ifEmpty { "Archive" }) + ".zip",
             stringResource(R.string.create), { dialog = null }, allowUnchanged = true,
         ) { vm.zip(d.files, it); dialog = null }
     }
@@ -876,9 +952,13 @@ private fun MainHeader(
     home: Boolean,
     title: String,
     pickMode: Boolean,
+    pickFolder: Boolean = false,
     browsing: Boolean,
     settings: Settings,
     bookmarked: Boolean,
+    network: Boolean = false,
+    onUpload: () -> Unit = {},
+    onEditConnection: () -> Unit = {},
     onMenu: () -> Unit,
     onSettings: () -> Unit,
     onSearch: () -> Unit,
@@ -902,17 +982,20 @@ private fun MainHeader(
                 TopItem.SETTINGS ->
                     if (pickMode) SquareIcon(Icons.Filled.Search, stringResource(R.string.search), onClick = onSearch)
                     else SquareIcon(Icons.Outlined.Settings, stringResource(R.string.nav_settings), onClick = onSettings)
-                TopItem.NEW -> if (browsing && !pickMode) Box {
+                TopItem.NEW -> if (browsing && (!pickMode || pickFolder)) Box {
                     SquareIcon(Icons.Filled.Add, stringResource(R.string.new_item)) { newMenu = true }
                     DropdownMenu(expanded = newMenu, onDismissRequest = { newMenu = false }, shape = RectangleShape) {
                         MenuText(stringResource(R.string.menu_new_folder)) { newMenu = false; onNewFolder() }
                         MenuText(stringResource(R.string.menu_new_file)) { newMenu = false; onNewFile() }
+                        if (network) MenuText(stringResource(R.string.net_upload)) { newMenu = false; onUpload() }
                     }
                 }
                 TopItem.MORE -> if (browsing) Box {
                     SquareIcon(Icons.Filled.MoreVert, stringResource(R.string.more)) { menu = true }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = RectangleShape) {
                         MenuText(stringResource(if (settings.showHidden) R.string.menu_hide_hidden else R.string.menu_show_hidden)) { menu = false; onToggleHidden() }
+                        if (network) MenuText(stringResource(R.string.net_upload)) { menu = false; onUpload() }
+                        if (network) MenuText(stringResource(R.string.net_edit)) { menu = false; onEditConnection() }
                         MenuText(stringResource(if (bookmarked) R.string.menu_unbookmark else R.string.menu_bookmark)) { menu = false; onBookmark() }
                         MenuText(stringResource(R.string.menu_color)) { menu = false; onColor() }
                         MenuText(stringResource(R.string.menu_refresh)) { menu = false; onRefresh() }
@@ -924,11 +1007,11 @@ private fun MainHeader(
     breadcrumbs()
     Text(
         title,
-        Modifier.padding(start = 20.dp, end = 20.dp, bottom = if (home) 16.dp else 4.dp),
+        Modifier.padding(start = Space.edge, end = Space.edge, bottom = if (home) 16.dp else 4.dp),
         style = if (title.length > 16) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.displaySmall,
         maxLines = 2, overflow = TextOverflow.Ellipsis,
     )
-    if (pickMode) Caption(stringResource(R.string.choose_file), Modifier.padding(start = 20.dp, bottom = 4.dp), color = MaterialTheme.colorScheme.primary)
+    if (pickMode) Caption(stringResource(if (pickFolder) R.string.choose_folder else R.string.choose_file), Modifier.padding(start = Space.edge, bottom = 4.dp), color = MaterialTheme.colorScheme.primary)
     if (home) Rule()
 }
 
@@ -944,6 +1027,7 @@ private fun SelectionHeader(
     menuItems: List<Pair<String, () -> Unit>>,
     onClose: () -> Unit,
     onSelectAll: () -> Unit,
+    netSize: (String) -> Long? = { null },
 ) {
     var menu by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -964,12 +1048,13 @@ private fun SelectionHeader(
             var bytes = 0L
             for (p in selection) {
                 val f = File(p)
-                bytes += if (f.isDirectory) dev.litefiles.data.FolderStats.get(f).bytes else f.length()
+                bytes += if (NetPath.isNet(f)) netSize(p) ?: 0L
+                else if (f.isDirectory) dev.litefiles.data.FolderStats.get(f).bytes else f.length()
             }
             bytes
         }
     }
-    Row(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp), verticalAlignment = Alignment.Bottom) {
+    Row(Modifier.padding(start = Space.edge, end = Space.edge, bottom = 8.dp), verticalAlignment = Alignment.Bottom) {
         Text(
             stringResource(R.string.selected_count, count), Modifier.alignByBaseline(),
             style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.primary, maxLines = 1,
@@ -984,7 +1069,7 @@ private fun SelectionHeader(
 }
 
 @Composable
-private fun SearchHeader(query: String, folder: String, onQuery: (String) -> Unit, onClose: () -> Unit) {
+internal fun SearchHeader(query: String, folder: String, onQuery: (String) -> Unit, onClose: () -> Unit) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -992,7 +1077,7 @@ private fun SearchHeader(query: String, folder: String, onQuery: (String) -> Uni
         Spacer(Modifier.weight(1f))
         if (query.isNotEmpty()) SquareIcon(Icons.Filled.Close, stringResource(R.string.close)) { onQuery("") }
     }
-    Box(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp)) {
+    Box(Modifier.padding(start = Space.edge, end = Space.edge, bottom = 12.dp)) {
         if (query.isEmpty()) Text(
             stringResource(R.string.search_hint, folder), style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -1017,7 +1102,7 @@ internal fun SortViewRow(
     onGrid: (Boolean) -> Unit,
     relevance: Boolean = false,
 ) {
-    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 10.dp)) {
+    Row(Modifier.fillMaxWidth().padding(start = Space.edge, end = Space.edge, top = Space.m)) {
         Column(Modifier.weight(1f).clickable(onClick = onSort)) {
             Caption(stringResource(R.string.label_sort) + if (folderOnly) " · " + stringResource(R.string.this_folder) else "")
             Row(Modifier.heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1036,7 +1121,7 @@ internal fun SortViewRow(
         Column(Modifier.weight(1f)) {
             Caption(stringResource(R.string.label_view) + " · " + itemsText(count))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TextAction(stringResource(R.string.view_list), selected = !grid, modifier = Modifier.padding(end = 14.dp)) { onGrid(false) }
+                TextAction(stringResource(R.string.view_list), selected = !grid, modifier = Modifier.padding(end = Space.l)) { onGrid(false) }
                 TextAction(stringResource(R.string.view_grid), selected = grid) { onGrid(true) }
             }
         }
@@ -1059,11 +1144,11 @@ private fun Breadcrumbs(dir: File, root: File?, rootLabel: String?, onOpen: (Fil
     if (crumbs.isEmpty()) return
     val listState = rememberLazyListState()
     LaunchedEffect(crumbs) { listState.scrollToItem((crumbs.size - 1).coerceAtLeast(0)) }
-    LazyRow(Modifier.fillMaxWidth(), listState, contentPadding = PaddingValues(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+    LazyRow(Modifier.fillMaxWidth(), listState, contentPadding = PaddingValues(horizontal = Space.edge - Space.xxs), verticalAlignment = Alignment.CenterVertically) {
         itemsIndexed(crumbs) { _, (label, file) ->
             Text(
                 "$label /",
-                Modifier.clickable { onOpen(file) }.padding(horizontal = 2.dp, vertical = 6.dp),
+                Modifier.clickable { onOpen(file) }.padding(horizontal = 2.dp, vertical = Space.s),
                 style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -1091,9 +1176,9 @@ private fun DrawerContent(
     ).filter { it.second.isDirectory }
     ModalDrawerSheet(drawerShape = RectangleShape, drawerContainerColor = MaterialTheme.colorScheme.background) {
         Column(Modifier.statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState())) {
-            Text(stringResource(R.string.app_name), Modifier.padding(20.dp), style = MaterialTheme.typography.headlineMedium)
+            Text(stringResource(R.string.app_name), Modifier.padding(Space.edge), style = MaterialTheme.typography.headlineMedium)
             Rule()
-            Caption(stringResource(R.string.section_storage), Modifier.padding(start = 20.dp, top = 16.dp, bottom = 4.dp))
+            Caption(stringResource(R.string.section_storage), Modifier.padding(start = Space.edge, top = Space.section, bottom = Space.caption))
             state.roots.forEach { r ->
                 DrawerRow(
                     r.label, if (r.total > 0) stringResource(R.string.storage_free, formatSize(r.free)) else null, state.dir == r.dir,
@@ -1106,15 +1191,15 @@ private fun DrawerContent(
                 DrawerRow(c.title, c.proto.label + " · " + c.host, false, icon = Icons.Outlined.Dns to Icons.Filled.Dns) { onClose(); netActions.open(c.id) }
             }
             DrawerRow(stringResource(R.string.net_add), null, false, icon = Icons.Outlined.Add to Icons.Filled.Add) { onClose(); netActions.add() }
-            Caption(stringResource(R.string.section_places), Modifier.padding(start = 20.dp, top = 16.dp, bottom = 4.dp))
+            Caption(stringResource(R.string.section_places), Modifier.padding(start = Space.edge, top = Space.section, bottom = Space.caption))
             quick.forEach { (label, dir, icon) -> DrawerRow(stringResource(label), null, state.dir == dir && state.virtual == null, icon = icon) { onOpen(dir) } }
             if (settings.bookmarks.isNotEmpty()) {
-                Caption(stringResource(R.string.section_bookmarks), Modifier.padding(start = 20.dp, top = 16.dp, bottom = 4.dp))
+                Caption(stringResource(R.string.section_bookmarks), Modifier.padding(start = Space.edge, top = Space.section, bottom = Space.caption))
                 settings.bookmarks.forEach { p ->
                     val dir = File(p)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.weight(1f)) {
-                            DrawerRow(dir.name.ifEmpty { "/" }, null, state.dir == dir, folderColor = settings.folderColors[p]?.let { Color(it) } ?: MaterialTheme.colorScheme.onBackground) { onOpen(dir) }
+                            DrawerRow(placeName(p), null, state.dir == dir, folderColor = settings.folderColors[p]?.let { Color(it) } ?: MaterialTheme.colorScheme.onBackground) { onOpen(dir) }
                         }
                         SquareIcon(Icons.Filled.Close, stringResource(R.string.menu_unbookmark), tint = MaterialTheme.colorScheme.onSurfaceVariant) { vm.toggleBookmark(dir) }
                     }
@@ -1138,7 +1223,7 @@ private fun DrawerRow(
     icon: Pair<ImageVector, ImageVector>? = null, onClick: () -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 48.dp).padding(horizontal = 20.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 48.dp).padding(horizontal = Space.edge, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Icons follow the icon style and size; with "Labels" bottom-bar buttons they fall back to a plain square.
@@ -1151,7 +1236,7 @@ private fun DrawerRow(
             icon != null -> GlyphIcon(icon.first, icon.second, tint, box)
             else -> KindIcon(FileKind.FOLDER, tint, box)
         }
-        HSpace(14.dp)
+        HSpace(Space.iconGap)
         Column {
             Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

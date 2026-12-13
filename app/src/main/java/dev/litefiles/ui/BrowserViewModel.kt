@@ -8,6 +8,8 @@ import dev.litefiles.R
 import dev.litefiles.data.Category
 import dev.litefiles.data.OpException
 import dev.litefiles.data.FileItem
+import dev.litefiles.data.FileKind
+import android.graphics.Bitmap
 import dev.litefiles.data.Library
 import dev.litefiles.data.FileOps
 import dev.litefiles.data.Settings
@@ -29,6 +31,11 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import dev.litefiles.data.net.NetConn
+import dev.litefiles.data.net.NetPath
+import dev.litefiles.data.net.NetStore
+import dev.litefiles.data.net.Remote
+import dev.litefiles.data.net.RemoteEntry
 
 /** Network items waiting to be pasted, with the connection they came from. */
 data class RemoteClip(val conn: dev.litefiles.data.net.NetConn, val dir: String, val entries: List<dev.litefiles.data.net.RemoteEntry>)
@@ -60,6 +67,8 @@ data class UiState(
     val refreshing: Boolean = false,
     /** A file to scroll to and flash briefly, after "Go to location". */
     val highlight: String? = null,
+    /** Why the open network folder couldn't be listed, if it couldn't. */
+    val netError: String? = null,
 )
 
 sealed interface Virtual {
@@ -82,6 +91,9 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     val scrollPositions = HashMap<String, Pair<Int, Int>>()
 
     var pickMode = false
+
+    /** Another app asked for a folder (PICK_FOLDER): folders open, files are shown but not picked. */
+    var pickFolderMode = false
 
     private var loadJob: Job? = null
     private var searchJob: Job? = null
@@ -205,13 +217,18 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     private var trail: File? = null
 
     fun open(dir: File) {
-        if (!dir.isDirectory) return
+        if (!dir.isDirectory && !NetPath.isNet(dir)) return
         val t = trail
         if (t == null || !(t.absolutePath == dir.absolutePath || t.absolutePath.startsWith(dir.absolutePath.trimEnd('/') + "/"))) trail = dir
+        // A network folder can take a moment to list: until it arrives, show what it held last time (or nothing),
+        // never the previous folder's items.
+        val net = NetPath.isNet(dir)
         _state.update {
             it.copy(
                 dir = dir, selection = emptySet(), searchActive = false, query = "", searchResults = null,
-                home = false, virtual = null, virtualItems = null,
+                home = false, virtual = null, virtualItems = null, netError = null,
+                items = if (net && it.dir != dir) synchronized(netLists) { netLists[dir.path] } ?: emptyList() else it.items,
+                loading = if (net && it.dir != dir) true else it.loading,
             )
         }
         refresh()
@@ -224,6 +241,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun watch(dir: File) {
         if (observedPath == dir.absolutePath) return
+        if (NetPath.isNet(dir)) { observer?.stopWatching(); observer = null; observedPath = null; return }
         observer?.stopWatching()
         observedPath = dir.absolutePath
         val mask = android.os.FileObserver.CREATE or android.os.FileObserver.DELETE or
@@ -285,6 +303,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         val dir = _state.value.dir
         watch(dir)
         loadJob?.cancel()
+        if (NetPath.isNet(dir)) { refreshNet(dir); return }
         loadJob = viewModelScope.launch {
             _state.update { it.copy(loading = true) }
             val items = withContext(Dispatchers.IO) { FileOps.list(dir, settings.value) }
@@ -298,6 +317,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Root of the storage volume that contains the current folder, if any. */
     fun currentRoot(): File? {
+        NetPath.connId(_state.value.dir)?.let { return NetPath.of(it, "/") }
         val dir = _state.value.dir.absolutePath
         return _state.value.roots.map { it.dir }
             .ifEmpty { listOf(Environment.getExternalStorageDirectory()) }
@@ -323,7 +343,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         val base = s.dir.absolutePath.trimEnd('/') + "/"
         if (!t.absolutePath.startsWith(base)) return null
         val next = t.absolutePath.removePrefix(base).substringBefore('/')
-        return File(s.dir, next).takeIf { next.isNotEmpty() && it.isDirectory }
+        return File(s.dir, next).takeIf { next.isNotEmpty() && (it.isDirectory || NetPath.isNet(it)) }
     }
 
     /** Go back down one level, toward the folder the walk up started from. */
@@ -383,6 +403,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Start (or reuse) the index for the folder being searched. Reused for two minutes, or until files change. */
     private fun ensureIndex(root: File) {
+        if (NetPath.isNet(root)) { ensureNetIndex(root); return }
         val hidden = settings.value.showHidden
         val cur = index
         if (cur != null && cur.root == root && cur.showHidden == hidden &&
@@ -400,9 +421,10 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Files changed: the next search rebuilds the index. */
-    private fun invalidateIndex() { indexJob?.cancel(); index = null }
+    private fun invalidateIndex() { indexJob?.cancel(); index = null; netIndexJob?.cancel(); netIndexRoot = null }
 
     private suspend fun runQuery() {
+        if (NetPath.isNet(_state.value.dir)) { runNetQuery(); return }
         val q = _state.value.query
         val idx = index ?: return
         if (q.isBlank()) return
@@ -429,6 +451,14 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- clipboard / operations ----
     fun copySelection(cut: Boolean) {
+        if (NetPath.isNet(_state.value.dir)) {
+            val conn = netConn() ?: return
+            val entries = _state.value.selection.mapNotNull { netEntries[it] }
+            if (entries.isEmpty()) return
+            _state.update { it.copy(clipboard = Clipboard(emptyList(), cut, RemoteClip(conn, NetPath.path(it.dir), entries)), selection = emptySet()) }
+            say(str(if (cut) R.string.msg_ready_move else R.string.msg_copied, items(entries.size)))
+            return
+        }
         val files = selectedFiles()
         if (files.isEmpty()) return
         _state.update { it.copy(clipboard = Clipboard(files, cut), selection = emptySet()) }
@@ -445,6 +475,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     fun paste() {
         val clip = _state.value.clipboard ?: return
         val dest = _state.value.dir
+        if (NetPath.isNet(dest)) { pasteToNet(clip, dest); return }
         val remote = clip.remote
         if (remote != null) {
             runOp(if (clip.cut) R.string.busy_moving else R.string.busy_copying) { progress ->
@@ -471,6 +502,15 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun delete(files: List<File>) {
+        if (files.any { NetPath.isNet(it) }) {
+            runOp(R.string.busy_deleting) {
+                val conn = netConn() ?: return@runOp null
+                val entries = files.mapNotNull { netEntries[it.path] }
+                Remote.use(getApplication(), conn) { fs -> entries.forEach { Remote.deleteTree(fs, it) } }
+                str(R.string.msg_deleted, items(entries.size))
+            }
+            return
+        }
         if (isTrash) { deleteForever(files); return }
         if (settings.value.trashEnabled) {
             runOp(R.string.busy_trashing) {
@@ -490,14 +530,31 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun rename(file: File, newName: String) = runOp(null) {
+        if (NetPath.isNet(file)) {
+            val conn = netConn() ?: return@runOp null
+            val from = NetPath.path(file)
+            Remote.use(getApplication(), conn) { it.rename(from, Remote.join(Remote.parent(from), newName.trim())) }
+            return@runOp null
+        }
         val t = FileOps.rename(file, newName.trim())
         FileOps.scan(getApplication(), listOf(file, t))
         null
     }
 
-    fun mkdir(name: String) = runOp(null) { FileOps.mkdir(_state.value.dir, name.trim()); null }
+    fun mkdir(name: String) = runOp(null) {
+        val dir = _state.value.dir
+        if (NetPath.isNet(dir)) netConn()?.let { c -> Remote.use(getApplication(), c) { it.mkdir(Remote.join(NetPath.path(dir), name.trim())) } }
+        else FileOps.mkdir(dir, name.trim())
+        null
+    }
 
-    fun newFile(name: String) = runOp(null) { FileOps.newFile(_state.value.dir, name.trim()); null }
+    fun newFile(name: String) = runOp(null) {
+        val dir = _state.value.dir
+        if (NetPath.isNet(dir)) netConn()?.let { c ->
+            Remote.use(getApplication(), c) { fs -> Remote.uploadStream(fs, java.io.ByteArrayInputStream(ByteArray(0)), name.trim(), 0, NetPath.path(dir)) }
+        } else FileOps.newFile(dir, name.trim())
+        null
+    }
 
     /** Save a sort chain, either as the default for every folder or just for the current one. */
     fun setSort(path: String, chain: List<SortRule>, onlyThisFolder: Boolean) {
@@ -509,6 +566,18 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Copy or move the selection (or given files) straight into [dest]. */
     fun transferTo(files: List<File>, dest: File, move: Boolean) {
+        if (files.any { NetPath.isNet(it) }) {
+            runOp(if (move) R.string.busy_moving else R.string.busy_copying) { progress ->
+                val conn = netConn() ?: return@runOp null
+                val entries = files.mapNotNull { netEntries[it.path] }
+                val made = Remote.use(getApplication(), conn) { fs ->
+                    entries.map { e -> Remote.download(fs, e, dest, progress).also { if (move) Remote.deleteTree(fs, e) } }
+                }
+                FileOps.scan(getApplication(), made)
+                str(if (move) R.string.msg_moved_to else R.string.msg_copied_to, items(made.size), dest.name)
+            }
+            return
+        }
         runOp(if (move) R.string.busy_moving else R.string.busy_copying) { progress ->
             val created = FileOps.transfer(files, dest, move, progress)
             FileOps.scan(getApplication(), created + if (move) files else emptyList())
@@ -517,6 +586,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun extract(zip: File, intoOwnFolder: Boolean) {
+        if (NetPath.isNet(zip)) { extractNet(zip, intoOwnFolder); return }
         val parent = zip.parentFile ?: return
         val dest = if (intoOwnFolder) FileOps.uniqueTarget(parent, zip.nameWithoutExtension) else parent
         runOp(R.string.busy_extracting) { progress ->
@@ -542,6 +612,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
 
     fun zip(files: List<File>, name: String) {
         val dest = _state.value.dir
+        if (NetPath.isNet(dest)) { zipNet(files, name.trim(), dest); return }
         runOp(R.string.busy_compressing) { progress ->
             val z = FileOps.zip(files, dest, name.trim(), progress)
             FileOps.scan(getApplication(), listOf(z))
@@ -566,6 +637,256 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         s.copy(folderColors = if (color == null) s.folderColors - p else s.folderColors + (p to color))
     }
 
+    // ---- network folders (shown at NetPath stand-in paths) ----
+
+    /** What each listed or found network item is, by its stand-in path. */
+    private val netEntries = java.util.concurrent.ConcurrentHashMap<String, RemoteEntry>()
+
+    fun netConn(dir: File = _state.value.dir): NetConn? = NetPath.connId(dir)?.let { NetStore.get(getApplication()).get(it) }
+
+    fun openNetwork(connId: String) = open(NetPath.of(connId, "/"))
+
+    /** A connection was deleted: drop its favorites and folder colors. */
+    fun forgetNetwork(connId: String) {
+        val root = NetPath.of(connId, "/").path
+        fun gone(p: String) = p == root || p.startsWith("$root/")
+        updateSettings { s -> s.copy(bookmarks = s.bookmarks.filterNot(::gone), folderColors = s.folderColors.filterKeys { !gone(it) }) }
+    }
+
+    fun netIsDir(path: String): Boolean = netEntries[path]?.isDir == true
+
+    /** Zip network items: fetched to a temporary folder, zipped there, the zip sent back next to them. */
+    private fun zipNet(files: List<File>, name: String, dest: File) {
+        val conn = netConn(dest) ?: return
+        val entries = files.mapNotNull { netEntries[it.path] }
+        val ctx = getApplication<Application>()
+        runOp(R.string.busy_compressing) { p ->
+            val tmp = File(ctx.cacheDir, "net-zip").apply { deleteRecursively(); mkdirs() }
+            try {
+                val src = File(tmp, "src").apply { mkdirs() }
+                val local = Remote.use(ctx, conn) { fs -> entries.map { Remote.download(fs, it, src, p) } }
+                val z = FileOps.zip(local, tmp, name, p)
+                val path = Remote.use(ctx, conn) { Remote.upload(it, z, NetPath.path(dest), p) }
+                str(R.string.msg_created, Remote.nameOf(path))
+            } finally {
+                tmp.deleteRecursively()
+            }
+        }
+    }
+
+    /** Extract a network zip: fetched, extracted on the phone, the contents sent back next to it. */
+    private fun extractNet(zip: File, intoOwnFolder: Boolean) {
+        val conn = netConn(zip) ?: return
+        val e = netEntries[zip.path] ?: return
+        val parent = Remote.parent(e.path)
+        val ctx = getApplication<Application>()
+        runOp(R.string.busy_extracting) { p ->
+            val tmp = File(ctx.cacheDir, "net-unzip").apply { deleteRecursively(); mkdirs() }
+            try {
+                val archive = Remote.use(ctx, conn) { Remote.download(it, e, tmp, p) }
+                val out = File(tmp, zip.nameWithoutExtension.ifEmpty { "archive" })
+                val n = archive.inputStream().use { FileOps.unzip(it, out, p) }
+                archive.delete()
+                if (intoOwnFolder) {
+                    val made = Remote.use(ctx, conn) { Remote.upload(it, out, parent, p) }
+                    str(R.string.msg_extracted_to, filesN(n), Remote.nameOf(made))
+                } else {
+                    Remote.use(ctx, conn) { fs -> out.listFiles()?.forEach { Remote.upload(fs, it, parent, p) } }
+                    str(R.string.msg_extracted, filesN(n))
+                }
+            } finally {
+                tmp.deleteRecursively()
+            }
+        }
+    }
+
+    /** Size of a selected network file (folders: null). */
+    fun netSize(path: String): Long? = netEntries[path]?.takeIf { !it.isDir }?.size
+
+    private fun netItem(conn: NetConn, e: RemoteEntry, note: String? = null): FileItem {
+        val f = NetPath.of(conn.id, e.path)
+        netEntries[f.path] = e
+        return FileItem(f, e.name, e.isDir, e.size, e.modified, -1, e.hidden, note)
+    }
+
+    /** Thumbnails for network pictures and videos on screen. */
+    val netThumbs = object : ThumbSource {
+        override fun cached(item: FileItem, px: Int): Bitmap? {
+            val e = netEntries[item.path] ?: return null
+            return NetPath.connId(item.file)?.let { dev.litefiles.data.net.NetThumbs.cached(it, e, px) }
+        }
+        override suspend fun load(item: FileItem, kind: FileKind, px: Int): Bitmap? {
+            val e = netEntries[item.path] ?: return null
+            val conn = netConn(item.file) ?: return null
+            return withContext(Dispatchers.IO) { dev.litefiles.data.net.NetThumbs.load(getApplication(), conn, e, kind, px) }
+        }
+    }
+
+    private fun explain(e: Throwable): String = when (e) {
+        is OpException -> str(e.res, *e.args.map { a -> if (a is dev.litefiles.data.net.StageRef) str(a.res) else a }.toTypedArray())
+        else -> e.message ?: str(R.string.msg_error)
+    }
+
+    /** Last listing of recently opened network folders, shown at once while the fresh one loads. */
+    private val netLists = object : LinkedHashMap<String, List<FileItem>>(32, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<FileItem>>?) = size > 40
+    }
+
+    private fun refreshNet(dir: File) {
+        val conn = netConn(dir)
+        if (conn == null) { goHome(); return }
+        loadJob = viewModelScope.launch {
+            _state.update { it.copy(loading = true) }
+            val r = withContext(Dispatchers.IO) {
+                runCatching {
+                    val s = settings.value
+                    Remote.use(getApplication(), conn) { it.list(NetPath.path(dir)) }
+                        .filter { s.showHidden || !it.hidden }
+                        .map { netItem(conn, it) }
+                        .sortedWith(FileOps.comparator(s.sortFor(dir.absolutePath), s.foldersFirst))
+                }
+            }
+            r.getOrNull()?.let { synchronized(netLists) { netLists[dir.path] = it } }
+            if (_state.value.dir != dir) return@launch
+            r.onSuccess { items ->
+                val valid = items.mapTo(HashSet()) { it.path }
+                _state.update { it.copy(items = items, loading = false, netError = null, selection = it.selection.filterTo(HashSet()) { p -> p in valid }) }
+            }.onFailure { e ->
+                if (e is kotlinx.coroutines.CancellationException) return@onFailure
+                _state.update { it.copy(items = emptyList(), loading = false, netError = explain(e)) }
+            }
+        }
+    }
+
+    // Search in a network folder: its whole tree is listed once in the background, then typing filters it.
+    private var netIndex: List<RemoteEntry> = emptyList()
+    private var netIndexRoot: File? = null
+    private var netIndexDone = false
+    private var netIndexAt = 0L
+    private var netIndexJob: Job? = null
+
+    private fun ensureNetIndex(root: File) {
+        val hidden = settings.value.showHidden
+        if (netIndexRoot == root && (!netIndexDone || System.currentTimeMillis() - netIndexAt < 120_000)) return
+        val conn = netConn(root) ?: return
+        netIndexJob?.cancel()
+        netIndexRoot = root; netIndex = emptyList(); netIndexDone = false
+        netIndexJob = viewModelScope.launch(Dispatchers.IO) {
+            val acc = ArrayList<RemoteEntry>()
+            val queue = ArrayDeque(listOf(NetPath.path(root)))
+            var published = 0L
+            while (queue.isNotEmpty() && isActive && acc.size < 200_000) {
+                val d = queue.removeFirst()
+                val l = runCatching { Remote.use(getApplication(), conn) { it.list(d) } }.getOrDefault(emptyList())
+                    .filter { hidden || !it.hidden }
+                acc.addAll(l)
+                l.filter { it.isDir }.forEach { queue.add(it.path) }
+                val now = System.currentTimeMillis()
+                if (now - published > 400) {
+                    published = now; netIndex = acc.toList()
+                    if (_state.value.query.isNotBlank()) viewModelScope.launch { runQuery() }
+                }
+            }
+            netIndex = acc.toList(); netIndexDone = true; netIndexAt = System.currentTimeMillis()
+            if (_state.value.query.isNotBlank()) viewModelScope.launch { runQuery() }
+        }
+    }
+
+    private suspend fun runNetQuery() {
+        val q = _state.value.query.trim()
+        val conn = netConn() ?: return
+        if (q.isEmpty()) return
+        val found = withContext(Dispatchers.Default) {
+            netIndex.filter { it.name.contains(q, ignoreCase = true) }.take(1000).map { netItem(conn, it, conn.title + Remote.parent(it.path).trimEnd('/')) }
+        }
+        if (_state.value.query.trim() == q) _state.update { it.copy(searchResults = found, searching = !netIndexDone) }
+    }
+
+    /** Download network files to the cache (for opening or sharing), then hand them over. */
+    fun fetchNet(files: List<File>, onReady: (List<File>) -> Unit) {
+        val conn = netConn() ?: return
+        val entries = files.mapNotNull { netEntries[it.path] }.filter { !it.isDir }
+        if (entries.isEmpty()) return
+        val label = str(R.string.net_busy_opening)
+        viewModelScope.launch {
+            _state.update { it.copy(busy = label) }
+            val r = withContext(Dispatchers.IO) {
+                runCatching {
+                    Remote.use(getApplication(), conn) { fs ->
+                        entries.map { e -> Remote.cached(getApplication(), fs, conn.id, e) { n -> _state.update { it.copy(busy = "$label $n") } } }
+                    }
+                }
+            }
+            _state.update { it.copy(busy = null) }
+            r.onSuccess(onReady).onFailure { say(explain(it)) }
+        }
+    }
+
+    /** Files picked in another app, uploaded into the open network folder. */
+    fun uploadUris(uris: List<android.net.Uri>) {
+        val dir = _state.value.dir
+        val conn = netConn(dir) ?: return
+        runOp(R.string.net_busy_uploading) { p ->
+            val cr = getApplication<Application>().contentResolver
+            Remote.use(getApplication(), conn) { fs ->
+                uris.forEach { uri ->
+                    var name = uri.lastPathSegment?.substringAfterLast('/') ?: "file"
+                    var size = -1L
+                    cr.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME, android.provider.OpenableColumns.SIZE), null, null, null)?.use { c ->
+                        if (c.moveToFirst()) {
+                            c.getString(0)?.let { name = it }
+                            if (!c.isNull(1)) size = c.getLong(1)
+                        }
+                    }
+                    p(name)
+                    (cr.openInputStream(uri) ?: throw OpException(R.string.msg_error)).use { Remote.uploadStream(fs, it, name, size, NetPath.path(dir)) }
+                }
+            }
+            str(R.string.net_msg_uploaded, items(uris.size))
+        }
+    }
+
+    /** Paste phone files or network items into the open network folder. */
+    private fun pasteToNet(clip: Clipboard, dest: File) {
+        val conn = netConn(dest) ?: return
+        val here = NetPath.path(dest)
+        val ctx = getApplication<Application>()
+        runOp(if (clip.cut) R.string.busy_moving else R.string.busy_copying) { p ->
+            val remote = clip.remote
+            val n = when {
+                remote == null -> {
+                    val sent = Remote.use(ctx, conn) { fs -> clip.files.count { f -> Remote.upload(fs, f, here, p); true } }
+                    if (clip.cut) { FileOps.delete(clip.files); FileOps.scan(ctx, clip.files) }
+                    sent
+                }
+                // Same server: a move is just a rename.
+                remote.conn.id == conn.id && clip.cut -> Remote.use(ctx, conn) { fs ->
+                    remote.entries.count { e ->
+                        if (Remote.parent(e.path) == here) false
+                        else { p(e.name); fs.rename(e.path, Remote.join(here, Remote.uniqueName(fs, here, e.name))); true }
+                    }
+                }
+                // Another server, or a copy: through a temporary local copy.
+                else -> {
+                    val tmp = File(ctx.cacheDir, "net-transfer").apply { deleteRecursively(); mkdirs() }
+                    try {
+                        remote.entries.count { e ->
+                            val local = Remote.use(ctx, remote.conn) { Remote.download(it, e, tmp, p) }
+                            Remote.use(ctx, conn) { Remote.upload(it, local, here, p) }
+                            if (clip.cut) Remote.use(ctx, remote.conn) { Remote.deleteTree(it, e) }
+                            local.deleteRecursively()
+                            true
+                        }
+                    } finally {
+                        tmp.deleteRecursively()
+                    }
+                }
+            }
+            _state.update { it.copy(clipboard = null) }
+            str(if (clip.cut) R.string.msg_moved else R.string.msg_copied, items(n))
+        }
+    }
+
     private fun runOp(labelRes: Int?, block: suspend ((String) -> Unit) -> String?) {
         val label = labelRes?.let { str(it) }
         viewModelScope.launch {
@@ -577,12 +898,13 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
             }
             _state.update { it.copy(busy = null, selection = emptySet()) }
             invalidateIndex()
+            synchronized(netLists) { netLists.clear() }
             dev.litefiles.data.FolderStats.clear()
             result.onSuccess { msg -> msg?.let { say(it) } }
                 .onFailure { e ->
                     say(
                         when (e) {
-                            is OpException -> str(e.res, *e.args)
+                            is OpException -> explain(e)
                             else -> e.message ?: str(R.string.msg_error)
                         },
                     )

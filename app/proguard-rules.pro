@@ -23,3 +23,7 @@
 # OkHttp ships its own rules; optional TLS providers:
 -dontwarn org.conscrypt.**
 -dontwarn org.openjsse.**
+# Keep smbj and its helpers whole: an SMB server hangs up on a malformed packet, so shrinking bugs would only
+# show as "connection closed". (Costs some APK size.)
+-keep class com.hierynomus.** { *; }
+-keep class net.engio.mbassy.** { *; }

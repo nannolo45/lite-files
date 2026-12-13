@@ -65,8 +65,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import dev.litefiles.data.HomeSection
 import dev.litefiles.data.Settings
+import androidx.compose.material.icons.filled.CleaningServices
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.outlined.CleaningServices
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -115,8 +120,50 @@ private fun categoryKind(c: Category): FileKind = when (c) {
 
 @Composable
 private fun CategoryIcon(c: Category) {
-    if (c == Category.DOWNLOADS) GlyphIcon(Icons.Outlined.Download, Icons.Filled.Download, categoryColor(c), 32.dp * LocalIconScale.current)
-    else KindIcon(categoryKind(c), categoryColor(c), 32.dp * LocalIconScale.current)
+    if (c == Category.DOWNLOADS) GlyphIcon(Icons.Outlined.Download, Icons.Filled.Download, categoryColor(c), homeIconSize())
+    else KindIcon(categoryKind(c), categoryColor(c), homeIconSize())
+}
+
+/** Size of the icon tiles on Home (favorites, categories, trash, clean up, network volumes). */
+@Composable
+fun homeIconSize(): Dp = 32.dp * LocalIconScale.current
+
+/** Height of one tile row on Home: the icon plus the same padding above and below it. */
+@Composable
+fun homeRowHeight(): Dp = homeIconSize() + Space.m * 2
+
+/**
+ * One tile row on Home, drawn like a favorite: icon tile, bold title, optional line under it, arrow.
+ * Used for Trash and Clean up so they read as clearly as the folder tiles.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun HomeTileRow(
+    icon: @Composable () -> Unit,
+    title: String,
+    subtitle: String?,
+    showArrow: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = homeRowHeight())
+            .combinedClickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick, onLongClick = onLongClick)
+            .padding(horizontal = Space.edge, vertical = Space.m),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        icon()
+        HSpace(Space.iconGap)
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (showArrow) {
+            HSpace(Space.iconGap)
+            Text("→", style = MaterialTheme.typography.titleLarge)
+        }
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -154,6 +201,12 @@ fun HomeContent(
         }
         canLongPress
     }
+    // Items waiting in the trash, read from its small index file (cheap) whenever the screen state changes.
+    val trashRoots = state.roots.map { it.dir }
+    val trashCount by androidx.compose.runtime.produceState(-1, state, settings.trashEnabled) {
+        value = if (!settings.trashEnabled || trashRoots.isEmpty()) 0
+        else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { dev.litefiles.data.Trash.list(trashRoots).size }.getOrDefault(0) }
+    }
     val visible = settings.homeOrder.filter { section ->
         (editing || section !in settings.homeHidden) && when (section) {
             HomeSection.PINNED -> settings.bookmarks.isNotEmpty()
@@ -181,8 +234,8 @@ fun HomeContent(
             enter = if (motion) expandVertically(tween(ms)) + fadeIn(tween(ms)) else EnterTransition.None,
             exit = if (motion) shrinkVertically(tween(ms)) + fadeOut(tween(ms)) else ExitTransition.None,
         ) {
-            Row(Modifier.fillMaxWidth().background(scheme.onBackground).padding(start = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
+            Row(Modifier.fillMaxWidth().background(scheme.onBackground).padding(start = Space.edge), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).padding(vertical = Space.m)) {
                     Text(stringResource(R.string.home_editing), color = scheme.background, style = MaterialTheme.typography.titleSmall)
                     Text(stringResource(R.string.home_editing_hint), color = scheme.background.copy(alpha = 0.7f), style = MaterialTheme.typography.bodySmall)
                 }
@@ -257,13 +310,13 @@ fun HomeContent(
                                 HomeSection.PINNED -> ReorderGrid(
                                     settings.bookmarks, key = { it }, editing = editing, onEnterEdit = enterEdit,
                                     onMove = { o -> update { it.copy(bookmarks = o) } },
-                                    onClick = onBookmark,
+                                    onClick = onBookmark, rowHeight = homeRowHeight(),
                                 ) { p ->
-                                    Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        KindIcon(FileKind.FOLDER, settings.folderColors[p]?.let { Color(it) } ?: scheme.onBackground, 32.dp * LocalIconScale.current)
-                                        HSpace(12.dp)
+                                    Row(Modifier.padding(horizontal = Space.edge), verticalAlignment = Alignment.CenterVertically) {
+                                        KindIcon(FileKind.FOLDER, settings.folderColors[p]?.let { Color(it) } ?: scheme.onBackground, homeIconSize())
+                                        HSpace(Space.iconGap)
                                         Text(
-                                            File(p).name.ifEmpty { "/" }, style = MaterialTheme.typography.titleSmall,
+                                            placeName(p), style = MaterialTheme.typography.titleSmall,
                                             maxLines = 1, overflow = TextOverflow.Ellipsis,
                                         )
                                     }
@@ -274,7 +327,7 @@ fun HomeContent(
                                     Column(
                                         Modifier.fillMaxWidth()
                                             .combinedClickable(onClick = { if (!editing) onRoot(r.dir) }, onLongClick = { enterEdit() })
-                                            .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 16.dp),
+                                            .padding(horizontal = Space.edge, vertical = Space.m),
                                     ) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Text(r.label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
@@ -283,9 +336,9 @@ fun HomeContent(
                                         if (r.total > 0) {
                                             Text(
                                                 stringResource(R.string.storage_used, formatSize(r.total - r.free), formatSize(r.total)),
-                                                style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 4.dp),
+                                                style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = Space.xs),
                                             )
-                                            Gap(10.dp)
+                                            Gap(Space.s)
                                             val target = (1f - r.free.toFloat() / r.total).coerceIn(0f, 1f)
                                             val fill = remember { Animatable(if (motion) 0f else target) }
                                             LaunchedEffect(target, motion) {
@@ -298,51 +351,46 @@ fun HomeContent(
                                         }
                                     }
                                 }
-                                NetStorageRows(editing) { enterEdit() }
+                                NetStorageRows(editing, enterEdit)
                                 }
 
                                 HomeSection.CATEGORIES -> ReorderGrid(
                                     settings.categoryOrder, key = { it.name }, editing = editing, onEnterEdit = enterEdit,
                                     onMove = { o -> update { it.copy(categoryOrder = o) } },
-                                    onClick = onCategory,
+                                    onClick = onCategory, rowHeight = homeRowHeight(),
                                 ) { c ->
-                                    Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Row(Modifier.padding(horizontal = Space.edge), verticalAlignment = Alignment.CenterVertically) {
                                         CategoryIcon(c)
-                                        HSpace(12.dp)
+                                        HSpace(Space.iconGap)
                                         Text(stringResource(c.label), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
 
                                 HomeSection.RECENT -> {
-                                    LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    LazyRow(contentPadding = PaddingValues(horizontal = Space.edge, vertical = Space.m), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
                                         items(state.recents, key = { it.path }) { item ->
                                             RecentTile(item, item.path in state.selection, thumbnails && settings.recentThumbs, settings.recentSize.dp, { if (!editing) onRecent(item) }, { onRecentLongPress(item) })
                                         }
                                     }
-                                    Gap(16.dp)
                                 }
 
-                                HomeSection.CLEANUP -> CleanupEntry(onClick = { if (!editing) onCleanup() }, onLongClick = { enterEdit() })
-                                HomeSection.TRASH -> Row(
-                                    Modifier.fillMaxWidth()
-                                        .combinedClickable(onClick = { if (!editing) onTrash() }, onLongClick = { enterEdit() })
-                                        .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 14.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(
-                                        if (settings.trashDays > 0) stringResource(R.string.trash_auto, settings.trashDays) else stringResource(R.string.trash_never),
-                                        Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant,
-                                    )
-                                    Text("→", style = MaterialTheme.typography.titleLarge)
-                                }
+                                HomeSection.CLEANUP -> CleanupEntry(onClick = { if (!editing) onCleanup() }, onLongClick = { enterEdit() }, showArrow = !editing)
+                                HomeSection.TRASH -> HomeTileRow(
+                                    icon = { GlyphIcon(Icons.Outlined.Delete, Icons.Filled.Delete, scheme.onBackground, homeIconSize()) },
+                                    title = trashCount.let { n -> if (n == 0) stringResource(R.string.trash_empty) else itemsText(n) },
+                                    subtitle = if (settings.trashDays > 0) stringResource(R.string.trash_auto, settings.trashDays) else stringResource(R.string.trash_never),
+                                    showArrow = !editing,
+                                    onClick = { if (!editing) onTrash() }, onLongClick = { enterEdit() },
+                                )
                             }
                         }
                     }
+                    if (!hidden) Gap(Space.xs)
                     if (!editing) Rule()
                 }
             }
             item(key = "#end") {
-                if (!canLongPress && !editing) Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp)) {
+                if (!canLongPress && !editing) Box(Modifier.fillMaxWidth().padding(horizontal = Space.edge, vertical = Space.l)) {
                     TextAction(stringResource(R.string.home_edit)) { editing = true }
                 }
                 Gap(120.dp)
@@ -362,15 +410,18 @@ private fun SectionHeader(
     action: String? = null, onAction: () -> Unit = {}, onToggleHidden: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    // Same rhythm for every section: Space.section above the caption, a short caption line, then the content,
+    // whose rows carry their own Space.m padding. Actions keep a 44 dp touch target that overhangs the line.
     Row(
-        handle.fillMaxWidth().heightIn(min = 40.dp).padding(start = 20.dp, end = 4.dp, top = 6.dp),
+        handle.fillMaxWidth().padding(top = Space.section).height(Space.xl).padding(start = Space.edge, end = Space.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Caption(title, Modifier.weight(1f), color = if (editing && !hidden) scheme.onBackground else scheme.onSurfaceVariant)
-        if (!editing && action != null) TextAction(action, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(end = 12.dp), onClick = onAction)
+        val tall = Modifier.wrapContentHeight(unbounded = true)
+        if (!editing && action != null) TextAction(action, color = MaterialTheme.colorScheme.primary, modifier = tall.padding(end = Space.l), onClick = onAction)
         if (editing) {
-            TextAction(stringResource(if (hidden) R.string.show else R.string.hide), color = scheme.primary, onClick = onToggleHidden)
-            Icon(Icons.Filled.DragHandle, null, Modifier.size(44.dp).padding(10.dp), tint = scheme.onBackground)
+            TextAction(stringResource(if (hidden) R.string.show else R.string.hide), color = scheme.primary, modifier = tall, onClick = onToggleHidden)
+            Icon(Icons.Filled.DragHandle, null, tall.size(44.dp).padding(Space.m), tint = scheme.onBackground)
         }
     }
 }
@@ -389,7 +440,7 @@ private fun RecentTile(item: FileItem, selected: Boolean, thumbnails: Boolean, t
                 Icon(Icons.Filled.Check, null, Modifier.size(32.dp), tint = scheme.onPrimary)
             }
         }
-        Text(item.name, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+        Text(item.name, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = Space.s))
         Text(
             "${item.file.parentFile?.name ?: ""} · ${listDate(item.lastModified)}",
             style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -397,23 +448,19 @@ private fun RecentTile(item: FileItem, selected: Boolean, thumbnails: Boolean, t
     }
 }
 
-/** The Clean up section: the last scan's numbers when there is one, quiet like the Trash line. */
-@OptIn(ExperimentalFoundationApi::class)
+/** The Clean up section: a tile row like Trash, with the last scan's numbers when there is one. */
 @Composable
-private fun CleanupEntry(onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun CleanupEntry(onClick: () -> Unit, onLongClick: () -> Unit, showArrow: Boolean) {
     val scheme = MaterialTheme.colorScheme
     val last = dev.litefiles.data.Cleanup.last
-    val sub = if (last == null) stringResource(R.string.clean_entry_hint) else stringResource(
-        R.string.clean_entry_numbers,
-        formatSize(last.bytes(dev.litefiles.data.CleanTier.SAFE)),
-        formatSize(last.bytes(dev.litefiles.data.CleanTier.REVIEW) + last.bytes(dev.litefiles.data.CleanTier.PERSONAL)),
+    HomeTileRow(
+        icon = { GlyphIcon(Icons.Outlined.CleaningServices, Icons.Filled.CleaningServices, scheme.primary, homeIconSize()) },
+        title = if (last == null) stringResource(R.string.clean_entry_hint)
+            else stringResource(R.string.clean_entry_safe, formatSize(last.bytes(dev.litefiles.data.CleanTier.SAFE))),
+        subtitle = last?.let {
+            stringResource(R.string.clean_entry_review, formatSize(it.bytes(dev.litefiles.data.CleanTier.REVIEW) + it.bytes(dev.litefiles.data.CleanTier.PERSONAL)))
+        },
+        showArrow = showArrow,
+        onClick = onClick, onLongClick = onLongClick,
     )
-    Row(
-        Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(sub, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text("→", style = MaterialTheme.typography.titleLarge)
-    }
 }

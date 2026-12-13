@@ -61,6 +61,9 @@
     <string name="no_matches">No matches</string>
     <string name="search_hint">Search in %1$s</string>
     <string name="choose_file">Choose a file</string>
+    <string name="choose_folder">Choose a folder</string>
+    <string name="pick_folder_use">Use this folder</string>
+    <string name="pick_folder_open_one">Open a folder to choose it</string>
     <string name="folder_label">Folder</string>
     <string name="menu_new_folder">New folder</string>
     <string name="menu_new_file">New file</string>
@@ -401,7 +404,8 @@
     </plurals>
     <string name="clean_title">Clean up</string>
     <string name="clean_entry_hint">Find files you can remove</string>
-    <string name="clean_entry_numbers">%1$s safe to clean · %2$s to review</string>
+    <string name="clean_entry_safe">%1$s safe to clean</string>
+    <string name="clean_entry_review">%1$s to review</string>
     <string name="clean_rescan">Scan again</string>
     <string name="clean_scanning">Scanning · %1$d files</string>
     <string name="clean_safe_now">Safe to clean now</string>
@@ -519,4 +523,12 @@
     <string name="clean_search">Search in this list</string>
     <string name="clean_moving">Moving to trash… %1$d of %2$d</string>
     <string name="clean_deleting">Deleting… %1$d of %2$d</string>
+    <string name="net_err_smb1">This server only speaks SMB1, which is old and unsafe, so PFM doesn\'t support it. Turn on SMB2 or SMB3 in the NAS\'s file sharing settings.</string>
+    <string name="net_err_closed">The server hung up%1$s without answering. Check that SMB is on in the NAS\'s file service settings, that SMB2 or SMB3 is allowed, and that no IP or device restriction blocks this phone.</string>
+    <string name="net_err_other">Something went wrong%1$s: %2$s</string>
+    <string name="net_stage_connect"> while connecting</string>
+    <string name="net_stage_login"> while logging in</string>
+    <string name="net_stage_share"> while opening the share</string>
+    <string name="net_searching">Searching… %1$d items listed</string>
+    <string name="net_no_results">No matches</string>
 </resources>
