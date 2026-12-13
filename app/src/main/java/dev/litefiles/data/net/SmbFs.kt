@@ -66,6 +66,10 @@ class SmbFs(conn: NetConn, password: String) : RemoteFs {
 
     private fun sp(path: String): String = (base + "/" + path.trim('/')).trim('/').replace('/', '\\')
 
+    override fun space(): Space? = share.shareInformation.let { i ->
+        Space(i.totalSpace, i.callerFreeSpace.takeIf { it > 0 } ?: i.freeSpace).takeIf { it.total > 0 }
+    }
+
     override val alive: Boolean get() = runCatching { connection.isConnected && share.isConnected }.getOrDefault(false)
 
     override fun list(path: String): List<RemoteEntry> =
@@ -97,6 +101,18 @@ class SmbFs(conn: NetConn, password: String) : RemoteFs {
             CountingInput(f.inputStream).use { it.copyTo(out, 256 * 1024) }
         }
     }
+
+    override fun readRange(path: String, offset: Long, len: Int): ByteArray =
+        share.openFile(sp(path), EnumSet.of(AccessMask.GENERIC_READ), null, SMB2ShareAccess.ALL, SMB2CreateDisposition.FILE_OPEN, null).use { f ->
+            val buf = ByteArray(len)
+            var got = 0
+            while (got < len) {
+                val n = f.read(buf, offset + got, got, len - got)
+                if (n <= 0) break
+                got += n
+            }
+            if (got == len) buf else buf.copyOf(got)
+        }
 
     override fun write(path: String, input: InputStream, size: Long) {
         share.openFile(sp(path), EnumSet.of(AccessMask.GENERIC_WRITE), null, SMB2ShareAccess.ALL, SMB2CreateDisposition.FILE_OVERWRITE_IF, null).use { f ->
