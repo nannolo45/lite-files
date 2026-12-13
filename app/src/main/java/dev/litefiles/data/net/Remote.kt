@@ -32,11 +32,17 @@ interface RemoteFs : Closeable {
     /** null when nothing is there. */
     fun stat(path: String): RemoteEntry?
     fun read(path: String, out: OutputStream)
+    /** Up to [len] bytes from [offset] (fewer at the end of the file). For thumbnails without fetching whole files. */
+    fun readRange(path: String, offset: Long, len: Int): ByteArray
     fun write(path: String, input: InputStream, size: Long)
     fun mkdir(path: String)
     fun delete(path: String, isDir: Boolean)
     fun rename(from: String, to: String)
+    /** Total and free bytes where the server reports them, else null. */
+    fun space(): Space? = null
 }
+
+data class Space(val total: Long, val free: Long)
 
 /**
  * Network folders are shown in the normal browser as stand-in paths: /network/<connection id>/<path on the server>.
@@ -83,33 +89,37 @@ object Remote {
 
     /**
      * Run [block] on the connection's file system, connecting first if needed. One operation at a time per
-     * connection. If the connection dropped, it reconnects once and tries again.
+     * connection. If the connection dropped, it reconnects once and tries again. [slot] opens a second,
+     * independent connection to the same server (thumbnails use one so browsing never waits behind them).
      */
-    fun <T> use(ctx: Context, conn: NetConn, block: (RemoteFs) -> T): T = synchronized(lockFor(conn.id)) {
-        val fs: RemoteFs = synchronized(open) { open[conn.id] }?.takeIf { it.alive } ?: reconnect(ctx, conn)
-        try {
-            explained { block(fs) }
-        } catch (e: IOException) {
-            if (fs.alive) throw e
-            runCatching { fs.close() }
-            val again = reconnect(ctx, conn)
-            explained { block(again) }
+    fun <T> use(ctx: Context, conn: NetConn, slot: String = "", block: (RemoteFs) -> T): T {
+        val key = if (slot.isEmpty()) conn.id else "${conn.id}#$slot"
+        return synchronized(lockFor(key)) {
+            val fs: RemoteFs = synchronized(open) { open[key] }?.takeIf { it.alive } ?: reconnect(ctx, conn, key)
+            try {
+                explained { block(fs) }
+            } catch (e: IOException) {
+                if (fs.alive) throw e
+                runCatching { fs.close() }
+                val again = reconnect(ctx, conn, key)
+                explained { block(again) }
+            }
         }
     }
 
-    private fun reconnect(ctx: Context, conn: NetConn): RemoteFs {
+    private fun reconnect(ctx: Context, conn: NetConn, key: String): RemoteFs {
         val fs = explained { connect(ctx, conn) }
-        synchronized(open) { open.put(conn.id, fs) }?.let { old -> runCatching { old.close() } }
+        synchronized(open) { open.put(key, fs) }?.let { old -> runCatching { old.close() } }
         return fs
     }
 
-    /** Drop a connection, e.g. after its settings changed. */
+    /** Drop a connection (and its extra slots), e.g. after its settings changed. */
     fun disconnect(id: String) {
-        val fs = synchronized(open) { open.remove(id) } ?: return
-        Thread { runCatching { fs.close() } }.start()
+        val gone = synchronized(open) { open.keys.filter { it == id || it.startsWith("$id#") }.mapNotNull { open.remove(it) } }
+        if (gone.isNotEmpty()) Thread { gone.forEach { runCatching { it.close() } } }.start()
     }
 
-    fun disconnectAll() = synchronized(open) { open.keys.toList() }.forEach(::disconnect)
+    fun disconnectAll() = synchronized(open) { open.keys.map { it.substringBefore('#') }.toSet() }.forEach(::disconnect)
 
     /** Turn library errors into messages people can act on. */
     private inline fun <T> explained(block: () -> T): T = try {
@@ -245,5 +255,25 @@ internal class CountingInput(input: InputStream) : FilterInputStream(input) {
     override fun read(b: ByteArray, off: Int, len: Int): Int {
         if (Thread.currentThread().isInterrupted) throw IOException("cancelled")
         return super.read(b, off, len)
+    }
+}
+
+/** Read until [len] bytes or the end of the stream. */
+internal fun InputStream.readUpTo(len: Int): ByteArray {
+    val buf = ByteArray(len)
+    var got = 0
+    while (got < len) {
+        val n = read(buf, got, len - got)
+        if (n < 0) break
+        got += n
+    }
+    return if (got == len) buf else buf.copyOf(got)
+}
+
+internal fun InputStream.skipFully(n: Long) {
+    var left = n
+    while (left > 0) {
+        val s = skip(left)
+        if (s <= 0) { if (read() < 0) return; left-- } else left -= s
     }
 }

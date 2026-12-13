@@ -54,6 +54,11 @@ class SftpFs(conn: NetConn, password: String, onNewKey: (String) -> Unit) : Remo
         return abs.ifEmpty { "/" }.replace("\\", "\\\\").replace("*", "\\*").replace("?", "\\?")
     }
 
+    /** Needs the server's statvfs extension (OpenSSH has it); others report nothing. */
+    override fun space(): Space? = sftp.statVFS(q("/")).let { v ->
+        Space(v.size * 1024, v.availForNonRoot * 1024).takeIf { it.total > 0 }
+    }
+
     override val alive: Boolean get() = session.isConnected && sftp.isConnected && !sftp.isClosed
 
     override fun list(path: String): List<RemoteEntry> =
@@ -74,6 +79,9 @@ class SftpFs(conn: NetConn, password: String, onNewKey: (String) -> Unit) : Remo
     override fun read(path: String, out: OutputStream) {
         CountingInput(sftp.get(q(path))).use { it.copyTo(out, 128 * 1024) }
     }
+
+    override fun readRange(path: String, offset: Long, len: Int): ByteArray =
+        sftp.get(q(path), null, offset).use { it.readUpTo(len) }
 
     override fun write(path: String, input: InputStream, size: Long) = sftp.put(CountingInput(input), q(path), ChannelSftp.OVERWRITE)
 

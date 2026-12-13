@@ -316,7 +316,7 @@ fun HomeContent(
                                         KindIcon(FileKind.FOLDER, settings.folderColors[p]?.let { Color(it) } ?: scheme.onBackground, homeIconSize())
                                         HSpace(Space.iconGap)
                                         Text(
-                                            File(p).name.ifEmpty { "/" }, style = MaterialTheme.typography.titleSmall,
+                                            placeName(p), style = MaterialTheme.typography.titleSmall,
                                             maxLines = 1, overflow = TextOverflow.Ellipsis,
                                         )
                                     }

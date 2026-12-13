@@ -72,6 +72,31 @@ class DavFs(conn: NetConn, password: String) : RemoteFs {
 
     override val alive: Boolean get() = ok
 
+    /** RFC 4331 quota properties; many servers leave them out, then there is nothing to show. */
+    override fun space(): Space? {
+        val body = """<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:"><d:prop><d:quota-available-bytes/><d:quota-used-bytes/></d:prop></d:propfind>"""
+            .toRequestBody("application/xml; charset=utf-8".toMediaType())
+        return call(req(url("/", dir = true)).method("PROPFIND", body).header("Depth", "0").build()).use { r ->
+            val p = Xml.newPullParser()
+            p.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, true)
+            p.setInput(r.body!!.byteStream(), null)
+            var free = -1L; var used = -1L
+            val text = StringBuilder()
+            while (true) {
+                when (p.next()) {
+                    XmlPullParser.END_DOCUMENT -> break
+                    XmlPullParser.START_TAG -> text.setLength(0)
+                    XmlPullParser.TEXT -> text.append(p.text)
+                    XmlPullParser.END_TAG -> when (p.name) {
+                        "quota-available-bytes" -> if (free < 0) free = text.toString().trim().toLongOrNull() ?: -1
+                        "quota-used-bytes" -> if (used < 0) used = text.toString().trim().toLongOrNull() ?: -1
+                    }
+                }
+            }
+            if (free < 0 || used < 0 || free + used <= 0) null else Space(free + used, free)
+        }
+    }
+
     override fun list(path: String): List<RemoteEntry> {
         val self = (basePath + "/" + path.trim('/')).trimEnd('/')
         return propfind(path, 1).use { r -> parse(r.body!!.byteStream()) }
@@ -92,6 +117,15 @@ class DavFs(conn: NetConn, password: String) : RemoteFs {
     override fun read(path: String, out: OutputStream) {
         call(req(url(path)).get().build()).use { r -> CountingInput(r.body!!.byteStream()).use { it.copyTo(out, 128 * 1024) } }
     }
+
+    override fun readRange(path: String, offset: Long, len: Int): ByteArray =
+        call(req(url(path)).header("Range", "bytes=$offset-${offset + len - 1}").get().build()).use { r ->
+            r.body!!.byteStream().use { input ->
+                // A server that ignores Range sends the whole file: skip to the part asked for.
+                if (r.code != 206 && offset > 0) input.skipFully(offset)
+                input.readUpTo(len)
+            }
+        }
 
     override fun write(path: String, input: InputStream, size: Long) {
         val body = object : RequestBody() {
