@@ -50,6 +50,28 @@ import androidx.compose.ui.unit.dp
 
 /** Swiss building blocks: flat, square, type-led. */
 
+/**
+ * The one spacing scale for the whole app, on a 4 dp grid. Use these instead of raw numbers so every
+ * screen lines up: [edge] is the left/right margin of every screen, [iconGap] sits between an icon and its label.
+ */
+object Space {
+    val xxs = 2.dp
+    val xs = 4.dp
+    val s = 8.dp
+    val m = 12.dp
+    val l = 16.dp
+    val xl = 24.dp
+    val xxl = 32.dp
+    /** Left and right margin of every screen. */
+    val edge = 20.dp
+    /** Between an icon (or tile) and the text next to it. */
+    val iconGap = 12.dp
+    /** Space above a section caption and below a section's last line, before its rule. */
+    val section = 16.dp
+    /** Between a section caption and the section's first line. */
+    val caption = 8.dp
+}
+
 /** Small uppercase caption, e.g. SORT, VIEW, RECENT. */
 @Composable
 fun Caption(text: String, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
@@ -91,7 +113,7 @@ fun BlockButton(text: String, modifier: Modifier = Modifier, accent: Boolean = f
     val fg = if (accent) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.background
     Box(
         modifier.heightIn(min = 48.dp).background(if (enabled) bg else bg.copy(alpha = 0.3f))
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 18.dp),
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = Space.l),
         contentAlignment = Alignment.Center,
     ) { Text(text, style = MaterialTheme.typography.labelLarge, color = fg, maxLines = 1) }
 }
@@ -101,7 +123,7 @@ fun BlockButton(text: String, modifier: Modifier = Modifier, accent: Boolean = f
 fun LineButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
         modifier.heightIn(min = 48.dp).border(2.dp, MaterialTheme.colorScheme.onBackground)
-            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 18.dp),
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = Space.l),
         contentAlignment = Alignment.Center,
     ) { Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1) }
 }
@@ -129,7 +151,7 @@ fun ListRow(
 ) {
     Row(
         modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .heightIn(min = 56.dp).padding(horizontal = 20.dp, vertical = 10.dp),
+            .heightIn(min = 56.dp).padding(horizontal = Space.edge, vertical = Space.m),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -253,7 +275,7 @@ fun RowScope.BrowseCell(
             .combinedClickable(role = Role.Button, onClickLabel = text, onLongClick = onLongClick, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = Space.s), verticalAlignment = Alignment.CenterVertically) {
             // ‹ = swipe right to go up, › = swipe left to go back down.
             Text("‹", color = tint.copy(alpha = if (!canUp) 0f else 0.45f), style = MaterialTheme.typography.titleLarge)
             Column(

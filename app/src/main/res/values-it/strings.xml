@@ -403,7 +403,8 @@
     </plurals>
     <string name="clean_title">Pulizia</string>
     <string name="clean_entry_hint">Trova i file che puoi eliminare</string>
-    <string name="clean_entry_numbers">%1$s da pulire subito · %2$s da controllare</string>
+    <string name="clean_entry_safe">%1$s da pulire subito</string>
+    <string name="clean_entry_review">%1$s da controllare</string>
     <string name="clean_rescan">Ripeti la scansione</string>
     <string name="clean_scanning">Scansione · %1$d file</string>
     <string name="clean_safe_now">Da pulire subito</string>

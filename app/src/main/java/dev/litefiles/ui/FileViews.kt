@@ -295,7 +295,7 @@ fun FileRow(
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = if (compact) 6.dp else 9.dp)
+            Modifier.fillMaxWidth().padding(horizontal = Space.edge, vertical = if (compact) 6.dp else 9.dp)
                 .alpha(if (item.hidden) 0.55f else 1f),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -322,7 +322,7 @@ fun FileRow(
                 )
             }
         }
-        if (!selected) Hairline(Modifier.padding(start = 20.dp))
+        if (!selected) Hairline(Modifier.padding(start = Space.edge))
     }
 }
 
@@ -359,7 +359,7 @@ fun FileCell(
             color = if (selected) scheme.background else scheme.onBackground,
             fontSize = 12.sp, lineHeight = 15.sp,
             fontWeight = if (item.isDir) FontWeight.Bold else FontWeight.Normal,
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp).height(32.dp),
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = Space.s).height(32.dp),
         )
     }
 }

@@ -37,7 +37,7 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon assembleRelease
-          cp app/build/outputs/apk/release/app-release.apk "PFM-0.15.${GITHUB_RUN_NUMBER}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "PFM-0.16.${GITHUB_RUN_NUMBER}.apk"
           ls -l *.apk
 
       - name: Publish release
@@ -45,6 +45,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v0.15.${GITHUB_RUN_NUMBER}" PFM-*.apk --target "$GITHUB_SHA" \
-            --title "PFM 0.15.${GITHUB_RUN_NUMBER}" \
+          gh release create "v0.16.${GITHUB_RUN_NUMBER}" PFM-*.apk --target "$GITHUB_SHA" \
+            --title "PFM 0.16.${GITHUB_RUN_NUMBER}" \
             --notes "Built from ${GITHUB_SHA::7}. Download the APK on your phone and open it to install or update."

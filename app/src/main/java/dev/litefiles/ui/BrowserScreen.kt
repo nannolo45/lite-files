@@ -512,7 +512,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                         onGrid = { g -> vm.updateSettings { it.copy(gridView = g) } },
                     )
                     if (isTrash && !selecting) Row(
-                        Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp),
+                        Modifier.fillMaxWidth().padding(start = Space.edge, end = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
@@ -528,7 +528,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                     if (busy != null || state.searching || state.refreshing || (state.loading && state.items.isEmpty() && browsing)) {
                         LinearProgressIndicator(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.primary, trackColor = Color.Transparent)
                         if (busy != null) Text(
-                            busy, Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                            busy, Modifier.padding(horizontal = Space.edge, vertical = 4.dp),
                             style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                     }
@@ -559,7 +559,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                         AnimatedVisibility(browsing && clip != null, enter = if (motion) expandVertically(tween(ms)) + fadeIn(tween(ms)) else EnterTransition.None, exit = if (motion) shrinkVertically(tween(ms)) + fadeOut(tween(ms)) else ExitTransition.None) {
                             if (clip != null) {
                             Row(
-                                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.onBackground).padding(start = 20.dp),
+                                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.onBackground).padding(start = Space.edge),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
@@ -576,7 +576,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                         if (vm.pickFolderMode) {
                             val usable = browsing && !net && !state.searchActive && state.dir.isDirectory
                             Row(
-                                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.onBackground).navigationBarsPadding().padding(start = 20.dp),
+                                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.onBackground).navigationBarsPadding().padding(start = Space.edge),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
@@ -642,10 +642,10 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                         onCleanup = onOpenCleanup,
                     )
                     inVirtual && state.virtualItems == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
-                    net && state.netError != null && !state.searchActive -> Column(Modifier.fillMaxWidth().padding(20.dp)) {
-                        Column(Modifier.fillMaxWidth().border(2.dp, MaterialTheme.colorScheme.onBackground).padding(18.dp)) {
+                    net && state.netError != null && !state.searchActive -> Column(Modifier.fillMaxWidth().padding(Space.edge)) {
+                        Column(Modifier.fillMaxWidth().border(2.dp, MaterialTheme.colorScheme.onBackground).padding(Space.l)) {
                             Caption(stringResource(R.string.net_cant_connect), color = MaterialTheme.colorScheme.primary)
-                            Text(state.netError ?: "", Modifier.padding(top = 6.dp), style = MaterialTheme.typography.titleMedium)
+                            Text(state.netError ?: "", Modifier.padding(top = Space.s), style = MaterialTheme.typography.titleMedium)
                             Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 BlockButton(stringResource(R.string.net_retry), accent = true) { vm.refresh() }
                                 LineButton(stringResource(R.string.net_edit)) { netConn?.let { netActions.edit(it.id) } }
@@ -661,7 +661,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                             !net && !state.dir.canRead() -> stringResource(R.string.cant_open_folder)
                             else -> stringResource(R.string.empty_folder)
                         },
-                        Modifier.padding(20.dp),
+                        Modifier.padding(Space.edge),
                         style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -700,7 +700,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         KindIcon(FileKind.FOLDER, settings.folderColors[p]?.let { Color(it) } ?: MaterialTheme.colorScheme.onBackground, 32.dp)
-                        HSpace(12.dp)
+                        HSpace(Space.iconGap)
                         Text(File(p).name.ifEmpty { "/" }, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Hairline()
@@ -996,11 +996,11 @@ private fun MainHeader(
     breadcrumbs()
     Text(
         title,
-        Modifier.padding(start = 20.dp, end = 20.dp, bottom = if (home) 16.dp else 4.dp),
+        Modifier.padding(start = Space.edge, end = Space.edge, bottom = if (home) 16.dp else 4.dp),
         style = if (title.length > 16) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.displaySmall,
         maxLines = 2, overflow = TextOverflow.Ellipsis,
     )
-    if (pickMode) Caption(stringResource(if (pickFolder) R.string.choose_folder else R.string.choose_file), Modifier.padding(start = 20.dp, bottom = 4.dp), color = MaterialTheme.colorScheme.primary)
+    if (pickMode) Caption(stringResource(if (pickFolder) R.string.choose_folder else R.string.choose_file), Modifier.padding(start = Space.edge, bottom = 4.dp), color = MaterialTheme.colorScheme.primary)
     if (home) Rule()
 }
 
@@ -1043,7 +1043,7 @@ private fun SelectionHeader(
             bytes
         }
     }
-    Row(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp), verticalAlignment = Alignment.Bottom) {
+    Row(Modifier.padding(start = Space.edge, end = Space.edge, bottom = 8.dp), verticalAlignment = Alignment.Bottom) {
         Text(
             stringResource(R.string.selected_count, count), Modifier.alignByBaseline(),
             style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.primary, maxLines = 1,
@@ -1066,7 +1066,7 @@ internal fun SearchHeader(query: String, folder: String, onQuery: (String) -> Un
         Spacer(Modifier.weight(1f))
         if (query.isNotEmpty()) SquareIcon(Icons.Filled.Close, stringResource(R.string.close)) { onQuery("") }
     }
-    Box(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp)) {
+    Box(Modifier.padding(start = Space.edge, end = Space.edge, bottom = 12.dp)) {
         if (query.isEmpty()) Text(
             stringResource(R.string.search_hint, folder), style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -1091,7 +1091,7 @@ internal fun SortViewRow(
     onGrid: (Boolean) -> Unit,
     relevance: Boolean = false,
 ) {
-    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 10.dp)) {
+    Row(Modifier.fillMaxWidth().padding(start = Space.edge, end = Space.edge, top = Space.m)) {
         Column(Modifier.weight(1f).clickable(onClick = onSort)) {
             Caption(stringResource(R.string.label_sort) + if (folderOnly) " · " + stringResource(R.string.this_folder) else "")
             Row(Modifier.heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1110,7 +1110,7 @@ internal fun SortViewRow(
         Column(Modifier.weight(1f)) {
             Caption(stringResource(R.string.label_view) + " · " + itemsText(count))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TextAction(stringResource(R.string.view_list), selected = !grid, modifier = Modifier.padding(end = 14.dp)) { onGrid(false) }
+                TextAction(stringResource(R.string.view_list), selected = !grid, modifier = Modifier.padding(end = Space.l)) { onGrid(false) }
                 TextAction(stringResource(R.string.view_grid), selected = grid) { onGrid(true) }
             }
         }
@@ -1133,11 +1133,11 @@ private fun Breadcrumbs(dir: File, root: File?, rootLabel: String?, onOpen: (Fil
     if (crumbs.isEmpty()) return
     val listState = rememberLazyListState()
     LaunchedEffect(crumbs) { listState.scrollToItem((crumbs.size - 1).coerceAtLeast(0)) }
-    LazyRow(Modifier.fillMaxWidth(), listState, contentPadding = PaddingValues(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+    LazyRow(Modifier.fillMaxWidth(), listState, contentPadding = PaddingValues(horizontal = Space.edge - Space.xxs), verticalAlignment = Alignment.CenterVertically) {
         itemsIndexed(crumbs) { _, (label, file) ->
             Text(
                 "$label /",
-                Modifier.clickable { onOpen(file) }.padding(horizontal = 2.dp, vertical = 6.dp),
+                Modifier.clickable { onOpen(file) }.padding(horizontal = 2.dp, vertical = Space.s),
                 style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -1165,9 +1165,9 @@ private fun DrawerContent(
     ).filter { it.second.isDirectory }
     ModalDrawerSheet(drawerShape = RectangleShape, drawerContainerColor = MaterialTheme.colorScheme.background) {
         Column(Modifier.statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState())) {
-            Text(stringResource(R.string.app_name), Modifier.padding(20.dp), style = MaterialTheme.typography.headlineMedium)
+            Text(stringResource(R.string.app_name), Modifier.padding(Space.edge), style = MaterialTheme.typography.headlineMedium)
             Rule()
-            Caption(stringResource(R.string.section_storage), Modifier.padding(start = 20.dp, top = 16.dp, bottom = 4.dp))
+            Caption(stringResource(R.string.section_storage), Modifier.padding(start = Space.edge, top = Space.section, bottom = Space.caption))
             state.roots.forEach { r ->
                 DrawerRow(
                     r.label, if (r.total > 0) stringResource(R.string.storage_free, formatSize(r.free)) else null, state.dir == r.dir,
@@ -1180,10 +1180,10 @@ private fun DrawerContent(
                 DrawerRow(c.title, c.proto.label + " · " + c.host, false, icon = Icons.Outlined.Dns to Icons.Filled.Dns) { onClose(); netActions.open(c.id) }
             }
             DrawerRow(stringResource(R.string.net_add), null, false, icon = Icons.Outlined.Add to Icons.Filled.Add) { onClose(); netActions.add() }
-            Caption(stringResource(R.string.section_places), Modifier.padding(start = 20.dp, top = 16.dp, bottom = 4.dp))
+            Caption(stringResource(R.string.section_places), Modifier.padding(start = Space.edge, top = Space.section, bottom = Space.caption))
             quick.forEach { (label, dir, icon) -> DrawerRow(stringResource(label), null, state.dir == dir && state.virtual == null, icon = icon) { onOpen(dir) } }
             if (settings.bookmarks.isNotEmpty()) {
-                Caption(stringResource(R.string.section_bookmarks), Modifier.padding(start = 20.dp, top = 16.dp, bottom = 4.dp))
+                Caption(stringResource(R.string.section_bookmarks), Modifier.padding(start = Space.edge, top = Space.section, bottom = Space.caption))
                 settings.bookmarks.forEach { p ->
                     val dir = File(p)
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1212,7 +1212,7 @@ private fun DrawerRow(
     icon: Pair<ImageVector, ImageVector>? = null, onClick: () -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 48.dp).padding(horizontal = 20.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 48.dp).padding(horizontal = Space.edge, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Icons follow the icon style and size; with "Labels" bottom-bar buttons they fall back to a plain square.
@@ -1225,7 +1225,7 @@ private fun DrawerRow(
             icon != null -> GlyphIcon(icon.first, icon.second, tint, box)
             else -> KindIcon(FileKind.FOLDER, tint, box)
         }
-        HSpace(14.dp)
+        HSpace(Space.iconGap)
         Column {
             Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
