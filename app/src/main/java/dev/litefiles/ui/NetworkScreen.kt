@@ -47,6 +47,7 @@ import androidx.compose.material.icons.outlined.ContentCut
 import androidx.compose.material.icons.outlined.CopyAll
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.DriveFileRenameOutline
 import androidx.compose.material.icons.outlined.Share
@@ -124,12 +125,12 @@ fun NetStorageRows(editing: Boolean, onEnterEdit: () -> Boolean) {
             conns, key = { it.id }, editing = editing, onEnterEdit = onEnterEdit,
             onMove = { order -> store.move(order.map { it.id }) },
             onClick = { c -> if (!editing) actions.open(c.id) },
-            columns = 1, rowHeight = if (space.isEmpty()) 60.dp else 76.dp,
+            columns = 1, rowHeight = if (space.isEmpty()) homeRowHeight() else homeRowHeight() + Space.l + Space.xs,
         ) { c ->
             val sp = space[c.id]
-            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.Dns, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onBackground)
-                HSpace(12.dp)
+            Row(Modifier.fillMaxWidth().padding(horizontal = Space.edge), verticalAlignment = Alignment.CenterVertically) {
+                GlyphIcon(Icons.Outlined.Dns, Icons.Filled.Dns, MaterialTheme.colorScheme.onBackground, homeIconSize())
+                HSpace(Space.iconGap)
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(c.title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -139,7 +140,7 @@ fun NetStorageRows(editing: Boolean, onEnterEdit: () -> Boolean) {
                         c.proto.label + " · " + c.host + if (sp != null) " · " + stringResource(R.string.storage_used, formatSize(sp.total - sp.free), formatSize(sp.total)) else "",
                     )
                     if (sp != null) {
-                        Gap(6.dp)
+                        Gap(Space.s)
                         val used = (1f - sp.free.toFloat() / sp.total).coerceIn(0f, 1f)
                         Box(Modifier.fillMaxWidth().height(4.dp).background(MaterialTheme.colorScheme.outlineVariant)) {
                             Box(Modifier.fillMaxWidth(used).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
@@ -153,11 +154,13 @@ fun NetStorageRows(editing: Boolean, onEnterEdit: () -> Boolean) {
     Hairline()
     Row(
         Modifier.fillMaxWidth().combinedClickable(onClick = { if (!editing) actions.add() }, onLongClick = { onEnterEdit() })
-            .heightIn(min = 48.dp).padding(horizontal = 20.dp, vertical = 10.dp),
+            .heightIn(min = 48.dp).padding(horizontal = Space.edge, vertical = Space.m),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("+", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
-        HSpace(12.dp)
+        Box(Modifier.size(homeIconSize()), contentAlignment = Alignment.Center) {
+            Text("+", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+        }
+        HSpace(Space.iconGap)
         Caption(stringResource(R.string.net_add), color = MaterialTheme.colorScheme.primary)
     }
 }

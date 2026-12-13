@@ -84,7 +84,7 @@ fun SwipeToAct(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(shown.icon(), null, Modifier.size(22.dp), tint = fg)
-                    HSpace(10.dp)
+                    HSpace(Space.iconGap)
                     Text(shown.label(), color = fg, style = MaterialTheme.typography.titleSmall)
                 }
             }

@@ -404,7 +404,8 @@
     </plurals>
     <string name="clean_title">Clean up</string>
     <string name="clean_entry_hint">Find files you can remove</string>
-    <string name="clean_entry_numbers">%1$s safe to clean · %2$s to review</string>
+    <string name="clean_entry_safe">%1$s safe to clean</string>
+    <string name="clean_entry_review">%1$s to review</string>
     <string name="clean_rescan">Scan again</string>
     <string name="clean_scanning">Scanning · %1$d files</string>
     <string name="clean_safe_now">Safe to clean now</string>

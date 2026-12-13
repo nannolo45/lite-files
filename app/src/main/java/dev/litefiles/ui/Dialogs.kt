@@ -166,7 +166,7 @@ fun PropertiesDialog(files: List<File>, onDismiss: () -> Unit) {
 
 @Composable
 private fun Prop(label: String, value: String) {
-    Column(Modifier.padding(vertical = 5.dp)) {
+    Column(Modifier.padding(vertical = Space.xs)) {
         Caption(label)
         Text(value, style = MaterialTheme.typography.bodyMedium)
     }
@@ -198,19 +198,19 @@ fun SortSheet(
         containerColor = MaterialTheme.colorScheme.background,
     ) {
         Column(Modifier.navigationBarsPadding().verticalScroll(rememberScrollState())) {
-            Row(Modifier.padding(start = 20.dp, end = 8.dp, top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(start = Space.edge, end = 8.dp, top = Space.xl), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.label_sort), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
                 TextAction(stringResource(R.string.reset), color = MaterialTheme.colorScheme.onBackground) {
                     commit(listOf(SortRule(SortBy.NAME, true)))
                 }
             }
             Text(
-                stringResource(R.string.sort_help), Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                stringResource(R.string.sort_help), Modifier.padding(horizontal = Space.edge, vertical = 8.dp),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Rule()
             chain.forEachIndexed { i, rule ->
-                Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 20.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = Space.edge, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("${i + 1}", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.width(32.dp))
                     var pick by remember { mutableStateOf(false) }
                     Box(Modifier.weight(1f)) {
@@ -234,7 +234,7 @@ fun SortSheet(
                             }
                         }
                     }
-                    TextAction(if (rule.asc) "↑" else "↓", color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.padding(horizontal = 10.dp)) {
+                    TextAction(if (rule.asc) "↑" else "↓", color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.padding(horizontal = Space.s)) {
                         commit(chain.toMutableList().also { it[i] = rule.copy(asc = !rule.asc) })
                     }
                     if (i > 0) SquareIcon(Icons.Filled.KeyboardArrowUp, stringResource(R.string.move_up)) {
@@ -247,8 +247,8 @@ fun SortSheet(
             }
             val unused = SortBy.entries.filter { b -> chain.none { it.by == b } }
             if (unused.isNotEmpty()) {
-                Caption(stringResource(R.string.sort_then_by), Modifier.padding(start = 20.dp, top = 16.dp))
-                FlowRow(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                Caption(stringResource(R.string.sort_then_by), Modifier.padding(start = Space.edge, top = 16.dp))
+                FlowRow(Modifier.padding(horizontal = Space.edge), horizontalArrangement = Arrangement.spacedBy(Space.l)) {
                     unused.forEach { b ->
                         TextAction("+ " + stringResource(b.label), color = MaterialTheme.colorScheme.onBackground) {
                             commit(chain + SortRule(b, b != SortBy.DATE && b != SortBy.SIZE))
@@ -260,12 +260,12 @@ fun SortSheet(
             Rule()
             ListRow(stringResource(R.string.folders_first), onClick = { onFoldersFirst(!foldersFirst) }) { SquareCheck(foldersFirst) }
             Hairline()
-            Caption(stringResource(R.string.remember_for), Modifier.padding(start = 20.dp, top = 16.dp))
-            Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            Caption(stringResource(R.string.remember_for), Modifier.padding(start = Space.edge, top = 16.dp))
+            Row(Modifier.padding(horizontal = Space.edge), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                 TextAction(stringResource(R.string.all_folders), selected = !folderOnly) { commit(f = false) }
                 TextAction(stringResource(R.string.only_folder, folderName), selected = folderOnly) { commit(f = true) }
             }
-            BlockButton(stringResource(R.string.done), Modifier.fillMaxWidth().padding(20.dp), onClick = onDismiss)
+            BlockButton(stringResource(R.string.done), Modifier.fillMaxWidth().padding(Space.edge), onClick = onDismiss)
         }
     }
 }
@@ -319,9 +319,9 @@ fun FolderPickerDialog(
 @Composable
 private fun PickerRow(label: String, onClick: () -> Unit) {
     Column {
-        Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = Space.m), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(10.dp).background(MaterialTheme.colorScheme.onBackground))
-            HSpace(12.dp)
+            HSpace(Space.iconGap)
             Text(label, maxLines = 1, fontWeight = FontWeight.Bold, overflow = TextOverflow.Ellipsis)
         }
         Hairline()
@@ -364,7 +364,7 @@ private fun ArchiveOption(icon: androidx.compose.ui.graphics.vector.ImageVector,
                 Modifier.size(40.dp).background(if (style == 0) scheme.primary else scheme.surfaceVariant),
                 contentAlignment = Alignment.Center,
             ) { androidx.compose.material3.Icon(icon, null, Modifier.size(22.dp), tint = if (style == 0) scheme.onPrimary else scheme.onBackground) }
-            HSpace(14.dp)
+            HSpace(Space.iconGap)
             Column(Modifier.weight(1f)) {
                 Text(label, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(sub, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
@@ -385,8 +385,8 @@ fun FolderColorDialog(name: String, current: Long?, onDismiss: () -> Unit, onPic
     SwissDialog(stringResource(R.string.color_title, name), onDismiss, confirm = null) {
         Column {
             androidx.compose.foundation.layout.FlowRow(
-                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
-                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Space.m),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Space.m),
             ) {
                 dev.litefiles.data.FolderColorChoices.forEach { c ->
                     val selected = current == c
