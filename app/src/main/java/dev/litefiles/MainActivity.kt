@@ -29,6 +29,13 @@ import dev.litefiles.ui.BrowserViewModel
 import java.io.File
 
 class MainActivity : ComponentActivity() {
+    companion object {
+        /** Other apps (darktable for Android) ask for a folder with this action; see [deliverFolder]. */
+        const val ACTION_PICK_FOLDER = "dev.litefiles.action.PICK_FOLDER"
+        /** In the request: the folder to start in (optional). In the answer: the picked folder's path. */
+        const val EXTRA_PATH = "dev.litefiles.extra.PATH"
+    }
+
     private val vm: BrowserViewModel by viewModels()
 
     override fun attachBaseContext(newBase: Context) {
@@ -69,7 +76,12 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIntent(intent: Intent?) {
-        vm.pickMode = intent?.action == Intent.ACTION_GET_CONTENT || intent?.action == Intent.ACTION_PICK
+        vm.pickFolderMode = intent?.action == ACTION_PICK_FOLDER
+        vm.pickMode = intent?.action == Intent.ACTION_GET_CONTENT || intent?.action == Intent.ACTION_PICK || vm.pickFolderMode
+        if (vm.pickFolderMode) {
+            // Start where the asking app suggests (a path), else in the last folder or at home.
+            intent?.getStringExtra(EXTRA_PATH)?.let(::File)?.takeIf { it.isDirectory }?.let { vm.open(it) }
+        }
         when (intent?.action) {
             "android.intent.action.VIEW_DOWNLOADS" ->
                 vm.open(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS))
@@ -187,6 +199,21 @@ class MainActivity : ComponentActivity() {
         val uri = uriFor(file)
         val data = Intent().setDataAndType(uri, FileOps.mimeOf(file))
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        setResult(RESULT_OK, data)
+        finish()
+    }
+
+    /**
+     * Return a picked folder to the app that asked for one: a tree address of our own folder provider (like the one
+     * Android's picker gives), with lasting read and write rights, plus the plain path for apps that read files directly.
+     */
+    fun deliverFolder(dir: File) {
+        val uri = DocumentsContract.buildTreeDocumentUri(dev.litefiles.data.PlacesProvider.AUTHORITY, dev.litefiles.data.PlacesProvider.idOf(dir))
+        val data = Intent().setData(uri).putExtra(EXTRA_PATH, dir.absolutePath)
+            .addFlags(
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION,
+            )
         setResult(RESULT_OK, data)
         finish()
     }

@@ -424,8 +424,9 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
             live.selection.isNotEmpty() || live.virtual == Virtual.TrashBin -> vm.toggleSelect(item)
             item.isDir -> vm.open(item.file)
             NetPath.isNet(item.file) -> vm.fetchNet(listOf(item.file)) { l ->
-                l.firstOrNull()?.let { if (vm.pickMode) activity.deliverPick(it) else activity.openFile(it) }
+                l.firstOrNull()?.let { if (vm.pickFolderMode) Unit else if (vm.pickMode) activity.deliverPick(it) else activity.openFile(it) }
             }
+            vm.pickFolderMode -> Unit
             vm.pickMode -> activity.deliverPick(item.file)
             FileOps.isZip(item.file) -> dialog = DialogState.Archive(item.file)
             else -> activity.openFile(item.file)
@@ -478,6 +479,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                             home = state.home,
                             title = if (state.home) stringResource(R.string.home_title) else title,
                             pickMode = vm.pickMode,
+                            pickFolder = vm.pickFolderMode,
                             browsing = browsing,
                             settings = settings,
                             bookmarked = state.dir.absolutePath in settings.bookmarks,
@@ -570,6 +572,22 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                             }
                         }
                             }
+                        // Folder picking: the open folder's name and "use this folder" (local folders only).
+                        if (vm.pickFolderMode) {
+                            val usable = browsing && !net && !state.searchActive && state.dir.isDirectory
+                            Row(
+                                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.onBackground).navigationBarsPadding().padding(start = 20.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    if (usable) title else stringResource(R.string.pick_folder_open_one),
+                                    Modifier.weight(1f), color = MaterialTheme.colorScheme.background,
+                                    style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                )
+                                TextAction(stringResource(R.string.cancel), color = MaterialTheme.colorScheme.background, modifier = Modifier.padding(horizontal = 12.dp)) { activity.finish() }
+                                BlockButton(stringResource(R.string.pick_folder_use), accent = true, enabled = usable) { activity.deliverFolder(state.dir) }
+                            }
+                        }
                         if (!vm.pickMode) BlackBar {
                             BarCell(stringResource(R.string.nav_home), Icons.Outlined.Home, selected = state.home, onClick = vm::goHome)
                             // Browse shows the open folder's name; swipe it to walk up and back down the tree.
@@ -923,6 +941,7 @@ private fun MainHeader(
     home: Boolean,
     title: String,
     pickMode: Boolean,
+    pickFolder: Boolean = false,
     browsing: Boolean,
     settings: Settings,
     bookmarked: Boolean,
@@ -952,7 +971,7 @@ private fun MainHeader(
                 TopItem.SETTINGS ->
                     if (pickMode) SquareIcon(Icons.Filled.Search, stringResource(R.string.search), onClick = onSearch)
                     else SquareIcon(Icons.Outlined.Settings, stringResource(R.string.nav_settings), onClick = onSettings)
-                TopItem.NEW -> if (browsing && !pickMode) Box {
+                TopItem.NEW -> if (browsing && (!pickMode || pickFolder)) Box {
                     SquareIcon(Icons.Filled.Add, stringResource(R.string.new_item)) { newMenu = true }
                     DropdownMenu(expanded = newMenu, onDismissRequest = { newMenu = false }, shape = RectangleShape) {
                         MenuText(stringResource(R.string.menu_new_folder)) { newMenu = false; onNewFolder() }
@@ -981,7 +1000,7 @@ private fun MainHeader(
         style = if (title.length > 16) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.displaySmall,
         maxLines = 2, overflow = TextOverflow.Ellipsis,
     )
-    if (pickMode) Caption(stringResource(R.string.choose_file), Modifier.padding(start = 20.dp, bottom = 4.dp), color = MaterialTheme.colorScheme.primary)
+    if (pickMode) Caption(stringResource(if (pickFolder) R.string.choose_folder else R.string.choose_file), Modifier.padding(start = 20.dp, bottom = 4.dp), color = MaterialTheme.colorScheme.primary)
     if (home) Rule()
 }
 
