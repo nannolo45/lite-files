@@ -71,7 +71,8 @@ object FileOps {
      *   in either direction, ordered among themselves by item count (size) or name (type).
      * - Name, then full path, always break remaining ties, so the order never changes between refreshes.
      */
-    fun comparator(chain: List<SortRule>, foldersFirst: Boolean): Comparator<FileItem> {
+    /** [folderBytes]: compare folders by their size in bytes, mixed with files (Clean up lists). */
+    fun comparator(chain: List<SortRule>, foldersFirst: Boolean, folderBytes: Boolean = false): Comparator<FileItem> {
         val nameCmp = Comparator<FileItem> { a, b -> naturalCompare(a.name, b.name) }
         var cmp: Comparator<FileItem> = if (foldersFirst) compareBy { !it.isDir } else Comparator { _, _ -> 0 }
         for (rule in chain) {
@@ -81,6 +82,7 @@ object FileOps {
                 SortBy.DATE -> Comparator { a, b -> dir * a.lastModified.compareTo(b.lastModified) }
                 SortBy.SIZE -> Comparator { a, b ->
                     when {
+                        folderBytes -> dir * a.size.compareTo(b.size)
                         a.isDir != b.isDir -> if (a.isDir) -1 else 1
                         a.isDir -> dir * a.childCount.compareTo(b.childCount)
                         else -> dir * a.size.compareTo(b.size)

@@ -374,6 +374,7 @@ fun HomeContent(
                                     }
                                 }
 
+                                HomeSection.CLEANUP -> CleanupEntry(onClick = { if (!editing) onCleanup() }, onLongClick = { enterEdit() }, showArrow = !editing)
                                 HomeSection.TRASH -> HomeTileRow(
                                     icon = { GlyphIcon(Icons.Outlined.Delete, Icons.Filled.Delete, scheme.onBackground, homeIconSize()) },
                                     title = trashCount.let { n -> if (n == 0) stringResource(R.string.trash_empty) else itemsText(n) },
@@ -389,7 +390,6 @@ fun HomeContent(
                 }
             }
             item(key = "#end") {
-                if (!editing) CleanupEntry(onCleanup)
                 if (!canLongPress && !editing) Box(Modifier.fillMaxWidth().padding(horizontal = Space.edge, vertical = Space.l)) {
                     TextAction(stringResource(R.string.home_edit)) { editing = true }
                 }
@@ -448,15 +448,11 @@ private fun RecentTile(item: FileItem, selected: Boolean, thumbnails: Boolean, t
     }
 }
 
-/** Clean up at the end of Home: a caption and a tile row like Trash, with the last scan's numbers when there is one. */
+/** The Clean up section: a tile row like Trash, with the last scan's numbers when there is one. */
 @Composable
-private fun CleanupEntry(onClick: () -> Unit) {
+private fun CleanupEntry(onClick: () -> Unit, onLongClick: () -> Unit, showArrow: Boolean) {
     val scheme = MaterialTheme.colorScheme
     val last = dev.litefiles.data.Cleanup.last
-    Row(
-        Modifier.fillMaxWidth().padding(top = Space.section).height(Space.xl).padding(horizontal = Space.edge),
-        verticalAlignment = Alignment.CenterVertically,
-    ) { Caption(stringResource(R.string.clean_title)) }
     HomeTileRow(
         icon = { GlyphIcon(Icons.Outlined.CleaningServices, Icons.Filled.CleaningServices, scheme.primary, homeIconSize()) },
         title = if (last == null) stringResource(R.string.clean_entry_hint)
@@ -464,9 +460,7 @@ private fun CleanupEntry(onClick: () -> Unit) {
         subtitle = last?.let {
             stringResource(R.string.clean_entry_review, formatSize(it.bytes(dev.litefiles.data.CleanTier.REVIEW) + it.bytes(dev.litefiles.data.CleanTier.PERSONAL)))
         },
-        showArrow = true,
-        onClick = onClick, onLongClick = {},
+        showArrow = showArrow,
+        onClick = onClick, onLongClick = onLongClick,
     )
-    Gap(Space.xs)
-    Rule()
 }
