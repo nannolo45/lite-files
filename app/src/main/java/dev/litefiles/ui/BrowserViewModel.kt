@@ -220,10 +220,15 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         if (!dir.isDirectory && !NetPath.isNet(dir)) return
         val t = trail
         if (t == null || !(t.absolutePath == dir.absolutePath || t.absolutePath.startsWith(dir.absolutePath.trimEnd('/') + "/"))) trail = dir
+        // A network folder can take a moment to list: until it arrives, show what it held last time (or nothing),
+        // never the previous folder's items.
+        val net = NetPath.isNet(dir)
         _state.update {
             it.copy(
                 dir = dir, selection = emptySet(), searchActive = false, query = "", searchResults = null,
                 home = false, virtual = null, virtualItems = null, netError = null,
+                items = if (net && it.dir != dir) synchronized(netLists) { netLists[dir.path] } ?: emptyList() else it.items,
+                loading = if (net && it.dir != dir) true else it.loading,
             )
         }
         refresh()
@@ -722,6 +727,11 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         else -> e.message ?: str(R.string.msg_error)
     }
 
+    /** Last listing of recently opened network folders, shown at once while the fresh one loads. */
+    private val netLists = object : LinkedHashMap<String, List<FileItem>>(32, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<FileItem>>?) = size > 40
+    }
+
     private fun refreshNet(dir: File) {
         val conn = netConn(dir)
         if (conn == null) { goHome(); return }
@@ -736,6 +746,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                         .sortedWith(FileOps.comparator(s.sortFor(dir.absolutePath), s.foldersFirst))
                 }
             }
+            r.getOrNull()?.let { synchronized(netLists) { netLists[dir.path] = it } }
             if (_state.value.dir != dir) return@launch
             r.onSuccess { items ->
                 val valid = items.mapTo(HashSet()) { it.path }
@@ -887,6 +898,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
             }
             _state.update { it.copy(busy = null, selection = emptySet()) }
             invalidateIndex()
+            synchronized(netLists) { netLists.clear() }
             dev.litefiles.data.FolderStats.clear()
             result.onSuccess { msg -> msg?.let { say(it) } }
                 .onFailure { e ->
