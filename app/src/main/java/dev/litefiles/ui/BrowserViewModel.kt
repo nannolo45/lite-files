@@ -90,6 +90,9 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
 
     var pickMode = false
 
+    /** Another app asked for a folder (PICK_FOLDER): folders open, files are shown but not picked. */
+    var pickFolderMode = false
+
     private var loadJob: Job? = null
     private var searchJob: Job? = null
 

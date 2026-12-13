@@ -60,6 +60,9 @@
     <string name="no_matches">Nessun risultato</string>
     <string name="search_hint">Cerca in %1$s</string>
     <string name="choose_file">Scegli un file</string>
+    <string name="choose_folder">Scegli una cartella</string>
+    <string name="pick_folder_use">Usa questa cartella</string>
+    <string name="pick_folder_open_one">Apri una cartella per sceglierla</string>
     <string name="folder_label">Cartella</string>
     <string name="menu_new_folder">Nuova cartella</string>
     <string name="menu_new_file">Nuovo file</string>
