@@ -576,9 +576,10 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                             }
                         }
                             }
-                        // Folder picking: the open folder's name and "use this folder" (local folders only).
+                        // Folder picking: the open folder's name and "use this folder".
                         if (vm.pickFolderMode) {
-                            val usable = browsing && !net && !state.searchActive && state.dir.isDirectory
+                            // Network folders too: the asking app reads them in place through PlacesProvider.
+                            val usable = browsing && !state.searchActive && (if (net) state.netError == null && NetPath.connId(state.dir) != null else state.dir.isDirectory)
                             Row(
                                 Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.onBackground).navigationBarsPadding().padding(start = 20.dp),
                                 verticalAlignment = Alignment.CenterVertically,
