@@ -740,6 +740,28 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * Folder picking for another app, in a network folder: other apps can only read folders that are on the phone, so the
+     * open network folder is copied (kept in step on later picks) to Pictures/PFM/<name>, then [onReady] gets that copy.
+     */
+    fun copyNetFolderToPhone(onReady: (File) -> Unit) {
+        val dir = _state.value.dir
+        val conn = netConn(dir) ?: return
+        val name = NetPath.path(dir).trimEnd('/').substringAfterLast('/').ifEmpty { conn.title }
+        val target = File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_PICTURES), "PFM/$name")
+        val label = str(R.string.pick_folder_copying)
+        viewModelScope.launch {
+            _state.update { it.copy(busy = label) }
+            val r = withContext(Dispatchers.IO) {
+                runCatching {
+                    Remote.use(getApplication(), conn) { fs -> Remote.mirror(fs, NetPath.path(dir), target) { n -> _state.update { it.copy(busy = "$label $n") } } }
+                }
+            }
+            _state.update { it.copy(busy = null) }
+            r.onSuccess { onReady(target) }.onFailure { say(explain(it)) }
+        }
+    }
+
     /** Files picked in another app, uploaded into the open network folder. */
     fun uploadUris(uris: List<android.net.Uri>) {
         val dir = _state.value.dir

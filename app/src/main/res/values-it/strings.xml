@@ -63,6 +63,8 @@
     <string name="choose_folder">Scegli una cartella</string>
     <string name="pick_folder_use">Usa questa cartella</string>
     <string name="pick_folder_open_one">Apri una cartella per sceglierla</string>
+    <string name="pick_folder_copy">Copia sul telefono</string>
+    <string name="pick_folder_copying">Copia sul telefono…</string>
     <string name="folder_label">Cartella</string>
     <string name="menu_new_folder">Nuova cartella</string>
     <string name="menu_new_file">Nuovo file</string>

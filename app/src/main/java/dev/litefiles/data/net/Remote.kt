@@ -194,6 +194,25 @@ object Remote {
         }
     }
 
+    /**
+     * Make the local folder [target] hold what the network folder [path] holds (subfolders too): files already there with
+     * the same size and date are kept, the rest downloaded. Nothing local is deleted. Hidden and NAS system folders
+     * ("@eaDir", ".@__thumb", ...) are skipped. Returns how many files were downloaded.
+     */
+    fun mirror(fs: RemoteFs, path: String, target: File, onProgress: (String) -> Unit): Int {
+        if (Thread.currentThread().isInterrupted) throw IOException("cancelled")
+        if (!target.isDirectory && !target.mkdirs()) throw OpException(R.string.err_create_folder)
+        var n = 0
+        fs.list(path).filter { !it.name.startsWith(".") && !it.name.startsWith("@") && !it.name.startsWith("#") }.forEach { e ->
+            val local = File(target, e.name)
+            if (e.isDir) n += mirror(fs, e.path, local, onProgress)
+            else if (!(local.isFile && local.length() == e.size && (e.modified <= 0 || local.lastModified() == e.modified))) {
+                fetch(fs, e, local, onProgress); n++
+            }
+        }
+        return n
+    }
+
     /** Copy a local file or folder into the network folder [dir]. Returns its new path. */
     fun upload(fs: RemoteFs, src: File, dir: String, onProgress: (String) -> Unit): String {
         val path = join(dir, uniqueName(fs, dir, src.name))

@@ -575,17 +575,22 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                         // Folder picking: the open folder's name and "use this folder" (local folders only).
                         if (vm.pickFolderMode) {
                             val usable = browsing && !net && !state.searchActive && state.dir.isDirectory
+                            // A network folder can't be read by other apps: copy it to the phone first, then hand over the copy.
+                            val copyable = browsing && net && !state.searchActive && state.netError == null && NetPath.path(state.dir) != "/"
                             Row(
                                 Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.onBackground).navigationBarsPadding().padding(start = 20.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
-                                    if (usable) title else stringResource(R.string.pick_folder_open_one),
+                                    if (usable || copyable) title else stringResource(R.string.pick_folder_open_one),
                                     Modifier.weight(1f), color = MaterialTheme.colorScheme.background,
                                     style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 )
                                 TextAction(stringResource(R.string.cancel), color = MaterialTheme.colorScheme.background, modifier = Modifier.padding(horizontal = 12.dp)) { activity.finish() }
-                                BlockButton(stringResource(R.string.pick_folder_use), accent = true, enabled = usable) { activity.deliverFolder(state.dir) }
+                                if (copyable) BlockButton(stringResource(R.string.pick_folder_copy), accent = true, enabled = state.busy == null) {
+                                    vm.copyNetFolderToPhone { activity.deliverFolder(it) }
+                                }
+                                else BlockButton(stringResource(R.string.pick_folder_use), accent = true, enabled = usable) { activity.deliverFolder(state.dir) }
                             }
                         }
                         if (!vm.pickMode) BlackBar {
