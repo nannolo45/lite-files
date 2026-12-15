@@ -531,4 +531,16 @@
     <string name="net_stage_share"> while opening the share</string>
     <string name="net_searching">Searching… %1$d items listed</string>
     <string name="net_no_results">No matches</string>
+    <string name="act_save_local">Save locally</string>
+    <string name="busy_saving">Saving</string>
+    <string name="msg_saved_to">%1$s saved to %2$s</string>
+    <string name="msg_cancelled">Cancelled</string>
+    <string name="save_dir">Save locally to</string>
+    <string name="save_dir_hint">Folder on the phone where Save locally puts network files</string>
+    <string name="save_dir_title">Save network files where?</string>
+    <string name="target_path_folder">Or type a folder path</string>
+    <string name="progress_files">File %1$d of %2$d</string>
+    <string name="progress_of">%1$s of %2$s</string>
+    <string name="progress_left">%1$s left</string>
+    <string name="progress_estimating">estimating time…</string>
 </resources>

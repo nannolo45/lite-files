@@ -25,7 +25,8 @@ enum class MotionLevel(@StringRes val label: Int) {
 }
 
 /** Actions for selected items. Those before [DIVIDER] sit in the bottom bar, the rest in the ⋮ menu. */
-enum class SelAction { COPY_TO, MOVE_TO, FAVORITE, SHARE, DELETE, DIVIDER, LOCATE, ZIP, CUT, COPY, RENAME, OPEN_WITH, COLOR, PROPERTIES }
+/** SAVE_LOCAL only shows for network items: it copies them into the "Save locally to" folder. */
+enum class SelAction { COPY_TO, MOVE_TO, FAVORITE, SHARE, DELETE, DIVIDER, LOCATE, ZIP, CUT, COPY, RENAME, OPEN_WITH, COLOR, PROPERTIES, SAVE_LOCAL }
 
 /** How bottom-bar buttons are drawn. */
 enum class ButtonStyle(@StringRes val label: Int) {
@@ -241,6 +242,8 @@ data class Settings(
     val trashEnabled: Boolean = true,
     /** Days to keep trashed items; 0 = keep until emptied by hand. */
     val trashDays: Int = 30,
+    /** Where "Save locally" puts network files; empty = Download. */
+    val saveLocalDir: String = "",
     /** "" = follow the phone, otherwise a language tag like "it". */
     val language: String = "",
     val iconStyle: IconStyle = IconStyle.DETAILED,
@@ -344,6 +347,7 @@ class SettingsStore private constructor(context: Context) {
                 ?.split('\n')?.filter { it.isNotBlank() } ?: d.bookmarks,
             trashEnabled = prefs.getBoolean("trashEnabled", d.trashEnabled),
             trashDays = prefs.getInt("trashDays", d.trashDays),
+            saveLocalDir = prefs.getString("saveLocalDir", null) ?: d.saveLocalDir,
             language = prefs.getString("language", d.language) ?: "",
             iconStyle = enumOr(prefs.getString("iconStyle", null), d.iconStyle),
             folderColors = prefs.getString("folderColors", null)?.split('\n')?.mapNotNull { line ->
@@ -436,6 +440,7 @@ class SettingsStore private constructor(context: Context) {
             .putString("bookmarks", s.bookmarks.joinToString("\n"))
             .putBoolean("trashEnabled", s.trashEnabled)
             .putInt("trashDays", s.trashDays)
+            .putString("saveLocalDir", s.saveLocalDir)
             .putString("language", s.language)
             .putString("iconStyle", s.iconStyle.name)
             .putString("homeOrder", s.homeOrder.joinToString(",") { it.name })

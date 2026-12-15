@@ -3,6 +3,7 @@ package dev.litefiles.ui
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.ContentCut
 import androidx.compose.material.icons.outlined.CopyAll
 import androidx.compose.material.icons.outlined.Delete
@@ -36,6 +37,7 @@ fun SelAction.icon(on: Boolean = false): ImageVector = when (this) {
     SelAction.COLOR -> Icons.Outlined.Palette
     SelAction.PROPERTIES -> Icons.Outlined.Info
     SelAction.LOCATE -> Icons.Outlined.FolderOpen
+    SelAction.SAVE_LOCAL -> Icons.Outlined.Download
     SelAction.DIVIDER -> Icons.Outlined.Info
 }
 
@@ -56,6 +58,7 @@ fun SelAction.label(): String = stringResource(
         SelAction.COLOR -> R.string.act_color
         SelAction.PROPERTIES -> R.string.act_info
         SelAction.LOCATE -> R.string.act_locate
+        SelAction.SAVE_LOCAL -> R.string.act_save_local
         SelAction.DIVIDER -> R.string.sel_menu
     },
 )
