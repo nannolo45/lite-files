@@ -530,4 +530,16 @@
     <string name="net_stage_share"> aprendo la condivisione</string>
     <string name="net_searching">Ricerca… %1$d elementi letti</string>
     <string name="net_no_results">Nessun risultato</string>
+    <string name="act_save_local">Salva in locale</string>
+    <string name="busy_saving">Salvataggio</string>
+    <string name="msg_saved_to">%1$s salvati in %2$s</string>
+    <string name="msg_cancelled">Annullato</string>
+    <string name="save_dir">Salva in locale in</string>
+    <string name="save_dir_hint">Cartella del telefono dove Salva in locale mette i file di rete</string>
+    <string name="save_dir_title">Dove salvare i file di rete?</string>
+    <string name="target_path_folder">Oppure scrivi il percorso di una cartella</string>
+    <string name="progress_files">File %1$d di %2$d</string>
+    <string name="progress_of">%1$s di %2$s</string>
+    <string name="progress_left">%1$s rimanenti</string>
+    <string name="progress_estimating">stima del tempo…</string>
 </resources>

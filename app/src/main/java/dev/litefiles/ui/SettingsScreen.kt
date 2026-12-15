@@ -482,6 +482,24 @@ fun SettingsScreen(
                 ListRow(addTitle, stringResource(R.string.net_add_sub), onClick = netActions.add) { Text("+", style = MaterialTheme.typography.titleLarge) }
             }
             Hairline()
+            // Where "Save locally" puts network files.
+            var pickSaveDir by remember { mutableStateOf(false) }
+            val downloads = remember { android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS).absolutePath }
+            val saveTitle = stringResource(R.string.save_dir)
+            Box(Modifier.findMark(saveTitle)) {
+                ListRow(saveTitle, s.saveLocalDir.ifEmpty { downloads }, onClick = { pickSaveDir = true }) { Text("→", style = MaterialTheme.typography.titleLarge) }
+            }
+            Hairline()
+            if (pickSaveDir) GestureTargetDialog(
+                initial = s.saveLocalDir.ifEmpty { downloads },
+                currentDir = currentDir,
+                favorites = s.bookmarks.filterNot { it.startsWith(dev.litefiles.data.net.NetPath.ROOT + "/") },
+                onDismiss = { pickSaveDir = false },
+                foldersOnly = true,
+            ) { path ->
+                pickSaveDir = false
+                update { it.copy(saveLocalDir = if (path == downloads) "" else path) }
+            }
             var cache by remember { androidx.compose.runtime.mutableLongStateOf(-1L) }
             LaunchedEffect(Unit) { cache = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { dev.litefiles.data.net.Remote.cacheSize(ctx) } }
             val cacheTitle = stringResource(R.string.net_cache)
@@ -596,10 +614,13 @@ private fun <T> Choice(
 
 /** Choose what an "open a folder or file" gesture opens: the folder you were in, a favorite, or any path. */
 @Composable
-private fun GestureTargetDialog(initial: String, currentDir: String, favorites: List<String>, onDismiss: () -> Unit, onPick: (String) -> Unit) {
+private fun GestureTargetDialog(
+    initial: String, currentDir: String, favorites: List<String>, onDismiss: () -> Unit,
+    foldersOnly: Boolean = false, onPick: (String) -> Unit,
+) {
     var path by remember { mutableStateOf(initial) }
-    val valid = path.isNotBlank() && java.io.File(path).exists()
-    SwissDialog(stringResource(R.string.target_title), onDismiss, stringResource(R.string.target_use) to { if (valid) onPick(path.trimEnd('/').ifEmpty { "/" }) }, confirmEnabled = valid) {
+    val valid = path.isNotBlank() && java.io.File(path).let { if (foldersOnly) it.isDirectory else it.exists() }
+    SwissDialog(stringResource(if (foldersOnly) R.string.save_dir_title else R.string.target_title), onDismiss, stringResource(R.string.target_use) to { if (valid) onPick(path.trimEnd('/').ifEmpty { "/" }) }, confirmEnabled = valid) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
             @Composable
             fun Option(label: String, p: String) {
@@ -611,7 +632,7 @@ private fun GestureTargetDialog(initial: String, currentDir: String, favorites: 
             Caption(stringResource(R.string.target_quick), Modifier.padding(bottom = 4.dp))
             Option(stringResource(R.string.target_current), currentDir)
             favorites.forEach { f -> Option(java.io.File(f).name.ifEmpty { f }, f) }
-            Caption(stringResource(R.string.target_path), Modifier.padding(top = 12.dp, bottom = 4.dp))
+            Caption(stringResource(if (foldersOnly) R.string.target_path_folder else R.string.target_path), Modifier.padding(top = 12.dp, bottom = 4.dp))
             androidx.compose.material3.OutlinedTextField(
                 value = path, onValueChange = { path = it }, singleLine = true, shape = RectangleShape,
                 modifier = Modifier.fillMaxWidth(), isError = path.isNotBlank() && !valid,
@@ -728,7 +749,7 @@ private fun settingsIndex(): List<SettingHit> {
     add(9, R.string.gb_title, R.string.gb_sub)
     add(3, R.string.drag_select, R.string.drag_select_sub); add(3, R.string.drag_select_sens); add(3, R.string.sel_actions, R.string.sel_hint)
     add(4, R.string.confirm_delete); add(4, R.string.use_trash, R.string.use_trash_sub); add(4, R.string.trash_after)
-    add(11, R.string.net_add, R.string.net_add_sub); add(11, R.string.net_cache, R.string.net_cache_hint)
+    add(11, R.string.net_add, R.string.net_add_sub); add(11, R.string.net_cache, R.string.net_cache_hint); add(11, R.string.save_dir, R.string.save_dir_hint)
     add(5, R.string.sec_language); add(6, R.string.make_default); add(7, R.string.tutorial)
     return out
 }

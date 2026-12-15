@@ -158,28 +158,49 @@ object FileOps {
         return c == p || c.startsWith("$p/")
     }
 
-    /** Copy or move [sources] into [destDir]. Returns the list of created files. */
+    /** Bytes and files under [f] (itself, if it's a file). */
+    fun measure(f: File): Pair<Long, Int> =
+        if (f.isDirectory) folderSize(f) else f.length() to 1
+
+    /** Copy or move [sources] into [destDir], reporting to [Progress]. Returns the list of created files. */
     fun transfer(sources: List<File>, destDir: File, move: Boolean, onProgress: (String) -> Unit): List<File> {
         val created = ArrayList<File>()
+        val sizes = sources.associateWith { if (it.exists()) measure(it) else 0L to 0 }
+        Progress.plan(sizes.values.sumOf { it.first }, sizes.values.sumOf { it.second })
         for (src in sources) {
+            val (bytes, count) = sizes.getValue(src)
             if (!src.exists()) continue
             if (src.isDirectory && isInside(destDir, src)) throw OpException(R.string.err_inside_itself, src.name)
-            if (move && src.parentFile?.canonicalPath == destDir.canonicalPath) continue
-            onProgress(src.name)
+            if (move && src.parentFile?.canonicalPath == destDir.canonicalPath) { Progress.skip(bytes, count); continue }
+            Progress.check()
             val target = uniqueTarget(destDir, src.name)
             if (move && src.renameTo(target)) {
+                Progress.skip(bytes, count)
                 created += target; continue
             }
-            if (src.isDirectory) {
-                if (!src.copyRecursively(target, overwrite = false)) throw OpException(R.string.err_copy, src.name)
-            } else {
-                // A copy is a new file: like copied folders, it gets the time it was made. Moves keep their date.
-                src.copyTo(target, overwrite = false)
+            // A copy is a new file: like copied folders, it gets the time it was made. Moves keep their date.
+            try {
+                copyTree(src, target, keepDate = move, onProgress)
+            } catch (e: Throwable) {
+                // Don't leave half a copy behind (when moving, the original is still whole at this point).
+                target.deleteRecursively()
+                throw e
             }
             if (move && !src.deleteRecursively()) throw OpException(R.string.err_remove, src.name)
             created += target
         }
         return created
+    }
+
+    private fun copyTree(src: File, target: File, keepDate: Boolean, onProgress: (String) -> Unit) {
+        if (src.isDirectory) {
+            if (!target.isDirectory && !target.mkdirs()) throw OpException(R.string.err_copy, src.name)
+            src.listFiles()?.forEach { copyTree(it, File(target, it.name), keepDate, onProgress) }
+        } else {
+            onProgress(src.name)
+            src.inputStream().use { i -> target.outputStream().use { o -> Progress.pump(i, o) } }
+        }
+        if (keepDate) target.setLastModified(src.lastModified())
     }
 
     fun delete(files: List<File>): Int = files.count { it.deleteRecursively() }

@@ -7,6 +7,8 @@ import androidx.lifecycle.viewModelScope
 import dev.litefiles.R
 import dev.litefiles.data.Category
 import dev.litefiles.data.OpException
+import dev.litefiles.data.CancelledException
+import dev.litefiles.data.Progress
 import dev.litefiles.data.FileItem
 import dev.litefiles.data.FileKind
 import android.graphics.Bitmap
@@ -481,6 +483,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
             runOp(if (clip.cut) R.string.busy_moving else R.string.busy_copying) { progress ->
                 val ctx = getApplication<Application>()
                 val created = dev.litefiles.data.net.Remote.use(ctx, remote.conn) { fs ->
+                    plan(Remote.measure(fs, remote.entries))
                     remote.entries.map { e ->
                         val f = dev.litefiles.data.net.Remote.download(fs, e, dest, progress)
                         if (clip.cut) dev.litefiles.data.net.Remote.deleteTree(fs, e)
@@ -571,6 +574,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                 val conn = netConn() ?: return@runOp null
                 val entries = files.mapNotNull { netEntries[it.path] }
                 val made = Remote.use(getApplication(), conn) { fs ->
+                    plan(Remote.measure(fs, entries))
                     entries.map { e -> Remote.download(fs, e, dest, progress).also { if (move) Remote.deleteTree(fs, e) } }
                 }
                 FileOps.scan(getApplication(), made)
@@ -582,6 +586,27 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
             val created = FileOps.transfer(files, dest, move, progress)
             FileOps.scan(getApplication(), created + if (move) files else emptyList())
             str(if (move) R.string.msg_moved_to else R.string.msg_copied_to, items(created.size), dest.name)
+        }
+    }
+
+    /** The folder "Save locally" copies network items into (Download unless chosen in Settings). */
+    fun saveLocalDir(): File = settings.value.saveLocalDir.takeIf { it.isNotEmpty() }?.let(::File)?.takeIf { it.isDirectory }
+        ?: Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+
+    /** Copy selected network items to the phone in one tap. */
+    fun saveLocally(files: List<File>) {
+        val conn = netConn() ?: return
+        val entries = files.mapNotNull { netEntries[it.path] }
+        if (entries.isEmpty()) return
+        val dest = saveLocalDir()
+        runOp(R.string.busy_saving) { progress ->
+            dest.mkdirs()
+            val made = Remote.use(getApplication(), conn) { fs ->
+                plan(Remote.measure(fs, entries))
+                entries.map { e -> Remote.download(fs, e, dest, progress) }
+            }
+            FileOps.scan(getApplication(), made)
+            str(R.string.msg_saved_to, items(made.size), dest.name)
         }
     }
 
@@ -810,15 +835,19 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         val label = str(R.string.net_busy_opening)
         viewModelScope.launch {
             _state.update { it.copy(busy = label) }
+            Progress.begin(label)
+            Progress.plan(entries.sumOf { it.size }, entries.size)
             val r = withContext(Dispatchers.IO) {
                 runCatching {
                     Remote.use(getApplication(), conn) { fs ->
-                        entries.map { e -> Remote.cached(getApplication(), fs, conn.id, e) { n -> _state.update { it.copy(busy = "$label $n") } } }
+                        entries.map { e -> Remote.cached(getApplication(), fs, conn.id, e) { n -> Progress.file(n) } }
                     }
                 }
             }
+            val cancelled = Progress.cancelled
+            Progress.end()
             _state.update { it.copy(busy = null) }
-            r.onSuccess(onReady).onFailure { say(explain(it)) }
+            r.onSuccess(onReady).onFailure { if (!cancelled && it !is CancelledException) say(explain(it)) }
         }
     }
 
@@ -827,6 +856,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         val dir = _state.value.dir
         val conn = netConn(dir) ?: return
         runOp(R.string.net_busy_uploading) { p ->
+            plan(0L to uris.size)
             val cr = getApplication<Application>().contentResolver
             Remote.use(getApplication(), conn) { fs ->
                 uris.forEach { uri ->
@@ -838,6 +868,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                             if (!c.isNull(1)) size = c.getLong(1)
                         }
                     }
+                    if (size > 0) plan(size to 0)
                     p(name)
                     (cr.openInputStream(uri) ?: throw OpException(R.string.msg_error)).use { Remote.uploadStream(fs, it, name, size, NetPath.path(dir)) }
                 }
@@ -855,6 +886,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
             val remote = clip.remote
             val n = when {
                 remote == null -> {
+                    plan(clip.files.fold(0L to 0) { acc, f -> FileOps.measure(f).let { (b, c) -> acc.first + b to acc.second + c } })
                     val sent = Remote.use(ctx, conn) { fs -> clip.files.count { f -> Remote.upload(fs, f, here, p); true } }
                     if (clip.cut) { FileOps.delete(clip.files); FileOps.scan(ctx, clip.files) }
                     sent
@@ -870,6 +902,8 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                 else -> {
                     val tmp = File(ctx.cacheDir, "net-transfer").apply { deleteRecursively(); mkdirs() }
                     try {
+                        // Down, then up again: every byte goes through twice.
+                        Remote.use(ctx, remote.conn) { fs -> Remote.measure(fs, remote.entries) }.let { (b, c) -> plan(b * 2 to c * 2) }
                         remote.entries.count { e ->
                             val local = Remote.use(ctx, remote.conn) { Remote.download(it, e, tmp, p) }
                             Remote.use(ctx, conn) { Remote.upload(it, local, here, p) }
@@ -887,15 +921,23 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private fun plan(sizes: Pair<Long, Int>) = Progress.plan(sizes.first, sizes.second)
+
+    /** Cancel the running copy, move, upload or download (at the next chunk). */
+    fun cancelOp() = Progress.cancel()
+
     private fun runOp(labelRes: Int?, block: suspend ((String) -> Unit) -> String?) {
         val label = labelRes?.let { str(it) }
         viewModelScope.launch {
-            if (label != null) _state.update { it.copy(busy = label) }
+            if (label != null) { _state.update { it.copy(busy = label) }; Progress.begin(label) }
             val result = runCatching {
                 withContext(Dispatchers.IO) {
-                    block { name -> _state.update { it.copy(busy = "$label $name") } }
+                    block { name -> if (label != null) Progress.file(name) }
                 }
             }
+            // A server library may wrap the cancel in its own error: the flag says what really happened.
+            val cancelled = label != null && Progress.cancelled
+            if (label != null) Progress.end()
             _state.update { it.copy(busy = null, selection = emptySet()) }
             invalidateIndex()
             synchronized(netLists) { netLists.clear() }
@@ -903,8 +945,9 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
             result.onSuccess { msg -> msg?.let { say(it) } }
                 .onFailure { e ->
                     say(
-                        when (e) {
-                            is OpException -> explain(e)
+                        when {
+                            cancelled || e is CancelledException -> str(R.string.msg_cancelled)
+                            e is OpException -> explain(e)
                             else -> e.message ?: str(R.string.msg_error)
                         },
                     )

@@ -175,6 +175,7 @@ private sealed interface DialogState {
 @Composable
 fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settings, onOpenSettings: (Set<GestureTrigger>) -> Unit, onOpenCleanup: () -> Unit = {}) {
     val state by vm.state.collectAsStateWithLifecycle()
+    val opProgress by dev.litefiles.data.Progress.state.collectAsStateWithLifecycle()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
@@ -365,7 +366,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
         SelAction.LOCATE -> single != null && state.searchResults != null
         SelAction.FAVORITE -> allDirs
         SelAction.COLOR -> single != null && isDir(single)
-        SelAction.COPY_TO, SelAction.MOVE_TO, SelAction.DELETE, SelAction.CUT, SelAction.COPY, SelAction.ZIP -> true
+        SelAction.COPY_TO, SelAction.MOVE_TO, SelAction.DELETE, SelAction.CUT, SelAction.COPY, SelAction.ZIP, SelAction.SAVE_LOCAL -> true
         else -> false
     } else when (a) {
         SelAction.FAVORITE -> allDirs
@@ -375,7 +376,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
         SelAction.COLOR -> single?.isDirectory == true
         // Useful where files come from many folders: search, categories, Recent.
         SelAction.LOCATE -> single != null && (state.searchResults != null || state.virtual != null || single.parentFile?.absolutePath != state.dir.absolutePath)
-        SelAction.DIVIDER -> false
+        SelAction.DIVIDER, SelAction.SAVE_LOCAL -> false
         else -> true
     }
     // Runs on the selection, or on one swiped file.
@@ -397,6 +398,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
             SelAction.COLOR -> files.singleOrNull()?.let { dialog = DialogState.FolderColor(it) }
             SelAction.PROPERTIES -> dialog = DialogState.Properties(files)
             SelAction.LOCATE -> files.singleOrNull()?.let { vm.reveal(it) }
+            SelAction.SAVE_LOCAL -> vm.saveLocally(files)
             SelAction.DIVIDER -> Unit
         }
     }
@@ -529,7 +531,9 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                     }
                     if (!state.home || selecting || state.searchActive) Rule()
                     val busy = state.busy
-                    if (busy != null || state.searching || state.refreshing || (state.loading && state.items.isEmpty() && browsing)) {
+                    val op = opProgress
+                    if (busy != null && op != null) TransferBar(op, vm::cancelOp)
+                    else if (busy != null || state.searching || state.refreshing || (state.loading && state.items.isEmpty() && browsing)) {
                         LinearProgressIndicator(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.primary, trackColor = Color.Transparent)
                         if (busy != null) Text(
                             busy, Modifier.padding(horizontal = Space.edge, vertical = 4.dp),

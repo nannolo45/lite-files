@@ -4,6 +4,9 @@ import android.content.Context
 import dev.litefiles.R
 import dev.litefiles.data.FileOps
 import dev.litefiles.data.OpException
+import dev.litefiles.data.Progress
+import dev.litefiles.data.ProgressInput
+import dev.litefiles.data.ProgressOutput
 import java.io.Closeable
 import java.io.File
 import java.io.FilterInputStream
@@ -182,7 +185,12 @@ object Remote {
     /** Copy [entry] (a file or a whole folder) from the network into the local folder [dest]. */
     fun download(fs: RemoteFs, entry: RemoteEntry, dest: File, onProgress: (String) -> Unit): File {
         val target = FileOps.uniqueTarget(dest, entry.name)
-        fetch(fs, entry, target, onProgress)
+        try {
+            fetch(fs, entry, target, onProgress)
+        } catch (e: Throwable) {
+            target.deleteRecursively() // no half-copied folders left behind
+            throw e
+        }
         return target
     }
 
@@ -195,7 +203,7 @@ object Remote {
             onProgress(entry.name)
             val part = File(target.parentFile, ".${target.name}.part")
             try {
-                part.outputStream().use { fs.read(entry.path, it) }
+                part.outputStream().use { fs.read(entry.path, ProgressOutput(it)) }
                 if (!part.renameTo(target)) throw IOException("rename failed")
                 if (entry.modified > 0) target.setLastModified(entry.modified)
             } finally {
@@ -207,7 +215,13 @@ object Remote {
     /** Copy a local file or folder into the network folder [dir]. Returns its new path. */
     fun upload(fs: RemoteFs, src: File, dir: String, onProgress: (String) -> Unit): String {
         val path = join(dir, uniqueName(fs, dir, src.name))
-        send(fs, src, path, onProgress)
+        try {
+            send(fs, src, path, onProgress)
+        } catch (e: Throwable) {
+            // Take the half-sent copy away again, if the server still answers.
+            runCatching { fs.stat(path)?.let { deleteTree(fs, it) } }
+            throw e
+        }
         return path
     }
 
@@ -217,15 +231,31 @@ object Remote {
             src.listFiles()?.forEach { send(fs, it, join(path, it.name), onProgress) }
         } else {
             onProgress(src.name)
-            src.inputStream().use { fs.write(path, it, src.length()) }
+            src.inputStream().use { fs.write(path, ProgressInput(it), src.length()) }
         }
     }
 
     /** Upload from any stream (e.g. a file picked in another app). */
     fun uploadStream(fs: RemoteFs, input: InputStream, name: String, size: Long, dir: String): String {
         val path = join(dir, uniqueName(fs, dir, name))
-        fs.write(path, input, size)
+        try {
+            fs.write(path, ProgressInput(input), size)
+        } catch (e: Throwable) {
+            runCatching { fs.delete(path, false) }
+            throw e
+        }
         return path
+    }
+
+    /** Bytes and files under [entries], listing folders on the server. */
+    fun measure(fs: RemoteFs, entries: List<RemoteEntry>): Pair<Long, Int> {
+        var bytes = 0L; var count = 0
+        fun walk(e: RemoteEntry) {
+            Progress.check()
+            if (e.isDir) fs.list(e.path).forEach(::walk) else { bytes += e.size.coerceAtLeast(0); count++ }
+        }
+        entries.forEach(::walk)
+        return bytes to count
     }
 
     fun deleteTree(fs: RemoteFs, entry: RemoteEntry) {
