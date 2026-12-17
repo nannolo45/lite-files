@@ -122,6 +122,7 @@ fun SettingsScreen(
     onLanguage: (String) -> Unit,
     currentDir: String,
     scroll: androidx.compose.foundation.ScrollState,
+    onTour: () -> Unit,
     onBack: () -> Unit,
 ) {
     val ctx = LocalContext.current
@@ -178,7 +179,7 @@ fun SettingsScreen(
                             val selected = s.accent == c
                             Box(
                                 Modifier.size(44.dp)
-                                    .border(if (selected) 3.dp else 0.dp, MaterialTheme.colorScheme.onBackground)
+                                    .then(if (selected) Modifier.border(3.dp, MaterialTheme.colorScheme.onBackground) else Modifier)
                                     .padding(if (selected) 6.dp else 0.dp)
                                     .background(Color(c).let { if (it == Color.Black) MaterialTheme.colorScheme.onBackground else it })
                                     .clickable { update { it.copy(accent = c) } },
@@ -535,7 +536,11 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Hairline()
-            // Opens in the browser: PFM itself has no internet permission.
+            Box(Modifier.findMark(stringResource(R.string.ob_replay))) {
+                ListRow(stringResource(R.string.ob_replay), stringResource(R.string.ob_replay_sub), onClick = onTour) { Text("→", style = MaterialTheme.typography.titleLarge) }
+            }
+            Hairline()
+            // Opens in the browser.
             // The guide matches the language PFM is showing (Italian strings -> Italian guide).
             val tutorialUrl = if (androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "it") TUTORIAL_URL_IT else TUTORIAL_URL
             ListRow(stringResource(R.string.tutorial), stringResource(R.string.tutorial_sub), onClick = {
@@ -750,7 +755,7 @@ private fun settingsIndex(): List<SettingHit> {
     add(3, R.string.drag_select, R.string.drag_select_sub); add(3, R.string.drag_select_sens); add(3, R.string.sel_actions, R.string.sel_hint)
     add(4, R.string.confirm_delete); add(4, R.string.use_trash, R.string.use_trash_sub); add(4, R.string.trash_after)
     add(11, R.string.net_add, R.string.net_add_sub); add(11, R.string.net_cache, R.string.net_cache_hint); add(11, R.string.save_dir, R.string.save_dir_hint)
-    add(5, R.string.sec_language); add(6, R.string.make_default); add(7, R.string.tutorial)
+    add(5, R.string.sec_language); add(6, R.string.make_default); add(7, R.string.tutorial); add(7, R.string.ob_replay, R.string.ob_replay_sub)
     return out
 }
 

@@ -23,8 +23,9 @@ PFM (Plain Files Manager) is a fast, plain file manager for Android 8.0 and newe
 ## Install and first start
 
 1. Download the latest `PFM-x.y.z.apk` from [Releases](https://github.com/nannolo45/lite-files/releases) and open it on your phone.
-2. On first start PFM asks for **All files access**. This lets it browse, copy, move and delete files anywhere on your phone. Nothing leaves your device.
-3. Updates install over the top and keep your settings.
+2. On first start a short setup walks you through language, **All files access** (needed to browse, copy, move and delete files anywhere on your phone), theme and accent, list or grid, and making PFM the default. A tour follows, with small animated screens for Home, gestures, the Browse tab, selecting, file swipes, Trash and network storage. **Skip** leaves at any point.
+3. You can run the setup and tour again from **Settings › About › Setup and tour**.
+4. Updates install over the top and keep your settings.
 
 ## Home
 
