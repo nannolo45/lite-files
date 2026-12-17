@@ -517,13 +517,28 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                         onSort = { dialog = DialogState.Sort },
                         onGrid = { g -> vm.updateSettings { it.copy(gridView = g) } },
                     )
+                    // Total size of everything in the trash, shown before the auto-delete note.
+                    val trashItems = if (isTrash) state.virtualItems else null
+                    val trashBytes by produceState<Long?>(null, trashItems, dev.litefiles.data.FolderStats.generation.intValue) {
+                        value = trashItems?.takeIf { it.isNotEmpty() }?.let { list ->
+                            withContext(Dispatchers.IO) {
+                                list.sumOf { if (it.isDir) dev.litefiles.data.FolderStats.get(it.file).bytes else it.file.length() }
+                            }
+                        }
+                    }
                     if (isTrash && !selecting) Row(
                         Modifier.fillMaxWidth().padding(start = Space.edge, end = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        if (!trashItems.isNullOrEmpty()) Text(
+                            trashBytes?.let { formatSize(it) } ?: "…",
+                            Modifier.padding(end = Space.m),
+                            style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"), maxLines = 1,
+                        )
                         Text(
                             if (settings.trashDays > 0) stringResource(R.string.trash_auto, settings.trashDays) else stringResource(R.string.trash_never),
                             Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                         if (!state.virtualItems.isNullOrEmpty()) TextAction(stringResource(R.string.trash_empty_action), color = MaterialTheme.colorScheme.primary) {
                             dialog = DialogState.EmptyTrash

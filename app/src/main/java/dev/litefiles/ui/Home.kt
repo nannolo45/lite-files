@@ -207,6 +207,11 @@ fun HomeContent(
         value = if (!settings.trashEnabled || trashRoots.isEmpty()) 0
         else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { dev.litefiles.data.Trash.list(trashRoots).size }.getOrDefault(0) }
     }
+    // Its total size, counted after the item count (folders are walked, so this can take a moment).
+    val trashBytes by androidx.compose.runtime.produceState<Long?>(null, trashCount, dev.litefiles.data.FolderStats.generation.intValue) {
+        value = if (trashCount <= 0) null
+        else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { dev.litefiles.data.Trash.totalBytes(trashRoots) }.getOrNull() }
+    }
     val visible = settings.homeOrder.filter { section ->
         (editing || section !in settings.homeHidden) && when (section) {
             HomeSection.PINNED -> settings.bookmarks.isNotEmpty()
@@ -377,7 +382,7 @@ fun HomeContent(
                                 HomeSection.CLEANUP -> CleanupEntry(onClick = { if (!editing) onCleanup() }, onLongClick = { enterEdit() }, showArrow = !editing)
                                 HomeSection.TRASH -> HomeTileRow(
                                     icon = { GlyphIcon(Icons.Outlined.Delete, Icons.Filled.Delete, scheme.onBackground, homeIconSize()) },
-                                    title = trashCount.let { n -> if (n == 0) stringResource(R.string.trash_empty) else itemsText(n) },
+                                    title = trashCount.let { n -> if (n == 0) stringResource(R.string.trash_empty) else itemsText(n) + (trashBytes?.let { " · " + formatSize(it) } ?: "") },
                                     subtitle = if (settings.trashDays > 0) stringResource(R.string.trash_auto, settings.trashDays) else stringResource(R.string.trash_never),
                                     showArrow = !editing,
                                     onClick = { if (!editing) onTrash() }, onLongClick = { enterEdit() },
