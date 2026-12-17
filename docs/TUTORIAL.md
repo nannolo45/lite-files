@@ -135,7 +135,7 @@ PFM can open folders on a NAS, a computer or a server on your network: **SMB** (
 
 ## Trash
 
-Deleted files go to the Trash first, if it is on in **Settings > Delete and trash**. From the Trash you can **Restore** files or **Delete forever**. Trash is emptied automatically after 7, 14, 30 or 90 days, or never.
+Deleted files go to the Trash first, if it is on in **Settings > Delete and trash**. From the Trash you can **Restore** files or **Delete forever**. Trash is emptied automatically after 7, 14, 30 or 90 days, or never. The Trash shows its total size at the top, and on its Home tile next to the item count. When you select files anywhere, the header shows how many you picked and their combined size (folders included).
 
 ## Gestures
 

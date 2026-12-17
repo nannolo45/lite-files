@@ -135,7 +135,7 @@ PFM può aprire cartelle su un NAS, un computer o un server della tua rete: **SM
 
 ## Cestino
 
-Se il Cestino è attivo in **Impostazioni > Eliminazione e cestino**, i file eliminati finiscono prima lì. Dal Cestino puoi **Ripristinare** i file oppure **Eliminarli per sempre**. Il Cestino si svuota da solo dopo 7, 14, 30 o 90 giorni, oppure mai.
+Se il Cestino è attivo in **Impostazioni > Eliminazione e cestino**, i file eliminati finiscono prima lì. Dal Cestino puoi **Ripristinare** i file oppure **Eliminarli per sempre**. Il Cestino si svuota da solo dopo 7, 14, 30 o 90 giorni, oppure mai. In alto il Cestino mostra la sua dimensione totale, che compare anche sul riquadro in Home accanto al numero di elementi. Quando selezioni dei file, ovunque, l'intestazione mostra quanti sono e la loro dimensione complessiva (cartelle comprese).
 
 ## Gesti
 

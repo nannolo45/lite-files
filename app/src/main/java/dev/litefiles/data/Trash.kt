@@ -60,6 +60,10 @@ object Trash {
     fun list(roots: List<File>): List<TrashEntry> =
         dirs(roots).flatMap { readIndex(it) }.sortedByDescending { it.deletedAt }
 
+    /** Total bytes held in the trash (folders counted at every level, cached by [FolderStats]). */
+    suspend fun totalBytes(roots: List<File>): Long =
+        list(roots).sumOf { e -> if (e.file.isDirectory) FolderStats.get(e.file).bytes else e.file.length() }
+
     fun entryFor(file: File, roots: List<File>): TrashEntry? = list(roots).firstOrNull { it.file == file }
 
     /** Put items back where they were (with a new name if something is in the way). */
