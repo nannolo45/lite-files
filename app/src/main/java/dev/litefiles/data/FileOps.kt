@@ -14,6 +14,8 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.util.Locale
+import java.util.zip.CRC32
+import java.util.zip.Deflater
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
@@ -320,10 +322,32 @@ object FileOps {
         return count
     }
 
-    /** Zip [sources] into a new archive inside [destDir]. */
+    /**
+     * Formats whose data is already compressed. Deflate can't shrink them (it saves well under 1%),
+     * so they're stored as-is: the zip comes out the same size but is made much faster.
+     */
+    private val precompressed = setOf(
+        "jpg", "jpeg", "png", "gif", "webp", "heic", "heif", "avif", "dng",
+        "mp4", "mkv", "webm", "mov", "3gp", "avi", "m4v",
+        "mp3", "m4a", "aac", "ogg", "opus", "flac",
+        "zip", "rar", "7z", "gz", "bz2", "xz", "zst", "apk", "apks", "xapk", "aab", "jar", "epub", "cbz",
+        "docx", "xlsx", "pptx", "odt", "ods", "odp",
+    )
+
+    private fun storedEntry(f: File, rel: String): ZipEntry {
+        val crc = CRC32()
+        val buf = ByteArray(64 * 1024)
+        f.inputStream().use { ins -> while (true) { val n = ins.read(buf); if (n < 0) break; crc.update(buf, 0, n) } }
+        return ZipEntry(rel).apply {
+            method = ZipEntry.STORED; size = f.length(); compressedSize = f.length(); this.crc = crc.value
+        }
+    }
+
+    /** Zip [sources] into a new archive inside [destDir], at maximum Deflate level. */
     fun zip(sources: List<File>, destDir: File, name: String, onProgress: (String) -> Unit): File {
         val target = uniqueTarget(destDir, if (name.endsWith(".zip", true)) name else "$name.zip")
         ZipOutputStream(BufferedOutputStream(FileOutputStream(target))).use { zout ->
+            zout.setLevel(Deflater.BEST_COMPRESSION)
             for (src in sources) {
                 val base = src.parentFile ?: continue
                 src.walkTopDown().forEach { f ->
@@ -333,7 +357,9 @@ object FileOps {
                         zout.putNextEntry(ZipEntry("$rel/").apply { time = f.lastModified() }); zout.closeEntry()
                     } else {
                         onProgress(f.name)
-                        zout.putNextEntry(ZipEntry(rel).apply { time = f.lastModified() })
+                        val ext = f.extension.lowercase(Locale.ROOT)
+                        val entry = if (ext in precompressed) storedEntry(f, rel) else ZipEntry(rel)
+                        zout.putNextEntry(entry.apply { time = f.lastModified() })
                         f.inputStream().buffered().use { it.copyTo(zout) }
                         zout.closeEntry()
                     }
