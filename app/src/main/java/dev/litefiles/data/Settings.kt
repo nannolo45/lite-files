@@ -300,6 +300,8 @@ data class Settings(
     /** Order of the row details, and where each one goes. */
     val rowDetails: List<RowDetail> = RowDetail.entries,
     val detailPlaces: Map<RowDetail, DetailPlace> = DefaultDetailPlaces,
+    /** The first-run setup and tour has been finished or skipped. */
+    val onboarded: Boolean = false,
 ) {
     fun backFor(t: GestureTrigger, home: Boolean): GestureBack = gestureBacks[gestureKey(t, home)] ?: gestureBack
 
@@ -416,6 +418,8 @@ class SettingsStore private constructor(context: Context) {
                 val pl = DetailPlace.entries.firstOrNull { it.name == p.substringAfter(':', "") }
                 if (r == null || pl == null) null else r to pl
             }.toMap(),
+            // Installs from before the setup existed already have saved settings: they skip it (it can be replayed from Settings).
+            onboarded = prefs.getBoolean("onboarded", prefs.contains("themeMode")),
         )
     }
 
@@ -480,6 +484,7 @@ class SettingsStore private constructor(context: Context) {
             .putBoolean("folderInfo", s.folderInfo)
             .putString("typeLabel", s.typeLabel.name)
             .putString("rowDetails2", s.rowDetails.joinToString(",") { "${it.name}:${(s.detailPlaces[it] ?: DetailPlace.OFF).name}" })
+            .putBoolean("onboarded", s.onboarded)
             .remove("sortBy").remove("sortAsc")
             .commit()
     }
