@@ -389,6 +389,11 @@
     <string name="home_sections">Sezioni</string>
     <string name="sel_actions">Azioni</string>
     <string name="reorder">Riordina</string>
+    <string name="act_show">Mostra</string>
+    <plurals name="net_search_unreadable">
+        <item quantity="one">Impossibile leggere %d cartella sul server: i risultati potrebbero essere incompleti</item>
+        <item quantity="other">Impossibile leggere %d cartelle sul server: i risultati potrebbero essere incompleti</item>
+    </plurals>
     <plurals name="items">
         <item quantity="one">%d elemento</item>
         <item quantity="other">%d elementi</item>

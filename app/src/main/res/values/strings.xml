@@ -390,6 +390,11 @@
     <string name="home_sections">Sections</string>
     <string name="sel_actions">Actions</string>
     <string name="reorder">Reorder</string>
+    <string name="act_show">Show</string>
+    <plurals name="net_search_unreadable">
+        <item quantity="one">Couldn\'t read %d folder on the server, so results may be incomplete</item>
+        <item quantity="other">Couldn\'t read %d folders on the server, so results may be incomplete</item>
+    </plurals>
     <plurals name="items">
         <item quantity="one">%d item</item>
         <item quantity="other">%d items</item>

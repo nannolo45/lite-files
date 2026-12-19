@@ -86,7 +86,10 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state.asStateFlow()
 
-    private val _messages = Channel<String>(Channel.BUFFERED)
+    /** A snackbar message, optionally with one action button. */
+    class Note(val text: String, val action: String? = null, val run: (() -> Unit)? = null)
+
+    private val _messages = Channel<Note>(Channel.BUFFERED)
     val messages = _messages.receiveAsFlow()
 
     /** Remembered scroll positions per folder: path -> (index, offset). */
@@ -605,8 +608,15 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                 plan(Remote.measure(fs, entries))
                 entries.map { e -> Remote.download(fs, e, dest, progress) }
             }
+            // Saved now, so dated now: the copy sorts to the top of "Date modified" like any download.
+            // Files inside a saved folder keep the server's dates.
+            val now = System.currentTimeMillis()
+            made.forEach { it.setLastModified(now) }
             FileOps.scan(getApplication(), made)
-            str(R.string.msg_saved_to, items(made.size), dest.name)
+            made.firstOrNull()?.let { first ->
+                say(str(R.string.msg_saved_to, items(made.size), dest.name), str(R.string.act_show)) { reveal(first) }
+            }
+            null
         }
     }
 
@@ -789,31 +799,49 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     private var netIndexDone = false
     private var netIndexAt = 0L
     private var netIndexJob: Job? = null
+    private var netIndexGen = 0
 
     private fun ensureNetIndex(root: File) {
         val hidden = settings.value.showHidden
         if (netIndexRoot == root && (!netIndexDone || System.currentTimeMillis() - netIndexAt < 120_000)) return
         val conn = netConn(root) ?: return
         netIndexJob?.cancel()
+        val gen = ++netIndexGen
         netIndexRoot = root; netIndex = emptyList(); netIndexDone = false
         netIndexJob = viewModelScope.launch(Dispatchers.IO) {
+            // A cancelled walk (refresh, a new search) must not overwrite the one that replaced it.
+            fun current() = isActive && gen == netIndexGen
             val acc = ArrayList<RemoteEntry>()
             val queue = ArrayDeque(listOf(NetPath.path(root)))
+            var failed = 0
             var published = 0L
-            while (queue.isNotEmpty() && isActive && acc.size < 200_000) {
+            while (queue.isNotEmpty() && current() && acc.size < 200_000) {
                 val d = queue.removeFirst()
-                val l = runCatching { Remote.use(getApplication(), conn) { it.list(d) } }.getOrDefault(emptyList())
-                    .filter { hidden || !it.hidden }
-                acc.addAll(l)
-                l.filter { it.isDir }.forEach { queue.add(it.path) }
+                // A slow or flaky link (Tailscale over mobile data) can drop one listing: try again before
+                // giving up, and count the folders that stayed unreadable instead of silently skipping them.
+                var l: List<RemoteEntry>? = null
+                for (attempt in 0 until 3) {
+                    if (!current()) break
+                    l = runCatching { Remote.use(getApplication(), conn) { it.list(d) } }.getOrNull()
+                    if (l != null) break
+                    delay(500L * (attempt + 1))
+                }
+                if (l == null) { if (current()) failed++; continue }
+                val shown = l.filter { hidden || !it.hidden }
+                acc.addAll(shown)
+                shown.filter { it.isDir }.forEach { queue.add(it.path) }
                 val now = System.currentTimeMillis()
-                if (now - published > 400) {
+                if (now - published > 400 && current()) {
                     published = now; netIndex = acc.toList()
                     if (_state.value.query.isNotBlank()) viewModelScope.launch { runQuery() }
                 }
             }
-            netIndex = acc.toList(); netIndexDone = true; netIndexAt = System.currentTimeMillis()
+            if (!current()) return@launch
+            netIndex = acc.toList(); netIndexDone = true
+            // An incomplete index is not reused: the next search walks the tree again.
+            netIndexAt = if (failed > 0) 0L else System.currentTimeMillis()
             if (_state.value.query.isNotBlank()) viewModelScope.launch { runQuery() }
+            if (failed > 0 && _state.value.searchActive) say(getApplication<Application>().resources.getQuantityString(R.plurals.net_search_unreadable, failed, failed))
         }
     }
 
@@ -821,8 +849,14 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         val q = _state.value.query.trim()
         val conn = netConn() ?: return
         if (q.isEmpty()) return
+        val here = _state.value.items
         val found = withContext(Dispatchers.Default) {
-            netIndex.filter { it.name.contains(q, ignoreCase = true) }.take(1000).map { netItem(conn, it, conn.title + Remote.parent(it.path).trimEnd('/')) }
+            val fromIndex = netIndex.filter { it.name.contains(q, ignoreCase = true) }.take(1000)
+                .map { netItem(conn, it, conn.title + Remote.parent(it.path).trimEnd('/')) }
+            // What the open folder already shows is always found, even before (or without) the index.
+            val seen = fromIndex.mapTo(HashSet()) { it.path }
+            here.filter { it.name.contains(q, ignoreCase = true) && it.path !in seen }
+                .map { it.copy(note = conn.title + Remote.parent(NetPath.path(it.file)).trimEnd('/')) } + fromIndex
         }
         if (_state.value.query.trim() == q) _state.update { it.copy(searchResults = found, searching = !netIndexDone) }
     }
@@ -964,6 +998,10 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun say(msg: String) {
-        _messages.trySend(msg)
+        _messages.trySend(Note(msg))
+    }
+
+    fun say(msg: String, action: String, run: () -> Unit) {
+        _messages.trySend(Note(msg, action, run))
     }
 }
