@@ -52,6 +52,8 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.LinearProgressIndicator
@@ -181,7 +183,13 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
     val snackbar = remember { SnackbarHostState() }
     var dialog by remember { mutableStateOf<DialogState?>(null) }
 
-    LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
+    LaunchedEffect(Unit) {
+        vm.messages.collect { n ->
+            // Each note waits its turn; one with an action stays a little longer so it can be tapped.
+            val r = snackbar.showSnackbar(n.text, actionLabel = n.action, duration = if (n.action != null) SnackbarDuration.Long else SnackbarDuration.Short)
+            if (r == SnackbarResult.ActionPerformed) n.run?.invoke()
+        }
+    }
 
     val root = vm.currentRoot()
     // A network folder (see NetPath): its connection, if that's where we are.
