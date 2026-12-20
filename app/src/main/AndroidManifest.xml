@@ -208,6 +208,11 @@
             </intent-filter>
         </provider>
 
+        <!-- PackageInstaller's answer when PFM updates itself from GitHub (see data/Updater) -->
+        <receiver
+            android:name=".data.UpdateReceiver"
+            android:exported="false" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.provider"

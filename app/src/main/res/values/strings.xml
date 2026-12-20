@@ -157,7 +157,7 @@
     <string name="never">Never</string>
     <string name="make_default">Make PFM the default</string>
     <string name="make_default_sub">Opens a folder so you can pick PFM and tap “Always”. It then handles folder links, “View downloads” and zip files. ColorOS keeps its own Files app; you can hide or disable it in its app info.</string>
-    <string name="about_body">No ads, no trackers. It only goes online to reach the network storage you add.</string>
+    <string name="about_body">No ads, no trackers. It only goes online to reach the network storage you add and, unless you turn it off, to check GitHub for PFM updates.</string>
     <string name="lang_system">System</string>
     <string name="msg_copied">%1$s copied</string>
     <string name="msg_ready_move">%1$s ready to move</string>
@@ -604,4 +604,28 @@
     <string name="ob_mock_once">Just once</string>
     <string name="ob_mock_other">Files</string>
     <string name="ob_mock_nas">Home NAS</string>
+    <!-- In-app updates from GitHub -->
+    <string name="upd_check">Check for updates</string>
+    <string name="upd_auto">Check for updates automatically</string>
+    <string name="upd_auto_sub">When PFM opens, at most once an hour</string>
+    <string name="upd_installed">Installed: %1$s</string>
+    <string name="upd_checking">Checking…</string>
+    <string name="upd_latest">You have the latest version (%1$s)</string>
+    <string name="upd_available">PFM %1$s is available</string>
+    <string name="upd_now">Update</string>
+    <string name="upd_later">Later</string>
+    <string name="upd_downloading">Downloading… %1$s</string>
+    <string name="upd_installing">Installing… PFM closes and the new version opens next time.</string>
+    <string name="upd_needs_perm">Android needs you to allow PFM to install apps. Turn on \"Allow from this source\", then come back.</string>
+    <string name="upd_allow">Allow</string>
+    <string name="upd_err_offline">Couldn\'t reach GitHub. Check your connection.</string>
+    <string name="upd_err_none">No release found on GitHub.</string>
+    <string name="upd_err_download">The download stopped. Try again.</string>
+    <string name="upd_err_apk">The downloaded file isn\'t a newer PFM.</string>
+    <string name="upd_err_install">Android didn\'t install the update.</string>
+    <string name="upd_err_cancelled">Update cancelled.</string>
+    <string name="upd_retry">Retry</string>
+    <string name="upd_whats_new">What\'s new</string>
+    <string name="upd_size">%1$s download</string>
+    <string name="upd_failed_title">Update to %1$s</string>
 </resources>

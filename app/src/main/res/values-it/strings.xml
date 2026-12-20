@@ -156,7 +156,7 @@
     <string name="never">Mai</string>
     <string name="make_default">Imposta PFM come predefinita</string>
     <string name="make_default_sub">Apre una cartella così puoi scegliere PFM e toccare “Sempre”. Da quel momento gestirà i link alle cartelle, “Visualizza download” e i file zip. ColorOS mantiene la sua app File: puoi nasconderla o disattivarla dalle info dell\'app.</string>
-    <string name="about_body">Niente pubblicità, niente tracciamento. Va in rete solo per raggiungere gli archivi di rete che aggiungi.</string>
+    <string name="about_body">Niente pubblicità, niente tracciamento. Va in rete solo per raggiungere gli archivi di rete che aggiungi e, se non lo disattivi, per cercare aggiornamenti di PFM su GitHub.</string>
     <string name="lang_system">Sistema</string>
     <string name="msg_copied">%1$s copiati</string>
     <string name="msg_ready_move">%1$s pronti da spostare</string>
@@ -603,4 +603,28 @@
     <string name="ob_mock_once">Solo una volta</string>
     <string name="ob_mock_other">File</string>
     <string name="ob_mock_nas">NAS di casa</string>
+    <!-- In-app updates from GitHub -->
+    <string name="upd_check">Cerca aggiornamenti</string>
+    <string name="upd_auto">Cerca aggiornamenti automaticamente</string>
+    <string name="upd_auto_sub">All\'apertura di PFM, al massimo una volta l\'ora</string>
+    <string name="upd_installed">Installata: %1$s</string>
+    <string name="upd_checking">Controllo in corso…</string>
+    <string name="upd_latest">Hai già l\'ultima versione (%1$s)</string>
+    <string name="upd_available">È disponibile PFM %1$s</string>
+    <string name="upd_now">Aggiorna</string>
+    <string name="upd_later">Più tardi</string>
+    <string name="upd_downloading">Download in corso… %1$s</string>
+    <string name="upd_installing">Installazione… PFM si chiude e la prossima volta si apre la nuova versione.</string>
+    <string name="upd_needs_perm">Android chiede di consentire a PFM di installare app. Attiva \"Consenti da questa fonte\", poi torna qui.</string>
+    <string name="upd_allow">Consenti</string>
+    <string name="upd_err_offline">Impossibile raggiungere GitHub. Controlla la connessione.</string>
+    <string name="upd_err_none">Nessuna versione trovata su GitHub.</string>
+    <string name="upd_err_download">Il download si è interrotto. Riprova.</string>
+    <string name="upd_err_apk">Il file scaricato non è una versione più recente di PFM.</string>
+    <string name="upd_err_install">Android non ha installato l\'aggiornamento.</string>
+    <string name="upd_err_cancelled">Aggiornamento annullato.</string>
+    <string name="upd_retry">Riprova</string>
+    <string name="upd_whats_new">Novità</string>
+    <string name="upd_size">%1$s da scaricare</string>
+    <string name="upd_failed_title">Aggiornamento a %1$s</string>
 </resources>

@@ -67,6 +67,12 @@ fun App(vm: BrowserViewModel, activity: MainActivity) {
         val now = activity.hasStoragePermission()
         if (now && !granted) vm.open(vm.state.value.dir)
         granted = now
+        // Look for a newer PFM on GitHub (at most hourly), and pick an update back up after "Install unknown apps".
+        val upd = dev.litefiles.data.Updater.state.value
+        if (upd is dev.litefiles.data.Updater.State.NeedsPermission &&
+            (Build.VERSION.SDK_INT < 26 || activity.packageManager.canRequestPackageInstalls())
+        ) dev.litefiles.data.Updater.update(activity, upd.release)
+        else if (settings.autoUpdateCheck && !vm.pickMode) dev.litefiles.data.Updater.autoCheck(activity)
         if (now) {
             vm.refreshRoots()
             vm.refresh()
@@ -117,6 +123,7 @@ fun App(vm: BrowserViewModel, activity: MainActivity) {
                 }
                 else -> BrowserScreen(vm, activity, settings, onOpenSettings = { back -> settingsBy = back; showSettings = true }, onOpenCleanup = { showCleanup = true })
             }
+            if (!vm.pickMode && settings.onboarded && !showTour) UpdateDialog()
             netEdit?.let { id ->
                 NetConnDialog(
                     id.ifEmpty { null },

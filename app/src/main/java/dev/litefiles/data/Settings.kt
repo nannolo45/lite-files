@@ -244,6 +244,8 @@ data class Settings(
     val trashDays: Int = 30,
     /** Where "Save locally" puts network files; empty = Download. */
     val saveLocalDir: String = "",
+    /** Look for a new PFM release on GitHub when the app opens (at most hourly). */
+    val autoUpdateCheck: Boolean = true,
     /** "" = follow the phone, otherwise a language tag like "it". */
     val language: String = "",
     val iconStyle: IconStyle = IconStyle.DETAILED,
@@ -350,6 +352,7 @@ class SettingsStore private constructor(context: Context) {
             trashEnabled = prefs.getBoolean("trashEnabled", d.trashEnabled),
             trashDays = prefs.getInt("trashDays", d.trashDays),
             saveLocalDir = prefs.getString("saveLocalDir", null) ?: d.saveLocalDir,
+            autoUpdateCheck = prefs.getBoolean("autoUpdateCheck", d.autoUpdateCheck),
             language = prefs.getString("language", d.language) ?: "",
             iconStyle = enumOr(prefs.getString("iconStyle", null), d.iconStyle),
             folderColors = prefs.getString("folderColors", null)?.split('\n')?.mapNotNull { line ->
@@ -445,6 +448,7 @@ class SettingsStore private constructor(context: Context) {
             .putBoolean("trashEnabled", s.trashEnabled)
             .putInt("trashDays", s.trashDays)
             .putString("saveLocalDir", s.saveLocalDir)
+            .putBoolean("autoUpdateCheck", s.autoUpdateCheck)
             .putString("language", s.language)
             .putString("iconStyle", s.iconStyle.name)
             .putString("homeOrder", s.homeOrder.joinToString(",") { it.name })
