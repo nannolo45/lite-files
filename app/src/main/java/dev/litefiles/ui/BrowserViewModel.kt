@@ -623,12 +623,25 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     fun extract(zip: File, intoOwnFolder: Boolean) {
         if (NetPath.isNet(zip)) { extractNet(zip, intoOwnFolder); return }
         val parent = zip.parentFile ?: return
-        val dest = if (intoOwnFolder) FileOps.uniqueTarget(parent, zip.nameWithoutExtension) else parent
+        // A split zip (name.z01 ... name.zip, or name.zip.001, .002 ...) is read as one stream over all its parts.
+        val split = FileOps.splitOf(zip)
+        val whole = split?.name ?: zip.name
+        val dest = if (intoOwnFolder) FileOps.uniqueTarget(parent, whole.substringBeforeLast('.').ifEmpty { whole }) else parent
         runOp(R.string.busy_extracting) { progress ->
-            // A split zip (name.z01, name.z02, ... name.zip) is read as one stream over all its parts.
-            val n = FileOps.openZipParts(FileOps.zipParts(zip)).use { FileOps.unzip(it, dest, progress) }
+            val n = (split?.let { FileOps.openSplit(it) } ?: zip.inputStream()).use { FileOps.unzip(it, dest, progress) }
             FileOps.scan(getApplication(), listOf(dest))
             if (intoOwnFolder) str(R.string.msg_extracted_to, filesN(n), dest.name) else str(R.string.msg_extracted, filesN(n))
+        }
+    }
+
+    /** Join the parts of the split file [part] belongs to back into one file next to them. */
+    fun join(part: File) {
+        runOp(R.string.busy_joining) { progress ->
+            val split = FileOps.splitOf(part) ?: throw OpException(R.string.err_read_archive)
+            val made = FileOps.joinSplit(split, progress)
+            FileOps.scan(getApplication(), listOf(made))
+            say(str(R.string.msg_joined, split.parts.size, made.name), str(R.string.act_show)) { reveal(made) }
+            null
         }
     }
 

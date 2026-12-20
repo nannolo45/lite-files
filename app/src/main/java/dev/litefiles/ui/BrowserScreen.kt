@@ -443,8 +443,8 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
             vm.pickFolderMode -> Unit
             vm.pickMode -> activity.deliverPick(item.file)
             FileOps.isZip(item.file) -> dialog = DialogState.Archive(item.file)
-            // Tapping any part of a split zip opens the whole archive (its .zip, the last part).
-            FileOps.isZipPartName(item.name) && FileOps.zipOfPart(item.file) != null -> dialog = DialogState.Archive(FileOps.zipOfPart(item.file)!!)
+            // Tapping any part of a split file offers to extract (zips) or join it as a whole.
+            FileOps.isPartName(item.name) && FileOps.splitOf(item.file) != null -> dialog = DialogState.Archive(item.file)
             else -> activity.openFile(item.file)
         }
     }
@@ -765,7 +765,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
             onDismiss = { dialog = null },
         ) { dest -> vm.transferTo(d.files, dest, d.move); dialog = null }
         is DialogState.Archive -> {
-            val localParts = remember(d.file) { if (NetPath.isNet(d.file)) listOf(d.file) else runCatching { FileOps.zipParts(d.file) }.getOrDefault(listOf(d.file)) }
+            val split = remember(d.file) { if (NetPath.isNet(d.file)) null else FileOps.splitOf(d.file) }
             ArchiveDialog(
             d.file, { dialog = null },
             onExtract = { own -> vm.extract(d.file, own); dialog = null },
@@ -774,8 +774,9 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                 else activity.openFile(d.file, chooser = true)
                 dialog = null
             },
-            size = if (NetPath.isNet(d.file)) vm.netSize(d.file.path) ?: 0L else localParts.sumOf { it.length() },
-            parts = localParts.size,
+            size = if (NetPath.isNet(d.file)) vm.netSize(d.file.path) ?: 0L else split?.size ?: d.file.length(),
+            split = split,
+            onJoin = { vm.join(d.file); dialog = null },
         )
         }
         is DialogState.Zip -> NameDialog(

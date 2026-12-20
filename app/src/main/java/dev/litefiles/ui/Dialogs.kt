@@ -333,27 +333,45 @@ private fun PickerRow(label: String, onClick: () -> Unit) {
 }
 
 @Composable
-fun ArchiveDialog(file: File, onDismiss: () -> Unit, onExtract: (Boolean) -> Unit, onOpenWith: () -> Unit, size: Long = file.length(), parts: Int = 1) {
-    SwissDialog(file.name, onDismiss, null) {
+fun ArchiveDialog(
+    file: File, onDismiss: () -> Unit, onExtract: (Boolean) -> Unit, onOpenWith: () -> Unit, size: Long = file.length(),
+    split: FileOps.Split? = null, onJoin: () -> Unit = {},
+) {
+    val name = split?.name ?: file.name
+    val zip = split?.isZip ?: true
+    SwissDialog(name, onDismiss, null) {
         Column {
             Caption(
-                if (parts > 1) stringResource(R.string.archive_size_parts, formatSize(size), parts)
+                if (split != null) stringResource(R.string.archive_size_parts, formatSize(size), split.parts.size + if (split.missing != null) 1 else 0)
                 else stringResource(R.string.archive_size, formatSize(size))
             )
+            split?.missing?.let {
+                Gap(4.dp)
+                Text(stringResource(R.string.err_part_missing, it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
             Gap(8.dp)
             Rule()
-            ArchiveOption(
-                androidx.compose.material.icons.Icons.Outlined.CreateNewFolder,
-                stringResource(R.string.extract_to, file.nameWithoutExtension), stringResource(R.string.extract_to_sub), style = 0,
-            ) { onExtract(true) }
-            ArchiveOption(
-                androidx.compose.material.icons.Icons.Outlined.Unarchive,
-                stringResource(R.string.extract_here), stringResource(R.string.extract_here_sub), style = 1,
-            ) { onExtract(false) }
-            ArchiveOption(
-                androidx.compose.material.icons.Icons.Outlined.OpenInNew,
-                stringResource(R.string.open_other_app), stringResource(R.string.open_other_sub), style = 2,
-            ) { onOpenWith() }
+            if (zip) {
+                ArchiveOption(
+                    androidx.compose.material.icons.Icons.Outlined.CreateNewFolder,
+                    stringResource(R.string.extract_to, name.substringBeforeLast('.')), stringResource(R.string.extract_to_sub), style = 0,
+                ) { onExtract(true) }
+                ArchiveOption(
+                    androidx.compose.material.icons.Icons.Outlined.Unarchive,
+                    stringResource(R.string.extract_here), stringResource(R.string.extract_here_sub), style = 1,
+                ) { onExtract(false) }
+            }
+            when {
+                // Pieces of a file (.001, .aa, .part1) can be joined back; a spanned zip (.z01) can't, it is only extracted.
+                split != null && !split.spanned -> ArchiveOption(
+                    androidx.compose.material.icons.Icons.AutoMirrored.Outlined.MergeType,
+                    stringResource(R.string.join_into, split.name), stringResource(R.string.join_sub), style = if (zip) 2 else 0,
+                ) { onJoin() }
+                split == null -> ArchiveOption(
+                    androidx.compose.material.icons.Icons.Outlined.OpenInNew,
+                    stringResource(R.string.open_other_app), stringResource(R.string.open_other_sub), style = 2,
+                ) { onOpenWith() }
+            }
         }
     }
 }

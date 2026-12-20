@@ -106,7 +106,11 @@ Categorie, File recenti, Cestino e risultati della ricerca hanno le stesse opzio
 - Tocca un file `.zip` per **estrarlo**: in una nuova cartella (la scelta evidenziata), direttamente nella cartella attuale, oppure lascialo a un'altra app.
 - Seleziona dei file e scegli **Comprimi** per creare uno zip.
 - Si possono estrarre anche gli zip aperti da altre app (per esempio da un download).
-- Gli **zip divisi in parti** (`nome.z01`, `nome.z02`, … `nome.zip`) vengono ricomposti quando li estrai. Tieni tutte le parti nella stessa cartella e tocca il `.zip` o una qualsiasi parte. Se manca una parte, PFM ti dice quale. In una cartella di rete, salva prima tutte le parti sul telefono.
+- I **file divisi in parti** vengono ricomposti. Tieni tutte le parti nella stessa cartella e toccane una qualsiasi. PFM legge questi formati:
+  - Zip divisi da Info-ZIP, WinZip o WinRAR: `nome.z01`, `nome.z02`, … `nome.zip`. Si possono estrarre.
+  - File tagliati in pezzi da 7-Zip, HJSplit, Total Commander o dal comando `split`: `nome.ext.001` (o `.000`, `.00`), `nome.ext.aa` e `nome.ext.part1`. Uno zip tagliato così si può estrarre o riunire in un unico `.zip`; qualsiasi altro file (un `.7z`, un video…) si può riunire in un unico file.
+  - Se manca una parte, PFM ti dice quale. In una cartella di rete, salva prima tutte le parti sul telefono.
+  - I volumi RAR (`.part1.rar`, `.r00`) non sono supportati: PFM non apre i file RAR.
 
 ## Pulizia
 

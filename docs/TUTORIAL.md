@@ -106,7 +106,11 @@ Categories, Recent files, Trash and search results have the same SORT and VIEW o
 - Tap a `.zip` file to **extract** it: into a new folder (the highlighted choice), straight into the current folder, or hand it to another app.
 - Select files and choose **Zip** to compress them.
 - Zip files opened from other apps (for example a download) can be extracted too.
-- **Split zips** (`name.z01`, `name.z02`, … `name.zip`) are put back together when you extract them. Keep all the parts in the same folder and tap the `.zip` or any part. If a part is missing, PFM says which one. On a network folder, save all the parts to the phone first.
+- **Split files** are put back together. Keep all the parts in the same folder and tap any of them. PFM reads these styles:
+  - Split zips from Info-ZIP, WinZip or WinRAR: `name.z01`, `name.z02`, … `name.zip`. They can be extracted.
+  - Files cut into pieces by 7-Zip, HJSplit, Total Commander or the `split` command: `name.ext.001` (or `.000`, `.00`), `name.ext.aa` and `name.ext.part1`. A zip cut this way can be extracted or joined back into one `.zip`; any other file (a `.7z`, a video…) can be joined back into one file.
+  - If a part is missing, PFM says which one. On a network folder, save all the parts to the phone first.
+  - RAR volumes (`.part1.rar`, `.r00`) aren't supported: PFM doesn't open RAR files.
 
 ## Clean up
 
