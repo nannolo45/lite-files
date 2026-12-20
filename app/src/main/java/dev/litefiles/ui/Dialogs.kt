@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.material.icons.outlined.Unarchive
 import androidx.compose.material.icons.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.Link
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.foundation.layout.Arrangement
@@ -114,6 +115,29 @@ fun NameDialog(
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { if (valid) onConfirm(value.text) }),
         )
+    }
+}
+
+/** Password for an encrypted archive; [wrong] when the last try didn't open it. */
+@Composable
+fun PasswordDialog(name: String, wrong: Boolean, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+    var value by remember { mutableStateOf("") }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    SwissDialog(stringResource(R.string.dlg_password), onDismiss, stringResource(R.string.extract) to { if (value.isNotEmpty()) onConfirm(value) }, confirmEnabled = value.isNotEmpty()) {
+        Column {
+            Text(stringResource(if (wrong) R.string.password_wrong else R.string.password_body, name),
+                color = if (wrong) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall)
+            Gap(8.dp)
+            OutlinedTextField(
+                value = value, onValueChange = { value = it }, singleLine = true, shape = RectangleShape,
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { if (value.isNotEmpty()) onConfirm(value) }),
+            )
+        }
     }
 }
 
@@ -333,24 +357,45 @@ private fun PickerRow(label: String, onClick: () -> Unit) {
 }
 
 @Composable
-fun ArchiveDialog(file: File, onDismiss: () -> Unit, onExtract: (Boolean) -> Unit, onOpenWith: () -> Unit, size: Long = file.length()) {
-    SwissDialog(file.name, onDismiss, null) {
+fun ArchiveDialog(
+    file: File, onDismiss: () -> Unit, onExtract: (Boolean) -> Unit, onOpenWith: () -> Unit, size: Long = file.length(),
+    split: FileOps.Split? = null, onJoin: () -> Unit = {},
+) {
+    val name = split?.name ?: file.name
+    val zip = dev.litefiles.data.Archives.canOpen(name)
+    SwissDialog(name, onDismiss, null) {
         Column {
-            Caption(stringResource(R.string.archive_size, formatSize(size)))
+            Caption(
+                if (split != null) stringResource(R.string.archive_size_parts, formatSize(size), split.parts.size + if (split.missing != null) 1 else 0)
+                else stringResource(R.string.archive_size, formatSize(size))
+            )
+            split?.missing?.let {
+                Gap(4.dp)
+                Text(stringResource(R.string.err_part_missing, it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
             Gap(8.dp)
             Rule()
-            ArchiveOption(
-                androidx.compose.material.icons.Icons.Outlined.CreateNewFolder,
-                stringResource(R.string.extract_to, file.nameWithoutExtension), stringResource(R.string.extract_to_sub), style = 0,
-            ) { onExtract(true) }
-            ArchiveOption(
-                androidx.compose.material.icons.Icons.Outlined.Unarchive,
-                stringResource(R.string.extract_here), stringResource(R.string.extract_here_sub), style = 1,
-            ) { onExtract(false) }
-            ArchiveOption(
-                androidx.compose.material.icons.Icons.Outlined.OpenInNew,
-                stringResource(R.string.open_other_app), stringResource(R.string.open_other_sub), style = 2,
-            ) { onOpenWith() }
+            if (zip) {
+                ArchiveOption(
+                    androidx.compose.material.icons.Icons.Outlined.CreateNewFolder,
+                    stringResource(R.string.extract_to, dev.litefiles.data.Archives.baseName(name)), stringResource(R.string.extract_to_sub), style = 0,
+                ) { onExtract(true) }
+                ArchiveOption(
+                    androidx.compose.material.icons.Icons.Outlined.Unarchive,
+                    stringResource(R.string.extract_here), stringResource(R.string.extract_here_sub), style = 1,
+                ) { onExtract(false) }
+            }
+            when {
+                // Pieces of a file (.001, .aa, .part1) can be joined back; a spanned zip (.z01) can't, it is only extracted.
+                split != null && !split.spanned -> ArchiveOption(
+                    androidx.compose.material.icons.Icons.Outlined.Link,
+                    stringResource(R.string.join_into, split.name), stringResource(R.string.join_sub), style = if (zip) 2 else 0,
+                ) { onJoin() }
+                split == null -> ArchiveOption(
+                    androidx.compose.material.icons.Icons.Outlined.OpenInNew,
+                    stringResource(R.string.open_other_app), stringResource(R.string.open_other_sub), style = 2,
+                ) { onOpenWith() }
+            }
         }
     }
 }

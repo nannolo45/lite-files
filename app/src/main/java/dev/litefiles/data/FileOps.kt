@@ -261,11 +261,12 @@ object FileOps {
             "mp4", "mkv", "webm", "avi", "mov", "3gp", "m4v", "ts" -> FileKind.VIDEO
             "mp3", "m4a", "aac", "flac", "ogg", "opus", "wav", "amr", "mid" -> FileKind.AUDIO
             "pdf" -> FileKind.PDF
-            "zip", "rar", "7z", "tar", "gz", "bz2", "xz", "zst" -> FileKind.ARCHIVE
+            "zip", "rar", "7z", "tar", "gz", "bz2", "xz", "zst", "tgz", "tbz", "tbz2", "txz", "lzma", "tlz", "z", "taz",
+            "cab", "arj", "lzh", "lha", "cpio", "deb", "rpm", "wim" -> FileKind.ARCHIVE
             "apk", "apks", "xapk" -> FileKind.APK
             "txt", "md", "log", "json", "xml", "csv", "kt", "java", "py", "js", "html", "css", "sh", "yml", "yaml", "ini", "conf" -> FileKind.TEXT
             "doc", "docx", "odt", "xls", "xlsx", "ods", "ppt", "pptx", "odp", "rtf", "epub" -> FileKind.DOC
-            else -> FileKind.OTHER
+            else -> if (isPartName(item.name)) FileKind.ARCHIVE else FileKind.OTHER
         }
     }
 
@@ -291,6 +292,188 @@ object FileOps {
     fun isZip(f: File) = f.isFile && isZipName(f.name)
     fun isZipName(name: String) = name.substringAfterLast('.', "").lowercase(Locale.ROOT) in setOf("zip", "apks", "xapk", "jar", "epub", "cbz")
 
+    // ---- files split into parts ----
+    //
+    // Two kinds of split are read:
+    //  - Spanned zips (Info-ZIP `zip -s`, WinZip, WinRAR's zip mode): name.z01, name.z02, ... name.zip.
+    //    The first part opens with a marker; read in order they hold every entry one after another.
+    //  - Byte splits, where the parts are just pieces of the original file: name.ext.001, .002 ... (7-Zip,
+    //    HJSplit, Total Commander, `split -d`; .00 or .000 may come first), name.ext.aa, .ab ... (Unix `split`) and
+    //    name.ext.part1, .part2 ... Joined in order they give back the original file.
+    //  - RAR volumes: name.part1.rar, name.part2.rar ... (RAR 3 and later) or name.rar, name.r00, name.r01 ...
+    //    (older). The 7-Zip engine reads them as one archive (see Archives).
+
+    /** A file in [parts], [name] when whole. [missing] names the first part that isn't there. [spanned]: a split zip. */
+    data class Split(val name: String, val parts: List<File>, val spanned: Boolean, val missing: String? = null) {
+        val isZip get() = isZipName(name)
+        val size get() = parts.sumOf { it.length() }
+    }
+
+    private val spannedPart = Regex("z(\\d{2,3})", RegexOption.IGNORE_CASE)
+    private val numberedPart = Regex("(.+)\\.(\\d{2,3})")
+    private val letteredPart = Regex("(.+\\..+)\\.([a-z]{2,3})")
+    private val namedPart = Regex("(.+\\..+)\\.part(\\d{1,3})", RegexOption.IGNORE_CASE)
+    private val rarVolume = Regex("(.+)\\.part(\\d{1,4})\\.rar", RegexOption.IGNORE_CASE)
+    private val oldRarPart = Regex("r(\\d{2,3})", RegexOption.IGNORE_CASE)
+
+    /** How a byte-split part is named: [base] is the whole file's name, [index] counts from 0 at the first part. */
+    private data class PartName(val base: String, val scheme: Char, val width: Int, val index: Int, val first: Int)
+
+    private fun partName(name: String): PartName? {
+        numberedPart.matchEntire(name)?.let { m ->
+            val d = m.groupValues[2]
+            return PartName(m.groupValues[1], '#', d.length, d.toInt(), -1)
+        }
+        namedPart.matchEntire(name)?.let { m -> return PartName(m.groupValues[1], 'p', 0, m.groupValues[2].toInt(), -1) }
+        letteredPart.matchEntire(name)?.let { m ->
+            val l = m.groupValues[2]
+            if (l != l.lowercase(Locale.ROOT)) return null
+            return PartName(m.groupValues[1], 'a', l.length, l.fold(0) { acc, c -> acc * 26 + (c - 'a') }, 0)
+        }
+        return null
+    }
+
+    private fun partLabel(p: PartName, i: Int): String = when (p.scheme) {
+        '#' -> "${p.base}.%0${p.width}d".format(Locale.ROOT, i)
+        'p' -> "${p.base}.part$i"
+        else -> "${p.base}." + (p.width - 1 downTo 0).map { k -> 'a' + (i / Math.pow(26.0, k.toDouble()).toInt()) % 26 }.joinToString("")
+    }
+
+    /**
+     * True for a name that looks like a part of a split file (.z01, .001, .part1, .aa ...). Two letters are a
+     * common extension too, so a lettered name counts only after an archive's name (backup.zip.aa).
+     */
+    fun isPartName(name: String): Boolean {
+        val ext = name.substringAfterLast('.', "")
+        return spannedPart.matches(ext) || numberedPart.matches(name) || namedPart.matches(name) ||
+            rarVolume.matches(name) || oldRarPart.matches(ext) ||
+            (letteredPart.matches(name) && ext == ext.lowercase(Locale.ROOT) &&
+                name.substringBeforeLast('.').substringAfterLast('.').lowercase(Locale.ROOT) in splitArchiveExts)
+    }
+
+    private val splitArchiveExts = setOf("zip", "7z", "rar", "tar", "gz", "tgz", "bz2", "xz", "zst", "iso", "img", "apk", "apks", "xapk")
+
+    /** The split [f] is part of (or the .zip that ends), or null when it's an ordinary file. Local files only. */
+    fun splitOf(f: File): Split? {
+        if (!f.isFile) return null
+        val dir = f.parentFile ?: return null
+        val ext = f.name.substringAfterLast('.', "")
+        if (ext.equals("zip", true)) return spannedOf(f)
+        rarVolumesOf(f)?.let { return it }
+        if (ext.equals("rar", true)) return null
+        if (spannedPart.matches(ext)) {
+            val base = f.name.substringBeforeLast('.')
+            val zip = dir.listFiles()?.firstOrNull { it.isFile && it.name.equals("$base.zip", true) }
+                ?: return Split("$base.zip", listOf(f), true, "$base.zip")
+            return spannedOf(zip)
+        }
+        val me = partName(f.name) ?: return null
+        val siblings = dir.listFiles()?.mapNotNull { s ->
+            partName(s.name)?.takeIf { s.isFile && it.base == me.base && it.scheme == me.scheme && (it.scheme == 'p' || it.width == me.width) }
+                ?.let { it.index to s }
+        }?.toMap().orEmpty()
+        // Numbered and .part series start at 0 or 1, lettered ones at aa.
+        val start = if (me.scheme == 'a') 0 else if (0 in siblings) 0 else 1
+        val last = siblings.keys.maxOrNull() ?: return null
+        if (siblings.size < 2 || (start !in siblings && me.scheme == 'a')) return null
+        val parts = mutableListOf<File>()
+        var missing: String? = null
+        for (i in start..last) {
+            val p = siblings[i]
+            if (p == null) { if (missing == null) missing = partLabel(me, i) } else parts += p
+        }
+        return Split(me.base, parts, false, missing)
+    }
+
+    /** The volumes of a multi-volume RAR that [f] is one of, first to last, or null. */
+    private fun rarVolumesOf(f: File): Split? {
+        val siblings = f.parentFile?.listFiles()?.filter { it.isFile }.orEmpty()
+        rarVolume.matchEntire(f.name)?.let { m ->
+            val base = m.groupValues[1]
+            val width = m.groupValues[2].length
+            val vols = siblings.mapNotNull { s -> rarVolume.matchEntire(s.name)?.takeIf { it.groupValues[1] == base }?.let { it.groupValues[2].toInt() to s } }.toMap()
+            if (vols.size < 2 && 1 in vols) return null // a single .part1.rar is just a RAR
+            val last = vols.keys.max()
+            val missing = (1..last).firstOrNull { it !in vols }?.let { "$base.part%0${width}d.rar".format(Locale.ROOT, it) }
+            return Split("$base.rar", (1..last).mapNotNull { vols[it] }, spanned = true, missing = missing)
+        }
+        val ext = f.name.substringAfterLast('.', "")
+        if (!ext.equals("rar", true) && !oldRarPart.matches(ext)) return null
+        val base = f.name.substringBeforeLast('.')
+        val rar = siblings.firstOrNull { it.name.equals("$base.rar", true) }
+        val olds = siblings.filter { it.name.startsWith("$base.", true) && oldRarPart.matches(it.name.substringAfterLast('.')) }
+            .associateBy { it.name.substringAfterLast('.').drop(1).toInt() }
+        if (olds.isEmpty()) return null
+        val last = olds.keys.max()
+        val missing = when {
+            rar == null -> "$base.rar"
+            else -> (0..last).firstOrNull { it !in olds }?.let { "$base.r%02d".format(Locale.ROOT, it) }
+        }
+        return Split("$base.rar", listOfNotNull(rar) + (0..last).mapNotNull { olds[it] }, spanned = true, missing = missing)
+    }
+
+    /** How many disks the zip says it was split over (1 for an ordinary zip), from its end record. */
+    private fun diskCount(zip: File): Int = try {
+        java.io.RandomAccessFile(zip, "r").use { raf ->
+            val len = raf.length()
+            val tail = minOf(len, 22L + 65535L).toInt()
+            val buf = ByteArray(tail)
+            raf.seek(len - tail); raf.readFully(buf)
+            var i = tail - 22
+            while (i >= 0 && !(buf[i] == 0x50.toByte() && buf[i + 1] == 0x4b.toByte() && buf[i + 2] == 5.toByte() && buf[i + 3] == 6.toByte())) i--
+            if (i < 0) 1 else ((buf[i + 4].toInt() and 0xff) or ((buf[i + 5].toInt() and 0xff) shl 8)) + 1
+        }
+    } catch (_: IOException) { 1 }
+
+    /** True when [zip] is the last part of a spanned zip. */
+    fun isSplitZip(zip: File) = diskCount(zip) > 1
+
+    /** The parts of [zip] in order (.z01 ... .zip), or null when it isn't split. */
+    private fun spannedOf(zip: File): Split? {
+        val base = zip.nameWithoutExtension
+        val siblings = zip.parentFile?.listFiles()?.filter { it.isFile && it.name.startsWith("$base.", true) && spannedPart.matches(it.name.substringAfterLast('.')) }
+            ?.associateBy { it.name.substringAfterLast('.').drop(1).toInt() }.orEmpty()
+        val disks = maxOf(diskCount(zip), (siblings.keys.maxOrNull() ?: 0) + 1)
+        if (disks <= 1) return null
+        val missing = (1 until disks).firstOrNull { it !in siblings }?.let { "$base.z%02d".format(Locale.ROOT, it) }
+        return Split(zip.name, (1 until disks).mapNotNull { siblings[it] } + zip, true, missing)
+    }
+
+    /** One stream over all the parts, as if the file had never been split. Throws if a part is missing. */
+    fun openSplit(split: Split): InputStream {
+        split.missing?.let { throw OpException(R.string.err_part_missing, it) }
+        val first = BufferedInputStream(split.parts.first().inputStream())
+        if (split.spanned) {
+            // A spanned zip opens with a 4-byte marker (PK 07 08, or PK 0 0) before its first entry.
+            first.mark(4)
+            val sig = ByteArray(4).also { first.read(it) }
+            val marker = sig[0] == 0x50.toByte() && sig[1] == 0x4b.toByte() &&
+                ((sig[2] == 7.toByte() && sig[3] == 8.toByte()) || (sig[2] == 0x30.toByte() && sig[3] == 0x30.toByte()))
+            if (!marker) first.reset()
+        }
+        val rest = split.parts.drop(1).iterator()
+        return java.io.SequenceInputStream(object : java.util.Enumeration<InputStream> {
+            var gaveFirst = false
+            override fun hasMoreElements() = !gaveFirst || rest.hasNext()
+            override fun nextElement(): InputStream = if (!gaveFirst) { gaveFirst = true; first } else rest.next().inputStream()
+        })
+    }
+
+    /** Join a byte split back into one file next to its parts. Returns the new file. */
+    fun joinSplit(split: Split, onProgress: (String) -> Unit): File {
+        val dir = split.parts.first().parentFile ?: throw OpException(R.string.err_read_archive)
+        val target = uniqueTarget(dir, split.name)
+        try {
+            split.missing?.let { throw OpException(R.string.err_part_missing, it) }
+            FileOutputStream(target).use { out ->
+                split.parts.forEach { p -> onProgress(p.name); p.inputStream().use { it.copyTo(out, 1 shl 16) } }
+            }
+        } catch (e: Exception) {
+            target.delete(); throw e
+        }
+        return target
+    }
+
     /**
      * Extract a zip stream into [dest] (created if needed). Guards against "zip slip" paths.
      * Returns the number of files written.
@@ -313,7 +496,12 @@ object FileOps {
                     onProgress(out.name)
                     // Extracted files are new here: they keep the time they were written (now), so "Date modified"
                     // puts them at the top, like any file just created.
-                    BufferedOutputStream(FileOutputStream(out)).use { zin.copyTo(it) }
+                    try {
+                        BufferedOutputStream(FileOutputStream(out)).use { zin.copyTo(it) }
+                    } catch (e: IOException) {
+                        out.delete() // half a file (or none, for an entry Java can't read) is no use
+                        throw e
+                    }
                     count++
                 }
                 zin.closeEntry()

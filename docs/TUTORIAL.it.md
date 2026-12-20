@@ -12,7 +12,7 @@ PFM (Plain Files Manager) è un gestore file per Android 8.0 e successivi, veloc
 - [Cerca](#cerca)
 - [Selezionare i file](#selezionare-i-file)
 - [Preferiti e colori delle cartelle](#preferiti-e-colori-delle-cartelle)
-- [File zip](#file-zip)
+- [Archivi](#archivi)
 - [Pulizia](#pulizia)
 - [Archivi di rete](#archivi-di-rete)
 - [Cestino](#cestino)
@@ -101,11 +101,18 @@ Categorie, File recenti, Cestino e risultati della ricerca hanno le stesse opzio
 - Per aggiungere una cartella ai preferiti, selezionala e tocca **Preferiti**, oppure aprila e scegli **⋮ > Aggiungi ai preferiti**. I preferiti compaiono in cima alla Home e nel menu laterale.
 - Qualsiasi cartella può avere un colore, che sia tra i preferiti o no: **⋮ > Colore cartella…**. Il colore compare sulla sua icona ovunque.
 
-## File zip
+## Archivi
 
-- Tocca un file `.zip` per **estrarlo**: in una nuova cartella (la scelta evidenziata), direttamente nella cartella attuale, oppure lascialo a un'altra app.
+- Tocca un archivio per **estrarlo**: in una nuova cartella (la scelta evidenziata), direttamente nella cartella attuale, oppure lascialo a un'altra app. PFM apre zip, **RAR** (RAR 4 e RAR 5), **7z**, **tar** e le sue forme compresse (`.tar.gz`/`.tgz`, `.tar.bz2`, `.tar.xz`, `.tar.lzma`), singoli file compressi (`.gz`, `.bz2`, `.xz`, `.lzma`, `.Z`), e anche ISO, CAB, ARJ, LZH, CPIO, DEB, RPM e WIM.
+- **Password**: per uno zip, RAR o 7z cifrato, PFM chiede la password, e la richiede se era sbagliata. Funzionano anche gli archivi che nascondono i nomi dei file (RAR `-hp`, 7z con intestazioni cifrate).
 - Seleziona dei file e scegli **Comprimi** per creare uno zip.
 - Si possono estrarre anche gli zip aperti da altre app (per esempio da un download).
+- I **file divisi in parti** vengono ricomposti. Tieni tutte le parti nella stessa cartella e toccane una qualsiasi. PFM legge questi formati:
+  - Zip divisi da Info-ZIP, WinZip o WinRAR: `nome.z01`, `nome.z02`, … `nome.zip`.
+  - Volumi RAR: `nome.part1.rar`, `nome.part2.rar` … oppure il vecchio `nome.rar`, `nome.r00`, `nome.r01` ….
+  - File tagliati in pezzi da 7-Zip, HJSplit, Total Commander o dal comando `split`: `nome.ext.001` (o `.000`, `.00`), `nome.ext.aa` e `nome.ext.part1`. Un archivio tagliato così (`.7z.001`, `.zip.001`…) si può estrarre direttamente o riunire in un unico file; qualsiasi altro file (un video…) si può riunire in un unico file.
+  - Se manca una parte, PFM ti dice quale. In una cartella di rete, salva prima tutte le parti sul telefono (anche per gli archivi con password).
+- Non supportati: i file `.zst` (Zstandard).
 
 ## Pulizia
 

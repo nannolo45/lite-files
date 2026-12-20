@@ -6,6 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.litefiles.R
 import dev.litefiles.data.Category
+import dev.litefiles.data.Archives
 import dev.litefiles.data.OpException
 import dev.litefiles.data.CancelledException
 import dev.litefiles.data.Progress
@@ -620,14 +621,47 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun extract(zip: File, intoOwnFolder: Boolean) {
+    /** An encrypted archive waits for its password: [wrong] when the last one didn't open it. */
+    data class PasswordAsk(val file: File, val intoOwnFolder: Boolean, val wrong: Boolean)
+
+    private val _passwordAsk = MutableStateFlow<PasswordAsk?>(null)
+    val passwordAsk: StateFlow<PasswordAsk?> = _passwordAsk
+
+    fun dismissPassword() { _passwordAsk.value = null }
+
+    fun extract(zip: File, intoOwnFolder: Boolean, password: String? = null) {
+        _passwordAsk.value = null
         if (NetPath.isNet(zip)) { extractNet(zip, intoOwnFolder); return }
         val parent = zip.parentFile ?: return
-        val dest = if (intoOwnFolder) FileOps.uniqueTarget(parent, zip.nameWithoutExtension) else parent
+        // Any archive, or any part of a split one (name.z01, name.7z.001, name.part1.rar ...): see Archives.
+        val whole = FileOps.splitOf(zip)?.name ?: zip.name
+        val dest = if (intoOwnFolder) FileOps.uniqueTarget(parent, Archives.baseName(whole)) else parent
+        val ctx = getApplication<Application>()
         runOp(R.string.busy_extracting) { progress ->
-            val n = zip.inputStream().use { FileOps.unzip(it, dest, progress) }
+            val n = try {
+                Archives.extract(zip, dest, password, File(ctx.cacheDir, "unpack"), progress)
+            } catch (e: Archives.PasswordNeeded) {
+                if (intoOwnFolder) dest.deleteRecursively()
+                _passwordAsk.value = PasswordAsk(zip, intoOwnFolder, e.wrong)
+                return@runOp null
+            } catch (e: Exception) {
+                // Nothing usable came out: don't leave an empty folder behind.
+                if (intoOwnFolder && dest.list().isNullOrEmpty()) dest.delete()
+                throw e
+            }
             FileOps.scan(getApplication(), listOf(dest))
             if (intoOwnFolder) str(R.string.msg_extracted_to, filesN(n), dest.name) else str(R.string.msg_extracted, filesN(n))
+        }
+    }
+
+    /** Join the parts of the split file [part] belongs to back into one file next to them. */
+    fun join(part: File) {
+        runOp(R.string.busy_joining) { progress ->
+            val split = FileOps.splitOf(part) ?: throw OpException(R.string.err_read_archive)
+            val made = FileOps.joinSplit(split, progress)
+            FileOps.scan(getApplication(), listOf(made))
+            say(str(R.string.msg_joined, split.parts.size, made.name), str(R.string.act_show)) { reveal(made) }
+            null
         }
     }
 
@@ -719,8 +753,13 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
             val tmp = File(ctx.cacheDir, "net-unzip").apply { deleteRecursively(); mkdirs() }
             try {
                 val archive = Remote.use(ctx, conn) { Remote.download(it, e, tmp, p) }
-                val out = File(tmp, zip.nameWithoutExtension.ifEmpty { "archive" })
-                val n = archive.inputStream().use { FileOps.unzip(it, out, p) }
+                if (FileOps.isSplitZip(archive) || FileOps.isPartName(archive.name)) throw OpException(R.string.err_split_net)
+                val out = File(tmp, Archives.baseName(zip.name).ifEmpty { "archive" })
+                val n = try {
+                    Archives.extract(archive, out, null, File(tmp, "unpack"), p)
+                } catch (_: Archives.PasswordNeeded) {
+                    throw OpException(R.string.err_password_net)
+                }
                 archive.delete()
                 if (intoOwnFolder) {
                     val made = Remote.use(ctx, conn) { Remote.upload(it, out, parent, p) }
