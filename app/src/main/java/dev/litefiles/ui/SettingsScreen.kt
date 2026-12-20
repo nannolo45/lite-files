@@ -536,6 +536,25 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Hairline()
+            // Updates straight from the GitHub releases (see data/Updater).
+            val upd by dev.litefiles.data.Updater.state.collectAsStateWithLifecycle()
+            val checkTitle = stringResource(R.string.upd_check)
+            Box(Modifier.findMark(checkTitle)) {
+                ListRow(checkTitle, updateRowText(upd, version), onClick = {
+                    when (val u = upd) {
+                        is dev.litefiles.data.Updater.State.Available -> dev.litefiles.data.Updater.update(ctx, u.release)
+                        else -> dev.litefiles.data.Updater.check(ctx, manual = true)
+                    }
+                }) {
+                    Text(
+                        if (upd is dev.litefiles.data.Updater.State.Available) stringResource(R.string.upd_now) else "↻",
+                        style = if (upd is dev.litefiles.data.Updater.State.Available) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+            Hairline()
+            Toggle(stringResource(R.string.upd_auto), stringResource(R.string.upd_auto_sub), s.autoUpdateCheck) { v -> update { it.copy(autoUpdateCheck = v) } }
             Box(Modifier.findMark(stringResource(R.string.ob_replay))) {
                 ListRow(stringResource(R.string.ob_replay), stringResource(R.string.ob_replay_sub), onClick = onTour) { Text("→", style = MaterialTheme.typography.titleLarge) }
             }
@@ -755,7 +774,7 @@ private fun settingsIndex(): List<SettingHit> {
     add(3, R.string.drag_select, R.string.drag_select_sub); add(3, R.string.drag_select_sens); add(3, R.string.sel_actions, R.string.sel_hint)
     add(4, R.string.confirm_delete); add(4, R.string.use_trash, R.string.use_trash_sub); add(4, R.string.trash_after)
     add(11, R.string.net_add, R.string.net_add_sub); add(11, R.string.net_cache, R.string.net_cache_hint); add(11, R.string.save_dir, R.string.save_dir_hint)
-    add(5, R.string.sec_language); add(6, R.string.make_default); add(7, R.string.tutorial); add(7, R.string.ob_replay, R.string.ob_replay_sub)
+    add(5, R.string.sec_language); add(6, R.string.make_default); add(7, R.string.tutorial); add(7, R.string.upd_check); add(7, R.string.upd_auto, R.string.upd_auto_sub); add(7, R.string.ob_replay, R.string.ob_replay_sub)
     return out
 }
 

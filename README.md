@@ -13,7 +13,7 @@ A fast, lightweight, customizable file manager for Android (8.0+), built with Ko
 - No ads, no trackers; goes online only to reach network storage you add (SMB, SFTP, WebDAV)
 
 ## Install
-Every push to `main` builds a signed APK and publishes it under **Releases**. Open the APK on your phone to install or update.
+Every push to `main` builds a signed APK and publishes it under **Releases**. Open the APK on your phone to install it once; after that PFM finds new releases itself and updates in place (Settings › About › Check for updates).
 
 ## Credits
 Inter Tight font by the Inter Project Authors, licensed under the SIL Open Font License 1.1.
