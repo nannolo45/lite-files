@@ -13,7 +13,11 @@ android {
     namespace = "dev.litefiles"
     compileSdk = 36
     // With the runner's NDK, native libraries (the 7-Zip engine) ship stripped of debug symbols: ~5 MB smaller.
-    (System.getenv("ANDROID_NDK_LATEST_HOME") ?: System.getenv("ANDROID_NDK_HOME"))?.takeIf { File(it).isDirectory }?.let { ndkPath = it }
+    (System.getenv("ANDROID_NDK_LATEST_HOME") ?: System.getenv("ANDROID_NDK_HOME"))?.let { File(it) }?.takeIf { it.isDirectory }?.let { ndk ->
+        val revision = File(ndk, "source.properties").takeIf { it.isFile }?.readLines()
+            ?.firstOrNull { it.startsWith("Pkg.Revision") }?.substringAfter('=')?.trim()
+        if (revision != null) { ndkPath = ndk.path; ndkVersion = revision }
+    }
 
     defaultConfig {
         applicationId = "dev.litefiles"
