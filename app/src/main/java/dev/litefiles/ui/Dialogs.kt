@@ -364,7 +364,7 @@ fun ArchiveDialog(
             when {
                 // Pieces of a file (.001, .aa, .part1) can be joined back; a spanned zip (.z01) can't, it is only extracted.
                 split != null && !split.spanned -> ArchiveOption(
-                    androidx.compose.material.icons.Icons.AutoMirrored.Outlined.MergeType,
+                    androidx.compose.material.icons.Icons.Outlined.Link,
                     stringResource(R.string.join_into, split.name), stringResource(R.string.join_sub), style = if (zip) 2 else 0,
                 ) { onJoin() }
                 split == null -> ArchiveOption(
