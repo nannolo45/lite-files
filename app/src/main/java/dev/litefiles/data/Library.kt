@@ -15,7 +15,7 @@ enum class Category(@StringRes val label: Int) {
 /** Fast category and recent-file lookups through the system media index (no disk walk). */
 object Library {
     private val docExt = listOf("pdf", "doc", "docx", "odt", "xls", "xlsx", "ods", "ppt", "pptx", "odp", "txt", "rtf", "epub", "csv", "md")
-    private val archiveExt = listOf("zip", "rar", "7z", "tar", "gz", "bz2", "xz", "zst")
+    private val archiveExt = listOf("zip", "rar", "7z", "tar", "gz", "bz2", "xz", "zst", "tgz", "tbz2", "txz", "lzma", "cab", "arj", "lzh", "cpio", "wim")
 
     private fun extClause(exts: List<String>): Pair<String, List<String>> =
         exts.joinToString(" OR ") { "${C.DATA} LIKE ?" } to exts.map { "%.$it" }

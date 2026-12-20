@@ -27,3 +27,7 @@
 # show as "connection closed". (Costs some APK size.)
 -keep class com.hierynomus.** { *; }
 -keep class net.engio.mbassy.** { *; }
+
+# ---- Archives ----
+# 7-Zip-JBinding: the native library calls back into these classes by name.
+-keep class net.sf.sevenzipjbinding.** { *; }

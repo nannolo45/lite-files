@@ -143,6 +143,7 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Search
+import dev.litefiles.data.Archives
 import dev.litefiles.data.FileOps
 import dev.litefiles.data.Settings
 import dev.litefiles.data.SortRule
@@ -178,6 +179,7 @@ private sealed interface DialogState {
 fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settings, onOpenSettings: (Set<GestureTrigger>) -> Unit, onOpenCleanup: () -> Unit = {}) {
     val state by vm.state.collectAsStateWithLifecycle()
     val opProgress by dev.litefiles.data.Progress.state.collectAsStateWithLifecycle()
+    val passwordAsk by vm.passwordAsk.collectAsStateWithLifecycle()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
@@ -436,13 +438,13 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
         when {
             live.selection.isNotEmpty() || live.virtual == Virtual.TrashBin -> vm.toggleSelect(item)
             item.isDir -> vm.open(item.file)
-            NetPath.isNet(item.file) && !vm.pickMode && FileOps.isZipName(item.name) -> dialog = DialogState.Archive(item.file)
+            NetPath.isNet(item.file) && !vm.pickMode && Archives.canOpen(item.name) -> dialog = DialogState.Archive(item.file)
             NetPath.isNet(item.file) -> vm.fetchNet(listOf(item.file)) { l ->
                 l.firstOrNull()?.let { if (vm.pickFolderMode) Unit else if (vm.pickMode) activity.deliverPick(it) else activity.openFile(it) }
             }
             vm.pickFolderMode -> Unit
             vm.pickMode -> activity.deliverPick(item.file)
-            FileOps.isZip(item.file) -> dialog = DialogState.Archive(item.file)
+            item.file.isFile && Archives.canOpen(item.name) -> dialog = DialogState.Archive(item.file)
             // Tapping any part of a split file offers to extract (zips) or join it as a whole.
             FileOps.isPartName(item.name) && FileOps.splitOf(item.file) != null -> dialog = DialogState.Archive(item.file)
             else -> activity.openFile(item.file)
@@ -716,6 +718,9 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
         }
     }
 
+    passwordAsk?.let { ask ->
+        PasswordDialog(ask.file.name, ask.wrong, onDismiss = { vm.dismissPassword() }) { vm.extract(ask.file, ask.intoOwnFolder, it) }
+    }
     when (val d = dialog) {
         null -> Unit
         DialogState.NewFolder -> NameDialog(stringResource(R.string.menu_new_folder), "", stringResource(R.string.create), { dialog = null }) { vm.mkdir(it); dialog = null }

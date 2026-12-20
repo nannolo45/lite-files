@@ -19,6 +19,8 @@ android {
         targetSdk = 36
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
         versionName = "0.18.${System.getenv("GITHUB_RUN_NUMBER") ?: "0"}"
+        // The 7-Zip engine (RAR, 7z ...) is native: ship only the 64-bit ARM build that phones use.
+        ndk { abiFilters += "arm64-v8a" }
     }
 
     signingConfigs {
@@ -51,6 +53,8 @@ android {
         includeInBundle = false
     }
     packaging {
+        // Compress native code in the APK (smaller download) instead of storing it page-aligned.
+        jniLibs.useLegacyPackaging = true
         resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "/META-INF/versions/*/OSGI-INF/MANIFEST.MF", "/META-INF/*.SF", "/META-INF/*.DSA", "/META-INF/*.RSA", "DebugProbesKt.bin", "kotlin-tooling-metadata.json")
     }
 }
@@ -69,6 +73,9 @@ dependencies {
     implementation("com.hierynomus:smbj:0.14.0")
     implementation("com.github.mwiede:jsch:2.28.9")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // Archives beyond zip: 7-Zip engine (RAR 4/5 and volumes, 7z, tar, gz, bz2, ISO, CAB ...) and xz/lzma
+    implementation("com.sorrowblue.sevenzipjbinding:7-Zip-JBinding-4Android:16.02-2.4")
+    implementation("org.tukaani:xz:1.10")
 }
 
 kotlin {

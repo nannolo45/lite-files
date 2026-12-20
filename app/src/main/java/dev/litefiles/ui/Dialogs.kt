@@ -118,6 +118,29 @@ fun NameDialog(
     }
 }
 
+/** Password for an encrypted archive; [wrong] when the last try didn't open it. */
+@Composable
+fun PasswordDialog(name: String, wrong: Boolean, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+    var value by remember { mutableStateOf("") }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    SwissDialog(stringResource(R.string.dlg_password), onDismiss, stringResource(R.string.extract) to { if (value.isNotEmpty()) onConfirm(value) }, confirmEnabled = value.isNotEmpty()) {
+        Column {
+            Text(stringResource(if (wrong) R.string.password_wrong else R.string.password_body, name),
+                color = if (wrong) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall)
+            Gap(8.dp)
+            OutlinedTextField(
+                value = value, onValueChange = { value = it }, singleLine = true, shape = RectangleShape,
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { if (value.isNotEmpty()) onConfirm(value) }),
+            )
+        }
+    }
+}
+
 @Composable
 fun DeleteDialog(files: List<File>, toTrash: Boolean, onDismiss: () -> Unit, title: String? = null, onConfirm: () -> Unit) {
     val what = if (files.size == 1) "“${files[0].name}”" else itemsText(files.size)
@@ -339,7 +362,7 @@ fun ArchiveDialog(
     split: FileOps.Split? = null, onJoin: () -> Unit = {},
 ) {
     val name = split?.name ?: file.name
-    val zip = split?.isZip ?: true
+    val zip = dev.litefiles.data.Archives.canOpen(name)
     SwissDialog(name, onDismiss, null) {
         Column {
             Caption(
@@ -355,7 +378,7 @@ fun ArchiveDialog(
             if (zip) {
                 ArchiveOption(
                     androidx.compose.material.icons.Icons.Outlined.CreateNewFolder,
-                    stringResource(R.string.extract_to, name.substringBeforeLast('.')), stringResource(R.string.extract_to_sub), style = 0,
+                    stringResource(R.string.extract_to, dev.litefiles.data.Archives.baseName(name)), stringResource(R.string.extract_to_sub), style = 0,
                 ) { onExtract(true) }
                 ArchiveOption(
                     androidx.compose.material.icons.Icons.Outlined.Unarchive,

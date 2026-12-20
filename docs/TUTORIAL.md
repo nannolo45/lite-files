@@ -12,7 +12,7 @@ PFM (Plain Files Manager) is a fast, plain file manager for Android 8.0 and newe
 - [Search](#search)
 - [Selecting files](#selecting-files)
 - [Favorites and folder colors](#favorites-and-folder-colors)
-- [Zip files](#zip-files)
+- [Archives](#archives)
 - [Clean up](#clean-up)
 - [Network storage](#network-storage)
 - [Trash](#trash)
@@ -101,16 +101,18 @@ Categories, Recent files, Trash and search results have the same SORT and VIEW o
 - To add a folder to favorites, select it and tap **Favorite**, or open it and choose **⋮ > Add to favorites**. Favorites appear at the top of Home and in the side menu.
 - Any folder can have a color, whether or not it is a favorite: **⋮ > Folder color…**. The color shows on its icon everywhere.
 
-## Zip files
+## Archives
 
-- Tap a `.zip` file to **extract** it: into a new folder (the highlighted choice), straight into the current folder, or hand it to another app.
+- Tap an archive to **extract** it: into a new folder (the highlighted choice), straight into the current folder, or hand it to another app. PFM opens zip, **RAR** (RAR 4 and RAR 5), **7z**, **tar** and its compressed forms (`.tar.gz`/`.tgz`, `.tar.bz2`, `.tar.xz`, `.tar.lzma`), single compressed files (`.gz`, `.bz2`, `.xz`, `.lzma`, `.Z`), and also ISO, CAB, ARJ, LZH, CPIO, DEB, RPM and WIM.
+- **Passwords**: for an encrypted zip, RAR or 7z, PFM asks for the password, and asks again if it was wrong. Archives that also hide their file names (RAR `-hp`, 7z with encrypted headers) work too.
 - Select files and choose **Zip** to compress them.
 - Zip files opened from other apps (for example a download) can be extracted too.
 - **Split files** are put back together. Keep all the parts in the same folder and tap any of them. PFM reads these styles:
-  - Split zips from Info-ZIP, WinZip or WinRAR: `name.z01`, `name.z02`, … `name.zip`. They can be extracted.
-  - Files cut into pieces by 7-Zip, HJSplit, Total Commander or the `split` command: `name.ext.001` (or `.000`, `.00`), `name.ext.aa` and `name.ext.part1`. A zip cut this way can be extracted or joined back into one `.zip`; any other file (a `.7z`, a video…) can be joined back into one file.
-  - If a part is missing, PFM says which one. On a network folder, save all the parts to the phone first.
-  - RAR volumes (`.part1.rar`, `.r00`) aren't supported: PFM doesn't open RAR files.
+  - Split zips from Info-ZIP, WinZip or WinRAR: `name.z01`, `name.z02`, … `name.zip`.
+  - RAR volumes: `name.part1.rar`, `name.part2.rar` … or the older `name.rar`, `name.r00`, `name.r01` ….
+  - Files cut into pieces by 7-Zip, HJSplit, Total Commander or the `split` command: `name.ext.001` (or `.000`, `.00`), `name.ext.aa` and `name.ext.part1`. An archive cut this way (`.7z.001`, `.zip.001`…) can be extracted directly or joined back into one file; any other file (a video…) can be joined back into one file.
+  - If a part is missing, PFM says which one. On a network folder, save all the parts to the phone first (password-protected archives too).
+- Not supported: `.zst` (Zstandard) files.
 
 ## Clean up
 
