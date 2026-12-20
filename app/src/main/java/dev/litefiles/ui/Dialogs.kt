@@ -333,10 +333,13 @@ private fun PickerRow(label: String, onClick: () -> Unit) {
 }
 
 @Composable
-fun ArchiveDialog(file: File, onDismiss: () -> Unit, onExtract: (Boolean) -> Unit, onOpenWith: () -> Unit, size: Long = file.length()) {
+fun ArchiveDialog(file: File, onDismiss: () -> Unit, onExtract: (Boolean) -> Unit, onOpenWith: () -> Unit, size: Long = file.length(), parts: Int = 1) {
     SwissDialog(file.name, onDismiss, null) {
         Column {
-            Caption(stringResource(R.string.archive_size, formatSize(size)))
+            Caption(
+                if (parts > 1) stringResource(R.string.archive_size_parts, formatSize(size), parts)
+                else stringResource(R.string.archive_size, formatSize(size))
+            )
             Gap(8.dp)
             Rule()
             ArchiveOption(

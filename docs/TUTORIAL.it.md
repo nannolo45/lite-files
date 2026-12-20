@@ -106,6 +106,7 @@ Categorie, File recenti, Cestino e risultati della ricerca hanno le stesse opzio
 - Tocca un file `.zip` per **estrarlo**: in una nuova cartella (la scelta evidenziata), direttamente nella cartella attuale, oppure lascialo a un'altra app.
 - Seleziona dei file e scegli **Comprimi** per creare uno zip.
 - Si possono estrarre anche gli zip aperti da altre app (per esempio da un download).
+- Gli **zip divisi in parti** (`nome.z01`, `nome.z02`, … `nome.zip`) vengono ricomposti quando li estrai. Tieni tutte le parti nella stessa cartella e tocca il `.zip` o una qualsiasi parte. Se manca una parte, PFM ti dice quale. In una cartella di rete, salva prima tutte le parti sul telefono.
 
 ## Pulizia
 

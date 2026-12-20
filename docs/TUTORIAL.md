@@ -106,6 +106,7 @@ Categories, Recent files, Trash and search results have the same SORT and VIEW o
 - Tap a `.zip` file to **extract** it: into a new folder (the highlighted choice), straight into the current folder, or hand it to another app.
 - Select files and choose **Zip** to compress them.
 - Zip files opened from other apps (for example a download) can be extracted too.
+- **Split zips** (`name.z01`, `name.z02`, … `name.zip`) are put back together when you extract them. Keep all the parts in the same folder and tap the `.zip` or any part. If a part is missing, PFM says which one. On a network folder, save all the parts to the phone first.
 
 ## Clean up
 

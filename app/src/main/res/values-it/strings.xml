@@ -200,6 +200,9 @@
     <string name="err_restore">Impossibile ripristinare %1$s</string>
     <string name="err_unsafe_zip">Percorso non sicuro nell\'archivio: %1$s</string>
     <string name="err_read_archive">Impossibile leggere l\'archivio</string>
+    <string name="archive_size_parts">Archivio da %1$s in %2$d parti</string>
+    <string name="err_part_missing">Manca la parte %1$s di questo archivio diviso. Metti tutte le parti nella stessa cartella.</string>
+    <string name="err_split_net">Questo è un archivio diviso. Salva tutte le parti sul telefono, poi estrailo lì.</string>
     <string name="icons">Icone</string>
     <string name="icons_minimal">Minimali</string>
     <string name="icons_detailed">Dettagliate</string>

@@ -262,6 +262,7 @@ object FileOps {
             "mp3", "m4a", "aac", "flac", "ogg", "opus", "wav", "amr", "mid" -> FileKind.AUDIO
             "pdf" -> FileKind.PDF
             "zip", "rar", "7z", "tar", "gz", "bz2", "xz", "zst" -> FileKind.ARCHIVE
+            in zipPartExts -> FileKind.ARCHIVE
             "apk", "apks", "xapk" -> FileKind.APK
             "txt", "md", "log", "json", "xml", "csv", "kt", "java", "py", "js", "html", "css", "sh", "yml", "yaml", "ini", "conf" -> FileKind.TEXT
             "doc", "docx", "odt", "xls", "xlsx", "ods", "ppt", "pptx", "odp", "rtf", "epub" -> FileKind.DOC
@@ -290,6 +291,69 @@ object FileOps {
 
     fun isZip(f: File) = f.isFile && isZipName(f.name)
     fun isZipName(name: String) = name.substringAfterLast('.', "").lowercase(Locale.ROOT) in setOf("zip", "apks", "xapk", "jar", "epub", "cbz")
+
+    // ---- split zips (name.z01, name.z02, ... name.zip) ----
+
+    private val partExt = Regex("z\\d{2,3}", RegexOption.IGNORE_CASE)
+    private val zipPartExts = (1..99).map { "z%02d".format(Locale.ROOT, it) }.toSet()
+
+    /** A numbered part of a split zip (.z01, .z02, ...). */
+    fun isZipPartName(name: String) = partExt.matches(name.substringAfterLast('.', ""))
+
+    /** The .zip that ends the split archive [part] belongs to, if it's next to it. */
+    fun zipOfPart(part: File): File? {
+        val base = part.name.substringBeforeLast('.')
+        return part.parentFile?.listFiles()?.firstOrNull { it.isFile && it.name.equals("$base.zip", true) }
+    }
+
+    /** How many disks the zip says it was split over (1 for an ordinary zip), from its end record. */
+    private fun diskCount(zip: File): Int = try {
+        java.io.RandomAccessFile(zip, "r").use { raf ->
+            val len = raf.length()
+            val tail = minOf(len, 22L + 65535L).toInt()
+            val buf = ByteArray(tail)
+            raf.seek(len - tail); raf.readFully(buf)
+            var i = tail - 22
+            while (i >= 0 && !(buf[i] == 0x50.toByte() && buf[i + 1] == 0x4b.toByte() && buf[i + 2] == 5.toByte() && buf[i + 3] == 6.toByte())) i--
+            if (i < 0) 1 else ((buf[i + 4].toInt() and 0xff) or ((buf[i + 5].toInt() and 0xff) shl 8)) + 1
+        }
+    } catch (_: IOException) { 1 }
+
+    /** True when [zip] is the last part of a split archive. */
+    fun isSplitZip(zip: File) = diskCount(zip) > 1
+
+    /** The parts of [zip] in order (.z01 ... .zip), or just [zip] when it isn't split. Missing parts throw. */
+    fun zipParts(zip: File): List<File> {
+        val dir = zip.parentFile ?: return listOf(zip)
+        val base = zip.nameWithoutExtension
+        val siblings = dir.listFiles()?.filter { it.isFile && it.name.startsWith("$base.", true) && isZipPartName(it.name) }
+            ?.associateBy { it.name.substringAfterLast('.').drop(1).toInt() }.orEmpty()
+        val disks = maxOf(diskCount(zip), (siblings.keys.maxOrNull() ?: 0) + 1)
+        if (disks <= 1) return listOf(zip)
+        val parts = (1 until disks).map { n ->
+            siblings[n] ?: throw OpException(R.string.err_part_missing, "$base.z%02d".format(Locale.ROOT, n))
+        }
+        return parts + zip
+    }
+
+    /** One stream over the parts of a split zip, as if they had never been split. */
+    fun openZipParts(parts: List<File>): InputStream {
+        val first = BufferedInputStream(parts.first().inputStream())
+        if (parts.size > 1) {
+            // A split zip opens with a 4-byte marker (PK 07 08, or PK 0 0) before its first entry.
+            first.mark(4)
+            val sig = ByteArray(4).also { first.read(it) }
+            val marker = sig[0] == 0x50.toByte() && sig[1] == 0x4b.toByte() &&
+                ((sig[2] == 7.toByte() && sig[3] == 8.toByte()) || (sig[2] == 0x30.toByte() && sig[3] == 0x30.toByte()))
+            if (!marker) first.reset()
+        }
+        val rest = parts.drop(1).iterator()
+        return java.io.SequenceInputStream(object : java.util.Enumeration<InputStream> {
+            var gaveFirst = false
+            override fun hasMoreElements() = !gaveFirst || rest.hasNext()
+            override fun nextElement(): InputStream = if (!gaveFirst) { gaveFirst = true; first } else rest.next().inputStream()
+        })
+    }
 
     /**
      * Extract a zip stream into [dest] (created if needed). Guards against "zip slip" paths.

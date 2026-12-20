@@ -201,6 +201,9 @@
     <string name="err_restore">Couldn\'t restore %1$s</string>
     <string name="err_unsafe_zip">Unsafe path in archive: %1$s</string>
     <string name="err_read_archive">Can\'t read the archive</string>
+    <string name="archive_size_parts">%1$s archive in %2$d parts</string>
+    <string name="err_part_missing">Part %1$s of this split archive is missing. Put all parts in the same folder.</string>
+    <string name="err_split_net">This is a split archive. Save all its parts to the phone, then extract it there.</string>
     <string name="icons">Icons</string>
     <string name="icons_minimal">Minimal</string>
     <string name="icons_detailed">Detailed</string>

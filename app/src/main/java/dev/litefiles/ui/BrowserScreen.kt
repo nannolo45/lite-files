@@ -443,6 +443,8 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
             vm.pickFolderMode -> Unit
             vm.pickMode -> activity.deliverPick(item.file)
             FileOps.isZip(item.file) -> dialog = DialogState.Archive(item.file)
+            // Tapping any part of a split zip opens the whole archive (its .zip, the last part).
+            FileOps.isZipPartName(item.name) && FileOps.zipOfPart(item.file) != null -> dialog = DialogState.Archive(FileOps.zipOfPart(item.file)!!)
             else -> activity.openFile(item.file)
         }
     }
@@ -762,7 +764,9 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
             confirmLabel = stringResource(if (d.move) R.string.move_here else R.string.copy_here),
             onDismiss = { dialog = null },
         ) { dest -> vm.transferTo(d.files, dest, d.move); dialog = null }
-        is DialogState.Archive -> ArchiveDialog(
+        is DialogState.Archive -> {
+            val localParts = remember(d.file) { if (NetPath.isNet(d.file)) listOf(d.file) else runCatching { FileOps.zipParts(d.file) }.getOrDefault(listOf(d.file)) }
+            ArchiveDialog(
             d.file, { dialog = null },
             onExtract = { own -> vm.extract(d.file, own); dialog = null },
             onOpenWith = {
@@ -770,8 +774,10 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                 else activity.openFile(d.file, chooser = true)
                 dialog = null
             },
-            size = if (NetPath.isNet(d.file)) vm.netSize(d.file.path) ?: 0L else d.file.length(),
+            size = if (NetPath.isNet(d.file)) vm.netSize(d.file.path) ?: 0L else localParts.sumOf { it.length() },
+            parts = localParts.size,
         )
+        }
         is DialogState.Zip -> NameDialog(
             stringResource(R.string.dlg_compress),
             (d.files.singleOrNull()?.nameWithoutExtension ?: (if (net && atTop) rootLabel else null) ?: state.dir.name.ifEmpty { "Archive" }) + ".zip",
