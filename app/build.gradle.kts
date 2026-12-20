@@ -12,6 +12,8 @@ val ksFile = rootProject.file("signing/release.jks")
 android {
     namespace = "dev.litefiles"
     compileSdk = 36
+    // With the runner's NDK, native libraries (the 7-Zip engine) ship stripped of debug symbols: ~5 MB smaller.
+    (System.getenv("ANDROID_NDK_LATEST_HOME") ?: System.getenv("ANDROID_NDK_HOME"))?.takeIf { File(it).isDirectory }?.let { ndkPath = it }
 
     defaultConfig {
         applicationId = "dev.litefiles"
