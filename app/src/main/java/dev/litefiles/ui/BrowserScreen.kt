@@ -637,13 +637,14 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                                 swipes = settings.gestures[GestureTrigger.BROWSE_SWIPE_LEFT] != GestureAction.NONE || settings.gestures[GestureTrigger.BROWSE_SWIPE_RIGHT] != GestureAction.NONE,
                                 onSwipe = { right -> runGesture(if (right) GestureTrigger.BROWSE_SWIPE_RIGHT else GestureTrigger.BROWSE_SWIPE_LEFT) },
                                 onLongClick = if (settings.gestures[GestureTrigger.BROWSE_LONG_PRESS] != GestureAction.NONE) ({ runGesture(GestureTrigger.BROWSE_LONG_PRESS) }) else null,
+                                modifier = Modifier.guideSpot(GuideSpot.BROWSE),
                             ) {
                                 if (inVirtual || state.home || state.searchActive) {
                                     if (state.searchActive) vm.setSearchActive(false)
                                     if (inVirtual || state.home) vm.browse()
                                 } else runGesture(GestureTrigger.BROWSE_TAP)
                             }
-                            BarCell(stringResource(R.string.search), Icons.Outlined.Search, selected = state.searchActive) {
+                            BarCell(stringResource(R.string.search), Icons.Outlined.Search, selected = state.searchActive, modifier = Modifier.guideSpot(GuideSpot.SEARCH)) {
                                 if (state.searchActive) vm.setSearchActive(false) else startSearch()
                             }
                         }
@@ -1015,12 +1016,12 @@ private fun MainHeader(
         // Buttons in the user's order (Settings > Appearance > Top bar); the gap pushes the rest to the right.
         settings.topBar.forEach { item ->
             when (item) {
-                TopItem.MENU -> SquareIcon(Icons.Filled.Menu, stringResource(R.string.menu), onClick = onMenu)
+                TopItem.MENU -> SquareIcon(Icons.Filled.Menu, stringResource(R.string.menu), Modifier.guideSpot(GuideSpot.MENU), onClick = onMenu)
                 TopItem.GAP -> Spacer(Modifier.weight(1f))
                 // Search sits in the bottom bar; pick mode has no bottom bar, so it keeps Search up here.
                 TopItem.SETTINGS ->
                     if (pickMode) SquareIcon(Icons.Filled.Search, stringResource(R.string.search), onClick = onSearch)
-                    else SquareIcon(Icons.Outlined.Settings, stringResource(R.string.nav_settings), onClick = onSettings)
+                    else SquareIcon(Icons.Outlined.Settings, stringResource(R.string.nav_settings), Modifier.guideSpot(GuideSpot.SETTINGS), onClick = onSettings)
                 TopItem.NEW -> if (browsing && (!pickMode || pickFolder)) Box {
                     SquareIcon(Icons.Filled.Add, stringResource(R.string.new_item)) { newMenu = true }
                     DropdownMenu(expanded = newMenu, onDismissRequest = { newMenu = false }, shape = RectangleShape) {

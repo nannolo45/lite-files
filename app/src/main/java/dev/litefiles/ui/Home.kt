@@ -248,7 +248,7 @@ fun HomeContent(
             }
         }
 
-        LazyColumn(Modifier.weight(1f).enterOnChange(Unit), listState) {
+        LazyColumn(Modifier.weight(1f).guideSpot(GuideSpot.HOME).enterOnChange(Unit), listState) {
             items(order, key = { it.name }) { section ->
                 val isDragged = dragging == section
                 val hidden = section in settings.homeHidden
@@ -331,6 +331,7 @@ fun HomeContent(
                                     if (n > 0) Hairline()
                                     Column(
                                         Modifier.fillMaxWidth()
+                                            .then(if (n == 0) Modifier.guideSpot(GuideSpot.STORAGE) else Modifier)
                                             .combinedClickable(onClick = { if (!editing) onRoot(r.dir) }, onLongClick = { enterEdit() })
                                             .padding(horizontal = Space.edge, vertical = Space.m),
                                     ) {

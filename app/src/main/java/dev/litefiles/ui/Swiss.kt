@@ -183,6 +183,7 @@ fun RowScope.BarCell(
     color: Color = Color.White,
     enabled: Boolean = true,
     onLongClick: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val style = LocalButtonStyle.current
@@ -194,7 +195,7 @@ fun RowScope.BarCell(
     val showIcon = icon != null && style != dev.litefiles.data.ButtonStyle.LABELS
     val showText = icon == null || style != dev.litefiles.data.ButtonStyle.ICONS
     Box(
-        Modifier.weight(1f).fillMaxHeight()
+        modifier.weight(1f).fillMaxHeight()
             .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
             .combinedClickable(enabled = enabled, role = Role.Button, onClickLabel = text, onLongClick = onLongClick, onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -244,6 +245,7 @@ fun RowScope.BrowseCell(
     swipes: Boolean,
     onSwipe: (Boolean) -> Unit,
     onLongClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val style = LocalButtonStyle.current
@@ -255,7 +257,7 @@ fun RowScope.BrowseCell(
     val showIcon = style != dev.litefiles.data.ButtonStyle.LABELS
     val showText = style != dev.litefiles.data.ButtonStyle.ICONS
     Box(
-        Modifier.weight(1f).fillMaxHeight()
+        modifier.weight(1f).fillMaxHeight()
             .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
             .then(if (!swipes) Modifier else Modifier.pointerInput(triggerPx) {
                 awaitEachGesture {

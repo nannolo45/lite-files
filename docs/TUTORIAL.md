@@ -23,8 +23,9 @@ PFM (Plain Files Manager) is a fast, plain file manager for Android 8.0 and newe
 ## Install and first start
 
 1. Download the latest `PFM-x.y.z.apk` from [Releases](https://github.com/nannolo45/lite-files/releases) and open it on your phone.
-2. On first start a short setup walks you through language, **All files access** (needed to browse, copy, move and delete files anywhere on your phone), theme and accent, list or grid, and making PFM the default. A tour follows, with small animated screens for Home, gestures, the Browse tab, selecting, file swipes, Trash and network storage. **Skip** leaves at any point.
-3. You can run the setup and tour again from **Settings › About › Setup and tour**.
+2. On first start a short setup walks you through language, **All files access** (needed to browse, copy, move and delete files anywhere on your phone; once you switch it on, setup moves on by itself), theme and accent, list or grid, and making PFM the default. The last page sums up your choices, lets you turn automatic update checks on or off, and offers **Show me around**.
+3. **Show me around** is a guided walk on the real main screen: it dims the app and lights up Home, your storage, the Browse tab, Search, the side menu and Settings one at a time, with a touch dot acting out the gestures (long-press, swipe, pull down). **End tour** leaves at any point; the last card offers **More tips**, short animations of gestures, selecting, file swipes, Trash, archives and network storage.
+4. From **Settings › About** you can run **First-start setup**, **Show me around** or **Tips** again.
 4. Updates install over the top and keep your settings. You don't need to download them yourself: when a new release is on GitHub, PFM offers it when you open the app (at most once an hour) with a list of what changed. Tap **Update** and PFM downloads and installs it. The first time, Android may ask you to allow PFM to install apps and to confirm the update; on Android 12 and later, later updates usually install without asking. **Later** hides that version until a newer one comes out. You can also check by hand, or turn the automatic check off, in **Settings › About**.
 
 ## Home
