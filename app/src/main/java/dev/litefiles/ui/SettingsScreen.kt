@@ -122,7 +122,8 @@ fun SettingsScreen(
     onLanguage: (String) -> Unit,
     currentDir: String,
     scroll: androidx.compose.foundation.ScrollState,
-    onTour: () -> Unit,
+    /** Setup or tips; null for the guided look around the main screen. */
+    onTour: (TourMode?) -> Unit,
     onBack: () -> Unit,
 ) {
     val ctx = LocalContext.current
@@ -556,7 +557,15 @@ fun SettingsScreen(
             Hairline()
             Toggle(stringResource(R.string.upd_auto), stringResource(R.string.upd_auto_sub), s.autoUpdateCheck) { v -> update { it.copy(autoUpdateCheck = v) } }
             Box(Modifier.findMark(stringResource(R.string.ob_replay))) {
-                ListRow(stringResource(R.string.ob_replay), stringResource(R.string.ob_replay_sub), onClick = onTour) { Text("→", style = MaterialTheme.typography.titleLarge) }
+                ListRow(stringResource(R.string.ob_replay), stringResource(R.string.ob_replay_sub), onClick = { onTour(TourMode.SETUP) }) { Text("→", style = MaterialTheme.typography.titleLarge) }
+            }
+            Hairline()
+            Box(Modifier.findMark(stringResource(R.string.gd_replay))) {
+                ListRow(stringResource(R.string.gd_replay), stringResource(R.string.gd_replay_sub), onClick = { onTour(null) }) { Text("→", style = MaterialTheme.typography.titleLarge) }
+            }
+            Hairline()
+            Box(Modifier.findMark(stringResource(R.string.ob_tips))) {
+                ListRow(stringResource(R.string.ob_tips), stringResource(R.string.ob_tips_sub), onClick = { onTour(TourMode.TIPS) }) { Text("→", style = MaterialTheme.typography.titleLarge) }
             }
             Hairline()
             // Opens in the browser.
@@ -774,7 +783,7 @@ private fun settingsIndex(): List<SettingHit> {
     add(3, R.string.drag_select, R.string.drag_select_sub); add(3, R.string.drag_select_sens); add(3, R.string.sel_actions, R.string.sel_hint)
     add(4, R.string.confirm_delete); add(4, R.string.use_trash, R.string.use_trash_sub); add(4, R.string.trash_after)
     add(11, R.string.net_add, R.string.net_add_sub); add(11, R.string.net_cache, R.string.net_cache_hint); add(11, R.string.save_dir, R.string.save_dir_hint)
-    add(5, R.string.sec_language); add(6, R.string.make_default); add(7, R.string.tutorial); add(7, R.string.upd_check); add(7, R.string.upd_auto, R.string.upd_auto_sub); add(7, R.string.ob_replay, R.string.ob_replay_sub)
+    add(5, R.string.sec_language); add(6, R.string.make_default); add(7, R.string.tutorial); add(7, R.string.upd_check); add(7, R.string.upd_auto, R.string.upd_auto_sub); add(7, R.string.ob_replay, R.string.ob_replay_sub); add(7, R.string.gd_replay, R.string.gd_replay_sub); add(7, R.string.ob_tips, R.string.ob_tips_sub)
     return out
 }
 

@@ -55,6 +55,8 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Unarchive
+import androidx.compose.material.icons.outlined.FolderZip
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.filled.Dns
@@ -65,7 +67,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -87,16 +92,21 @@ import dev.litefiles.data.IconStyle
 import dev.litefiles.data.Settings
 import dev.litefiles.data.ThemeMode
 import dev.litefiles.ui.theme.AccentChoices
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+/** Which pages [OnboardingScreen] shows: the first-run setup, or the tips (replayed from Settings or the guide). */
+enum class TourMode { SETUP, TIPS }
+
 /**
- * First-run setup and feature tour. Setup pages make real choices (language, access, look, layout, default app);
- * tour pages explain one feature each with a small animated "screenshot". The screenshots are drawn with the
- * app's own colours, type and icons, so they follow the theme, accent and icon style picked a page earlier.
+ * First-run setup and tips. Setup pages make real choices (language, access, look, layout, default app) and end
+ * on a summary that offers the guided look around the real app (see Guide.kt). Tip pages explain one feature
+ * each with a small animated "screenshot", drawn with the app's own colours, type and icons, so they follow the
+ * theme, accent and icon style picked in setup.
  */
 private enum class Page(val setup: Boolean) {
-    WELCOME(true), ACCESS(true), LOOK(true), LAYOUT(true), DEFAULT(true),
-    HOME(false), GESTURES(false), BROWSE(false), SELECT(false), SWIPE(false), TRASH(false), NETWORK(false), DONE(false),
+    WELCOME(true), ACCESS(true), LOOK(true), LAYOUT(true), DEFAULT(true), READY(true),
+    HOME(false), GESTURES(false), BROWSE(false), SELECT(false), SWIPE(false), TRASH(false), ARCHIVES(false), NETWORK(false), DONE(false),
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -109,10 +119,12 @@ fun OnboardingScreen(
     onSetDefault: () -> Unit,
     onAllFilesAccess: () -> Unit,
     onPermissionResult: () -> Unit,
+    mode: TourMode = TourMode.SETUP,
+    onGuide: () -> Unit = {},
     startPage: Int = 0,
     onDone: () -> Unit,
 ) {
-    val pages = Page.entries
+    val pages = remember(mode) { Page.entries.filter { it.setup == (mode == TourMode.SETUP) } }
     val pager = rememberPagerState(startPage) { pages.size }
     val scope = rememberCoroutineScope()
     val motion = LocalMotion.current
@@ -124,6 +136,10 @@ fun OnboardingScreen(
         update { it.copy(onboarded = true) }
         onDone()
     }
+    fun showAround() {
+        update { it.copy(onboarded = true) }
+        onGuide()
+    }
     fun requestAccess() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) onAllFilesAccess()
         else legacyLauncher.launch(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE))
@@ -131,16 +147,21 @@ fun OnboardingScreen(
     BackHandler(pager.currentPage > 0) { go(pager.currentPage - 1) }
 
     val current = pages[pager.currentPage]
+    // Access just granted in Android's screen: move on by itself, after a beat to show the tick.
+    var wasGranted by remember { mutableStateOf(granted) }
+    LaunchedEffect(granted) {
+        if (granted && !wasGranted && pages[pager.currentPage] == Page.ACCESS) {
+            delay(700)
+            if (pages[pager.currentPage] == Page.ACCESS) go(pager.currentPage + 1)
+        }
+        wasGranted = granted
+    }
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         // Header: where you are, and a way out.
         Row(Modifier.fillMaxWidth().height(48.dp).padding(start = Space.edge, end = Space.s), verticalAlignment = Alignment.CenterVertically) {
-            val setupCount = pages.count { it.setup }
-            val idx = pager.currentPage
-            val label = stringResource(if (current.setup) R.string.ob_setup else R.string.ob_tour)
-            val n = if (current.setup) idx + 1 else idx - setupCount + 1
-            val total = if (current.setup) setupCount else pages.size - setupCount
-            Caption(stringResource(R.string.ob_step, label, n, total), Modifier.weight(1f))
-            if (current != Page.DONE) TextAction(stringResource(R.string.ob_skip)) { finish() }
+            val label = stringResource(if (mode == TourMode.SETUP) R.string.ob_setup else R.string.ob_tips)
+            Caption(stringResource(R.string.ob_step, label, pager.currentPage + 1, pages.size), Modifier.weight(1f))
+            if (current != Page.DONE && current != Page.READY) TextAction(stringResource(R.string.ob_skip)) { finish() }
         }
         // Progress: one rule that fills with the accent as you go (it follows the finger while swiping).
         Box(Modifier.fillMaxWidth().height(2.dp).background(MaterialTheme.colorScheme.outlineVariant)) {
@@ -152,11 +173,14 @@ fun OnboardingScreen(
             PageContent(pages[i], active, settings, update, granted, onLanguage, onSetDefault)
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = Space.edge, vertical = Space.l), horizontalArrangement = Arrangement.spacedBy(Space.m)) {
-            if (pager.currentPage > 0) LineButton(stringResource(R.string.back), Modifier.weight(1f)) { go(pager.currentPage - 1) }
+            // The last setup page: look around the app (the point of the page), or go straight in.
+            if (current == Page.READY) LineButton(stringResource(R.string.ob_ready_skip), Modifier.weight(1f)) { finish() }
+            else if (pager.currentPage > 0) LineButton(stringResource(R.string.back), Modifier.weight(1f)) { go(pager.currentPage - 1) }
             val (label, action) = when {
+                current == Page.READY -> stringResource(R.string.ob_ready_go) to { showAround() }
                 current == Page.WELCOME -> stringResource(R.string.ob_start) to { go(1) }
                 current == Page.ACCESS && !granted -> stringResource(R.string.perm_grant) to { requestAccess() }
-                current == Page.DONE -> stringResource(R.string.ob_finish) to { finish() }
+                current == Page.DONE -> stringResource(R.string.done) to { finish() }
                 else -> stringResource(R.string.ob_next) to { go(pager.currentPage + 1) }
             }
             BlockButton(label, Modifier.weight(2f), accent = true, onClick = action)
@@ -213,12 +237,27 @@ private fun PageContent(
         Page.DEFAULT -> PageBody(R.string.ob_default_title, R.string.ob_default_body, art = { PhoneMock { DefaultDemo(active) } }) {
             LineButton(stringResource(R.string.make_default), Modifier.fillMaxWidth().padding(horizontal = Space.edge)) { onSetDefault() }
         }
+        Page.READY -> PageBody(R.string.ob_ready_title, R.string.ob_ready_body, art = { SetupSummary(s, granted) }) {
+            Row(
+                Modifier.fillMaxWidth().clickable { update { it.copy(autoUpdateCheck = !it.autoUpdateCheck) } }
+                    .padding(horizontal = Space.edge, vertical = Space.s),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.upd_auto), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.upd_auto_sub), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                HSpace(Space.l)
+                SquareCheck(s.autoUpdateCheck)
+            }
+        }
         Page.HOME -> PageBody(R.string.ob_home_title, R.string.ob_home_body, art = { PhoneMock { HomeDemo(active) } })
         Page.GESTURES -> PageBody(R.string.ob_gest_title, R.string.ob_gest_body, art = { PhoneMock { GesturesDemo(active) } })
         Page.BROWSE -> PageBody(R.string.ob_browse_title, R.string.ob_browse_body, art = { PhoneMock { BrowseDemo(active) } })
         Page.SELECT -> PageBody(R.string.ob_select_title, R.string.ob_select_body, art = { PhoneMock { SelectDemo(active) } })
         Page.SWIPE -> PageBody(R.string.ob_swipe_title, R.string.ob_swipe_body, art = { PhoneMock { SwipeDemo(active) } })
         Page.TRASH -> PageBody(R.string.ob_trash_title, R.string.ob_trash_body, art = { PhoneMock { TrashDemo(active) } })
+        Page.ARCHIVES -> PageBody(R.string.ob_arc_title, R.string.ob_arc_body, art = { PhoneMock { ArchiveDemo(active) } })
         Page.NETWORK -> PageBody(R.string.ob_net_title, R.string.ob_net_body, art = { PhoneMock { NetworkDemo(active) } })
         Page.DONE -> PageBody(R.string.ob_done_title, R.string.ob_done_body, art = { Logo(active) })
     }
@@ -862,4 +901,80 @@ private fun BoxScope.NetworkDemo(active: Boolean) {
     }
     // The NAS row sits under the storage caption: 114 + 16 + 14 + 8 + 76 + 1 + 38.
     Finger(MockW * 0.55f, ListTop + 38.dp + 77.dp + 38.dp, window(p, 0.08f, 0.34f, 0.05f), seg(p, 0.16f, 0.22f) - seg(p, 0.26f, 0.3f))
+}
+
+// ---------------------------------------------------------------- the last setup page
+
+/** What setup chose, one line each, so the user sees it took. */
+@Composable
+private fun SetupSummary(s: Settings, granted: Boolean) {
+    val scheme = MaterialTheme.colorScheme
+    @Composable
+    fun Line(label: String, value: String, ok: Boolean, extra: @Composable () -> Unit = {}) {
+        Row(Modifier.fillMaxWidth().padding(vertical = Space.m), verticalAlignment = Alignment.CenterVertically) {
+            if (ok) SquareCheck(true) else Box(Modifier.size(22.dp).border(2.dp, scheme.primary), contentAlignment = Alignment.Center) {
+                Text("!", color = scheme.primary, style = MaterialTheme.typography.labelLarge)
+            }
+            HSpace(Space.iconGap)
+            Column(Modifier.weight(1f)) {
+                Caption(label)
+                Text(value, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            extra()
+        }
+        Hairline()
+    }
+    Column(Modifier.fillMaxWidth()) {
+        Hairline()
+        Line(stringResource(R.string.ob_sum_access), stringResource(if (granted) R.string.ob_access_done else R.string.ob_sum_access_no), granted)
+        val theme = stringResource(when (s.themeMode) { ThemeMode.LIGHT -> R.string.theme_light; ThemeMode.DARK -> R.string.theme_dark; else -> R.string.theme_system })
+        Line(stringResource(R.string.ob_sum_look), theme, true) {
+            Box(Modifier.size(28.dp).background(scheme.primary))
+        }
+        Line(
+            stringResource(R.string.ob_sum_layout),
+            stringResource(if (s.gridView) R.string.view_grid else R.string.view_list) + " · " + stringResource(s.iconStyle.label),
+            true,
+        )
+    }
+}
+
+// ---------------------------------------------------------------- archives
+
+/** Tap a zip: it opens like a folder, with Extract in the bar. */
+@Composable
+private fun BoxScope.ArchiveDemo(active: Boolean) {
+    val p = demoClock(active, 6500, 0.6f)
+    val scheme = MaterialTheme.colorScheme
+    val zipRow = 5
+    val hit = window(p, 0.16f, 0.3f, 0.03f)
+    val open = seg(p, 0.3f, 0.42f) - seg(p, 0.86f, 0.96f)
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - open }) {
+        Column(Modifier.fillMaxSize()) {
+            MockTop("Documents")
+            DocFiles.forEachIndexed { i, f ->
+                if (i == zipRow) Box(Modifier.background(scheme.primary.copy(alpha = 0.14f * hit))) { MockRow(f) } else MockRow(f)
+            }
+        }
+        NavBar("Documents", canUp = true)
+    }
+    if (open > 0.01f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = open; translationY = (1 - open) * 40f * density }.background(scheme.background)) {
+        Column(Modifier.fillMaxSize()) {
+            MockTop("Backup.zip")
+            MockList(
+                listOf(
+                    MockFile("Photos 2025", "48 items", FileKind.FOLDER, 0xFF3C8A3C),
+                    MockFile("Contacts.vcf", "212 KB", FileKind.TEXT),
+                    MockFile("Passport.pdf", "1.9 MB", FileKind.PDF),
+                    MockFile("Old phone.7z", "140 MB", FileKind.ARCHIVE),
+                    MockFile("Ringtone.mp3", "2.2 MB", FileKind.AUDIO),
+                ),
+            )
+        }
+        MockBar {
+            MockCell(Icons.Outlined.Unarchive, stringResource(R.string.extract_here), accent = true)
+            MockCell(Icons.Outlined.FolderZip, stringResource(R.string.extract))
+        }
+    }
+    Finger(MockW * 0.55f, rowY(zipRow), window(p, 0.08f, 0.34f, 0.05f), seg(p, 0.16f, 0.22f) - seg(p, 0.26f, 0.3f))
 }

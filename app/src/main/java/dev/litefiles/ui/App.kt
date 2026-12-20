@@ -53,8 +53,11 @@ fun App(vm: BrowserViewModel, activity: MainActivity) {
     var granted by remember { mutableStateOf(activity.hasStoragePermission()) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showCleanup by rememberSaveable { mutableStateOf(false) }
-    // The setup and tour, replayed from Settings (it also shows by itself until finished once).
-    var showTour by rememberSaveable { mutableStateOf(false) }
+    // The setup or the tips, replayed from Settings (setup also shows by itself until finished once).
+    var tour by rememberSaveable { mutableStateOf<TourMode?>(null) }
+    // The guided look around the real main screen, offered at the end of setup.
+    var guide by rememberSaveable { mutableStateOf(false) }
+    val guideState = remember { GuideState() }
     // The network location being edited ("" = a new one). Network folders open in the normal browser.
     var netEdit by rememberSaveable { mutableStateOf<String?>(null) }
     val netActions = remember {
@@ -95,15 +98,25 @@ fun App(vm: BrowserViewModel, activity: MainActivity) {
             LocalTypeLabel provides settings.typeLabel, LocalFolderInfo provides settings.folderInfo,
             LocalRowDetails provides settings.rowDetails.filter { settings.detailPlaces[it] == dev.litefiles.data.DetailPlace.LINE },
             LocalEndDetails provides settings.rowDetails.filter { settings.detailPlaces[it] == dev.litefiles.data.DetailPlace.END },
-            LocalNetActions provides netActions,
+            LocalNetActions provides netActions, LocalGuide provides guideState,
           ) {
+            fun startGuide() {
+                tour = null; showSettings = false; showCleanup = false; settingsBy = emptySet()
+                vm.clearSelection()
+                if (vm.state.value.searchActive) vm.setSearchActive(false)
+                vm.goHome()
+                guide = true
+            }
+            Box(Modifier.fillMaxSize()) {
             when {
-                showTour || (!settings.onboarded && !vm.pickMode) -> OnboardingScreen(
+                tour != null || (!settings.onboarded && !vm.pickMode) -> OnboardingScreen(
                     settings, vm::updateSettings, granted,
                     onLanguage = activity::applyLanguage, onSetDefault = activity::requestDefault,
                     onAllFilesAccess = activity::requestAllFilesAccess,
                     onPermissionResult = { granted = activity.hasStoragePermission() },
-                ) { showTour = false }
+                    mode = tour ?: TourMode.SETUP,
+                    onGuide = ::startGuide,
+                ) { tour = null }
                 !granted -> PermissionScreen(activity) { granted = activity.hasStoragePermission() }
                 showSettings -> {
                     BackHandler { showSettings = false; settingsBy = emptySet() }
@@ -115,7 +128,7 @@ fun App(vm: BrowserViewModel, activity: MainActivity) {
                         startOk = { d -> when (d) { SwipeDir.UP -> scroll.value >= scroll.maxValue; SwipeDir.DOWN -> scroll.value == 0; else -> true } },
                     ) { d -> if (d.triggers().any { it in back }) { showSettings = false; settingsBy = emptySet() } }
                     Box(Modifier.enterOnChange(Unit).then(closeOnSwipe).then(if (back.isNotEmpty()) closeGesture(back, settings.gestureSensitivity) { showSettings = false; settingsBy = emptySet() } else Modifier)) {
-                        SettingsScreen(settings, vm::updateSettings, activity::requestDefault, activity::applyLanguage, vm.state.value.dir.absolutePath, scroll, onTour = { showTour = true }) { showSettings = false; settingsBy = emptySet() }
+                        SettingsScreen(settings, vm::updateSettings, activity::requestDefault, activity::applyLanguage, vm.state.value.dir.absolutePath, scroll, onTour = { m -> if (m == null) startGuide() else tour = m }) { showSettings = false; settingsBy = emptySet() }
                     }
                 }
                 showCleanup -> Box(Modifier.enterOnChange(Unit)) {
@@ -123,7 +136,11 @@ fun App(vm: BrowserViewModel, activity: MainActivity) {
                 }
                 else -> BrowserScreen(vm, activity, settings, onOpenSettings = { back -> settingsBy = back; showSettings = true }, onOpenCleanup = { showCleanup = true })
             }
-            if (!vm.pickMode && settings.onboarded && !showTour) UpdateDialog()
+            }
+            // Only over the main screen, once there is something to show (after access is granted).
+            val guiding = guide && tour == null && settings.onboarded && granted && !showSettings && !showCleanup && !vm.pickMode
+            if (guiding) GuideOverlay(onMoreTips = { guide = false; tour = TourMode.TIPS }, onDone = { guide = false })
+            if (!vm.pickMode && settings.onboarded && tour == null && !guiding) UpdateDialog()
             netEdit?.let { id ->
                 NetConnDialog(
                     id.ifEmpty { null },
