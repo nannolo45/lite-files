@@ -66,6 +66,7 @@ class OpService : Service() {
             appVisible = visible
             // The result is on screen now: its notification has done its job.
             if (visible) NotificationManagerCompat.from(ctx).cancel(ID_DONE)
+            if (visible) dev.litefiles.data.Reopen.dismiss(ctx)
         }
 
         /** Tells how an operation ended, when it ended while PFM was not on screen. */
@@ -95,11 +96,12 @@ class OpService : Service() {
         )
 
         /** Brings PFM back as it was. (Not through a launcher alias: those change with the accent colour.) */
-        private fun openApp(ctx: Context): PendingIntent = PendingIntent.getActivity(
-            ctx, 0,
+        fun openIntent(ctx: Context): Intent =
             Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setClass(ctx, MainActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
+        fun openApp(ctx: Context): PendingIntent = PendingIntent.getActivity(
+            ctx, 0, openIntent(ctx), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
     }
 
