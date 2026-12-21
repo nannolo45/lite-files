@@ -1,5 +1,6 @@
 package dev.litefiles.data
 
+import android.os.SystemClock
 import androidx.compose.runtime.mutableIntStateOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -12,31 +13,63 @@ import java.nio.file.Path
 import java.nio.file.SimpleFileVisitor
 import java.nio.file.attribute.BasicFileAttributes
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 
 /** A folder's total size (every level) and what sits directly inside it (first level only). */
 data class FolderStat(val bytes: Long, val files: Int, val folders: Int)
 
 /**
  * Folder sizes for list rows, worked out in the background and remembered until files change.
- * [generation] changes when the cache is cleared, so rows ask again.
+ * A size that may be out of date is kept as [last], to show while the new one is counted.
+ * [generation] changes when sizes expire, so rows ask again.
  */
 object FolderStats {
-    private val cache = ConcurrentHashMap<String, Pair<Long, FolderStat>>()
+    /** Other apps' changes deep inside a folder go unnoticed, so a size is counted again after this long. */
+    private const val MAX_AGE = 5 * 60_000L
+
+    private class Entry(val modified: Long, val countedAt: Long, val stat: FolderStat, val expired: Boolean = false)
+
+    private val cache = ConcurrentHashMap<String, Entry>()
+    /** Goes up on every change, so a count that was running meanwhile isn't trusted afterwards. */
+    private val changes = AtomicLong()
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val io = Dispatchers.IO.limitedParallelism(2)
 
     val generation = mutableIntStateOf(0)
 
-    fun cached(dir: File): FolderStat? =
-        cache[dir.absolutePath]?.takeIf { it.first == dir.lastModified() }?.second
+    /** The size, if it is known and up to date. */
+    fun cached(dir: File): FolderStat? = cache[dir.absolutePath]?.takeIf {
+        !it.expired && it.modified == dir.lastModified() && SystemClock.elapsedRealtime() - it.countedAt < MAX_AGE
+    }?.stat
+
+    /** The size as last counted, even if it may be out of date. */
+    fun last(dir: File): FolderStat? = cache[dir.absolutePath]?.stat
 
     suspend fun get(dir: File): FolderStat = cached(dir) ?: withContext(io) {
-        cached(dir) ?: compute(dir).also { cache[dir.absolutePath] = dir.lastModified() to it }
+        cached(dir) ?: run {
+            val before = changes.get()
+            val modified = dir.lastModified()
+            val stat = compute(dir)
+            // compute() makes the check and the store one step, so a change can't slip in between them.
+            cache.compute(dir.absolutePath) { _, _ ->
+                Entry(modified, SystemClock.elapsedRealtime(), stat, expired = changes.get() != before)
+            }
+            stat
+        }
     }
 
-    fun clear() {
-        cache.clear()
+    /** These files or folders changed: count again only the folders that hold them (or are inside them). */
+    fun expire(changed: ChangedPaths) = expireIf { changed.affects(it) }
+
+    /** Anything may have changed: count every folder again. */
+    fun expireAll() = expireIf { true }
+
+    private fun expireIf(affected: (String) -> Boolean) {
+        changes.incrementAndGet()
+        for (path in cache.keys) if (affected(path)) {
+            cache.computeIfPresent(path) { _, e -> Entry(e.modified, e.countedAt, e.stat, expired = true) }
+        }
         generation.intValue++
     }
 
