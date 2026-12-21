@@ -654,4 +654,18 @@
     <string name="gd_menu_body">Posizioni rapide, archivi di rete, Cestino e Pulizia. Da qui aggiungi il tuo NAS.</string>
     <string name="gd_settings_title">Impostazioni</string>
     <string name="gd_settings_body">Tema, gesti, azioni della barra in basso, ordinamento, animazioni e altro. Puoi rifare questo tour da Impostazioni › Informazioni.</string>
+    <string name="err_copy_check">La copia di %1$s non è completa: l\'originale è rimasto al suo posto</string>
+    <string name="msg_skipped">saltati: %1$s</string>
+    <string name="clash_in">Già in %1$s</string>
+    <string name="clash_more">e altri %1$d</string>
+    <string name="clash_keep">Tieni entrambi</string>
+    <string name="clash_keep_sub">I nuovi prendono un numero, come foto (1).jpg</string>
+    <string name="clash_replace">Sostituisci</string>
+    <string name="clash_replace_sub">I nuovi file prendono il posto dei vecchi. Le cartelle vengono unite.</string>
+    <string name="clash_skip">Salta</string>
+    <string name="clash_skip_sub">I vecchi file restano. Le cartelle vengono unite, aggiungendo solo ciò che manca.</string>
+    <plurals name="clash_title">
+        <item quantity="one">%d nome è già in uso</item>
+        <item quantity="other">%d nomi sono già in uso</item>
+    </plurals>
 </resources>

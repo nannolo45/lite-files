@@ -180,6 +180,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
     val state by vm.state.collectAsStateWithLifecycle()
     val opProgress by dev.litefiles.data.Progress.state.collectAsStateWithLifecycle()
     val passwordAsk by vm.passwordAsk.collectAsStateWithLifecycle()
+    val clashAsk by vm.clashAsk.collectAsStateWithLifecycle()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
@@ -722,6 +723,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
     passwordAsk?.let { ask ->
         PasswordDialog(ask.file.name, ask.wrong, onDismiss = { vm.dismissPassword() }) { vm.extract(ask.file, ask.intoOwnFolder, it) }
     }
+    clashAsk?.let { ask -> ClashDialog(ask.names, placeName(ask.dest.path)) { ask.answer.complete(it) } }
     when (val d = dialog) {
         null -> Unit
         DialogState.NewFolder -> NameDialog(stringResource(R.string.menu_new_folder), "", stringResource(R.string.create), { dialog = null }) { vm.mkdir(it); dialog = null }

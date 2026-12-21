@@ -24,7 +24,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        versionName = "0.20.${System.getenv("GITHUB_RUN_NUMBER") ?: "0"}"
+        versionName = "0.21.${System.getenv("GITHUB_RUN_NUMBER") ?: "0"}"
         // The 7-Zip engine (RAR, 7z ...) is native: ship only the 64-bit ARM build that phones use.
         ndk { abiFilters += "arm64-v8a" }
     }

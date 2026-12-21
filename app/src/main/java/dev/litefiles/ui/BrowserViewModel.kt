@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import dev.litefiles.R
 import dev.litefiles.data.Category
 import dev.litefiles.data.Archives
+import dev.litefiles.data.OnClash
 import dev.litefiles.data.OpException
 import dev.litefiles.data.CancelledException
 import dev.litefiles.data.Progress
@@ -19,7 +20,10 @@ import dev.litefiles.data.Settings
 import dev.litefiles.data.SortRule
 import dev.litefiles.data.SettingsStore
 import dev.litefiles.data.StorageRoot
+import dev.litefiles.data.Transfer
+import dev.litefiles.data.TransferResult
 import dev.litefiles.data.Trash
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -490,7 +494,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                     plan(Remote.measure(fs, remote.entries))
                     remote.entries.map { e ->
                         val f = dev.litefiles.data.net.Remote.download(fs, e, dest, progress)
-                        if (clip.cut) dev.litefiles.data.net.Remote.deleteTree(fs, e)
+                        if (clip.cut) { Remote.checkDownload(fs, e, f); Remote.deleteTree(fs, e) }
                         f
                     }
                 }
@@ -501,10 +505,9 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         runOp(if (clip.cut) R.string.busy_moving else R.string.busy_copying) { progress ->
-            val created = FileOps.transfer(clip.files, dest, clip.cut, progress)
-            FileOps.scan(getApplication(), created + if (clip.cut) clip.files else emptyList())
+            val done = transferLocal(clip.files, dest, clip.cut, progress)
             _state.update { it.copy(clipboard = null) }
-            str(if (clip.cut) R.string.msg_moved else R.string.msg_copied, items(created.size))
+            str(if (clip.cut) R.string.msg_moved else R.string.msg_copied, items(done.created.size)) + skippedNote(done.skipped)
         }
     }
 
@@ -579,7 +582,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                 val entries = files.mapNotNull { netEntries[it.path] }
                 val made = Remote.use(getApplication(), conn) { fs ->
                     plan(Remote.measure(fs, entries))
-                    entries.map { e -> Remote.download(fs, e, dest, progress).also { if (move) Remote.deleteTree(fs, e) } }
+                    entries.map { e -> Remote.download(fs, e, dest, progress).also { if (move) { Remote.checkDownload(fs, e, it); Remote.deleteTree(fs, e) } } }
                 }
                 FileOps.scan(getApplication(), made)
                 str(if (move) R.string.msg_moved_to else R.string.msg_copied_to, items(made.size), dest.name)
@@ -587,9 +590,38 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         runOp(if (move) R.string.busy_moving else R.string.busy_copying) { progress ->
-            val created = FileOps.transfer(files, dest, move, progress)
-            FileOps.scan(getApplication(), created + if (move) files else emptyList())
-            str(if (move) R.string.msg_moved_to else R.string.msg_copied_to, items(created.size), dest.name)
+            val done = transferLocal(files, dest, move, progress)
+            str(if (move) R.string.msg_moved_to else R.string.msg_copied_to, items(done.created.size), dest.name) + skippedNote(done.skipped)
+        }
+    }
+
+    /** Copy or move phone files, asking first when names in [dest] are taken. */
+    private suspend fun transferLocal(files: List<File>, dest: File, move: Boolean, progress: (String) -> Unit): TransferResult {
+        val how = askClash(Transfer.clashes(files, dest), dest)
+        try {
+            return Transfer.run(files, dest, move, how, progress).also { FileOps.scan(getApplication(), it.created) }
+        } finally {
+            if (move) FileOps.scan(getApplication(), files)
+        }
+    }
+
+    private fun skippedNote(n: Int): String = if (n == 0) "" else " · " + str(R.string.msg_skipped, filesN(n))
+
+    /** A copy, move or extraction waits to hear what to do with [names], which are taken in [dest]. */
+    class ClashAsk(val names: List<String>, val dest: File, val answer: CompletableDeferred<OnClash?>)
+
+    private val _clashAsk = MutableStateFlow<ClashAsk?>(null)
+    val clashAsk: StateFlow<ClashAsk?> = _clashAsk
+
+    /** Ask once for the whole operation. Closing the question cancels the operation before it changes anything. */
+    private suspend fun askClash(taken: List<File>, dest: File): OnClash {
+        if (taken.isEmpty()) return OnClash.KEEP_BOTH
+        val ask = ClashAsk(taken.map { it.name }, dest, CompletableDeferred())
+        _clashAsk.value = ask
+        try {
+            return ask.answer.await() ?: throw CancelledException()
+        } finally {
+            _clashAsk.value = null
         }
     }
 
@@ -638,8 +670,18 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         val dest = if (intoOwnFolder) FileOps.uniqueTarget(parent, Archives.baseName(whole)) else parent
         val ctx = getApplication<Application>()
         runOp(R.string.busy_extracting) { progress ->
+            // Into a folder that already holds things: unpack beside them first, then move the contents into place.
+            val out = if (intoOwnFolder) dest else Transfer.stage(dest)
+            var skipped = 0
             val n = try {
-                Archives.extract(zip, dest, password, File(ctx.cacheDir, "unpack"), progress)
+                val count = Archives.extract(zip, out, password, File(ctx.cacheDir, "unpack"), progress)
+                if (!intoOwnFolder) {
+                    val made = out.listFiles()?.toList() ?: throw OpException(R.string.err_read_archive)
+                    val done = Transfer.run(made, dest, move = true, askClash(Transfer.clashes(made, dest), dest), progress)
+                    FileOps.scan(ctx, done.created)
+                    skipped = done.skipped
+                }
+                count - skipped
             } catch (e: Archives.PasswordNeeded) {
                 if (intoOwnFolder) dest.deleteRecursively()
                 _passwordAsk.value = PasswordAsk(zip, intoOwnFolder, e.wrong)
@@ -648,9 +690,11 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                 // Nothing usable came out: don't leave an empty folder behind.
                 if (intoOwnFolder && dest.list().isNullOrEmpty()) dest.delete()
                 throw e
+            } finally {
+                if (!intoOwnFolder) out.deleteRecursively()
             }
-            FileOps.scan(getApplication(), listOf(dest))
-            if (intoOwnFolder) str(R.string.msg_extracted_to, filesN(n), dest.name) else str(R.string.msg_extracted, filesN(n))
+            if (intoOwnFolder) FileOps.scan(ctx, listOf(dest))
+            if (intoOwnFolder) str(R.string.msg_extracted_to, filesN(n), dest.name) else str(R.string.msg_extracted, filesN(n)) + skippedNote(skipped)
         }
     }
 
@@ -960,7 +1004,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
             val n = when {
                 remote == null -> {
                     plan(clip.files.fold(0L to 0) { acc, f -> FileOps.measure(f).let { (b, c) -> acc.first + b to acc.second + c } })
-                    val sent = Remote.use(ctx, conn) { fs -> clip.files.count { f -> Remote.upload(fs, f, here, p); true } }
+                    val sent = Remote.use(ctx, conn) { fs -> clip.files.count { f -> Remote.upload(fs, f, here, p).also { if (clip.cut) Remote.checkUpload(fs, f, it) }; true } }
                     if (clip.cut) { FileOps.delete(clip.files); FileOps.scan(ctx, clip.files) }
                     sent
                 }
@@ -978,8 +1022,8 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                         // Down, then up again: every byte goes through twice.
                         Remote.use(ctx, remote.conn) { fs -> Remote.measure(fs, remote.entries) }.let { (b, c) -> plan(b * 2 to c * 2) }
                         remote.entries.count { e ->
-                            val local = Remote.use(ctx, remote.conn) { Remote.download(it, e, tmp, p) }
-                            Remote.use(ctx, conn) { Remote.upload(it, local, here, p) }
+                            val local = Remote.use(ctx, remote.conn) { fs -> Remote.download(fs, e, tmp, p).also { if (clip.cut) Remote.checkDownload(fs, e, it) } }
+                            Remote.use(ctx, conn) { fs -> Remote.upload(fs, local, here, p).also { if (clip.cut) Remote.checkUpload(fs, local, it) } }
                             if (clip.cut) Remote.use(ctx, remote.conn) { Remote.deleteTree(it, e) }
                             local.deleteRecursively()
                             true

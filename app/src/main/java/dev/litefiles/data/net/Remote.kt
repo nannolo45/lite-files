@@ -258,6 +258,31 @@ object Remote {
         return bytes to count
     }
 
+    /**
+     * Before a move deletes the original: is everything in [entry], on the server, also in [local] at the same size?
+     * A size of 0 can mean that the server doesn't report it (WebDAV), so that isn't held against the copy.
+     */
+    fun checkDownload(fs: RemoteFs, entry: RemoteEntry, local: File) {
+        Progress.check()
+        if (entry.isDir) fs.list(entry.path).forEach { checkDownload(fs, it, File(local, it.name)) }
+        else if (!local.isFile || (entry.size > 0 && local.length() != entry.size)) throw OpException(R.string.err_copy_check, entry.name)
+    }
+
+    /** The same for an upload: is all of [local] on the server at [path]? */
+    fun checkUpload(fs: RemoteFs, local: File, path: String) {
+        val there = fs.stat(path) ?: throw OpException(R.string.err_copy_check, local.name)
+        checkUpload(fs, local, there)
+    }
+
+    private fun checkUpload(fs: RemoteFs, local: File, there: RemoteEntry) {
+        Progress.check()
+        if (local.isDirectory) {
+            val names = fs.list(there.path).associateBy { it.name }
+            val files = local.listFiles() ?: throw OpException(R.string.err_copy_check, local.name)
+            files.forEach { f -> checkUpload(fs, f, names[f.name] ?: throw OpException(R.string.err_copy_check, f.name)) }
+        } else if (there.isDir || (there.size > 0 && there.size != local.length())) throw OpException(R.string.err_copy_check, local.name)
+    }
+
     fun deleteTree(fs: RemoteFs, entry: RemoteEntry) {
         if (entry.isDir) fs.list(entry.path).forEach { deleteTree(fs, it) }
         fs.delete(entry.path, entry.isDir)

@@ -95,6 +95,8 @@ Categories, Recent files, Trash and search results have the same SORT and VIEW o
 - The select-all button selects everything.
 - The bottom bar shows the main actions: **Copy to, Move to, Favorite, Share, Delete**. The rest (Go to location, Zip, Cut, Copy, Rename, Open with, Color, Info, and Save locally for network files) are in **⋮**.
 - While files are copied, moved, uploaded or downloaded, a bar under the title fills up and shows the file being copied, how much is done of how much, the speed and the time left. **Cancel** stops it; a file that was only half copied is removed.
+- **When a name is already taken** in the folder you copy, move or extract into, PFM asks once before changing anything: **Keep both** (the new one gets a number), **Replace**, or **Skip**. With Replace and Skip, folders of the same name are merged. Copies to or from a network folder always keep both.
+- **Moving to another place**, such as an SD card or a network folder, deletes the original only after PFM has checked that the copy is complete. If it isn't, PFM says so and keeps the original.
 - **Settings > Selection actions**: tap **Bottom bar** or **⋮ menu** under each action to choose where it goes, drag ≡ to change the order, and turn **Swipe to select** on or off with its own sensitivity.
 
 ## Favorites and folder colors
@@ -105,6 +107,7 @@ Categories, Recent files, Trash and search results have the same SORT and VIEW o
 ## Archives
 
 - Tap an archive to **extract** it: into a new folder (the highlighted choice), straight into the current folder, or hand it to another app. PFM opens zip, **RAR** (RAR 4 and RAR 5), **7z**, **tar** and its compressed forms (`.tar.gz`/`.tgz`, `.tar.bz2`, `.tar.xz`, `.tar.lzma`), single compressed files (`.gz`, `.bz2`, `.xz`, `.lzma`, `.Z`), and also ISO, CAB, ARJ, LZH, CPIO, DEB, RPM and WIM.
+- Extracting into the current folder never overwrites anything without asking (see [Selecting files](#selecting-files)). If the archive is damaged or you cancel, the folder stays as it was.
 - **Passwords**: for an encrypted zip, RAR or 7z, PFM asks for the password, and asks again if it was wrong. Archives that also hide their file names (RAR `-hp`, 7z with encrypted headers) work too.
 - Select files and choose **Zip** to compress them.
 - Zip files opened from other apps (for example a download) can be extracted too.
