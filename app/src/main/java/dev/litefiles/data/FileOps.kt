@@ -164,8 +164,13 @@ object FileOps {
     fun measure(f: File): Pair<Long, Int> =
         if (f.isDirectory) folderSize(f) else f.length() to 1
 
-    /** Copy or move [sources] into [destDir], reporting to [Progress]. Returns the list of created files. */
-    fun transfer(sources: List<File>, destDir: File, move: Boolean, onProgress: (String) -> Unit): List<File> {
+    /**
+     * Copy or move [sources] into [destDir], reporting to [Progress]. Returns the list of created files;
+     * [onMoved] gets the old and new place of each item as soon as it has moved.
+     */
+    fun transfer(
+        sources: List<File>, destDir: File, move: Boolean, onProgress: (String) -> Unit, onMoved: (File, File) -> Unit = { _, _ -> },
+    ): List<File> {
         val created = ArrayList<File>()
         val sizes = sources.associateWith { if (it.exists()) measure(it) else 0L to 0 }
         Progress.plan(sizes.values.sumOf { it.first }, sizes.values.sumOf { it.second })
@@ -178,7 +183,7 @@ object FileOps {
             val target = uniqueTarget(destDir, src.name)
             if (move && src.renameTo(target)) {
                 Progress.skip(bytes, count)
-                created += target; continue
+                created += target; onMoved(src, target); continue
             }
             // A copy is a new file: like copied folders, it gets the time it was made. Moves keep their date.
             try {
@@ -189,6 +194,7 @@ object FileOps {
                 throw e
             }
             if (move && !src.deleteRecursively()) throw OpException(R.string.err_remove, src.name)
+            if (move) onMoved(src, target)
             created += target
         }
         return created

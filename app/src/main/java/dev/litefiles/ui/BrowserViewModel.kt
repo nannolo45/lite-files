@@ -21,6 +21,12 @@ import dev.litefiles.data.SortRule
 import dev.litefiles.data.SettingsStore
 import dev.litefiles.data.StorageRoot
 import dev.litefiles.data.Trash
+import dev.litefiles.data.BulkRename
+import dev.litefiles.data.RenameLine
+import dev.litefiles.data.RenameStatus
+import dev.litefiles.data.UndoEntry
+import dev.litefiles.data.UndoKind
+import dev.litefiles.data.UndoLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -516,8 +522,8 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
             }
             return
         }
-        runOp(if (clip.cut) R.string.busy_moving else R.string.busy_copying) { progress ->
-            val created = FileOps.transfer(clip.files, dest, clip.cut, progress)
+        runUndoable(if (clip.cut) R.string.busy_moving else R.string.busy_copying, UndoKind.MOVE) { progress, moved ->
+            val created = FileOps.transfer(clip.files, dest, clip.cut, progress, moved)
             FileOps.scan(getApplication(), created + if (clip.cut) clip.files else emptyList())
             _state.update { it.copy(clipboard = null) }
             str(if (clip.cut) R.string.msg_moved else R.string.msg_copied, items(created.size))
@@ -536,8 +542,8 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         }
         if (isTrash) { deleteForever(files); return }
         if (settings.value.trashEnabled) {
-            runOp(R.string.busy_trashing) {
-                val n = Trash.moveToTrash(files, rootDirs())
+            runUndoable(R.string.busy_trashing, UndoKind.TRASH) { _, moved ->
+                val n = Trash.moveToTrash(files, rootDirs(), moved)
                 FileOps.scan(getApplication(), files)
                 _state.update { s -> s.copy(clipboard = s.clipboard?.let { c -> c.copy(files = c.files - files.toSet()) }?.takeIf { it.files.isNotEmpty() }) }
                 str(R.string.msg_trashed, items(n))
@@ -552,17 +558,67 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun rename(file: File, newName: String) = runOp(null) {
+    fun rename(file: File, newName: String) = runUndoable(null, UndoKind.RENAME) { _, moved ->
         if (NetPath.isNet(file)) {
-            val conn = netConn() ?: return@runOp null
+            val conn = netConn() ?: return@runUndoable null
             val from = NetPath.path(file)
             Remote.use(getApplication(), conn) { it.rename(from, Remote.join(Remote.parent(from), newName.trim())) }
-            return@runOp null
+            return@runUndoable null
         }
         val t = FileOps.rename(file, newName.trim())
+        moved(file, t)
         FileOps.scan(getApplication(), listOf(file, t))
-        null
+        str(R.string.msg_renamed_to, t.name)
     }
+
+    /** Rename many files at once, all or none (see [BulkRename]). */
+    fun renameAll(lines: List<RenameLine>) = runUndoable(null, UndoKind.RENAME) { _, moved ->
+        val pairs = lines.filter { it.status == RenameStatus.OK }.map { it.file to File(it.file.parentFile, it.newName) }
+        BulkRename.apply(pairs)
+        pairs.forEach { (from, to) -> moved(from, to) }
+        FileOps.scan(getApplication(), pairs.flatMap { listOf(it.first, it.second) })
+        str(R.string.msg_renamed, items(pairs.size))
+    }
+
+    // ---- undo ----
+
+    private val undoLog = UndoLog.get(app)
+    val undoEntries: StateFlow<List<UndoEntry>> = undoLog.entries
+
+    /**
+     * [runOp] for a change that can be taken back: the block reports the old and new place of each item it moved.
+     * They are remembered, also when it stopped halfway, and its message gets an Undo button.
+     */
+    private fun runUndoable(labelRes: Int?, kind: UndoKind, block: suspend ((String) -> Unit, (File, File) -> Unit) -> String?) {
+        val moves = ArrayList<Pair<File, File>>()
+        var entry: UndoEntry? = null
+        runOp(labelRes, undo = { entry?.id }) { progress ->
+            try {
+                block(progress) { from, to -> moves += from to to }
+            } finally {
+                entry = undoLog.add(kind, moves)
+            }
+        }
+    }
+
+    fun undo(id: Long) {
+        val e = undoLog.entries.value.firstOrNull { it.id == id }
+        if (e == null) { say(str(R.string.msg_undo_gone)); return }
+        runOp(R.string.busy_undoing) { progress ->
+            val back = undoLog.undo(e, rootDirs(), progress)
+            FileOps.scan(getApplication(), back + e.moves.map { it.second })
+            when (back.size) {
+                0 -> str(R.string.msg_undo_gone)
+                e.moves.size -> str(R.string.msg_undone, items(back.size))
+                else -> str(R.string.msg_undone_partial, back.size, e.moves.size)
+            }
+        }
+    }
+
+    /** Drop trashed items that no longer exist before the history is shown. */
+    fun pruneUndo() { viewModelScope.launch(Dispatchers.IO) { undoLog.prune() } }
+
+    fun clearUndo() { viewModelScope.launch(Dispatchers.IO) { undoLog.clear() } }
 
     fun mkdir(name: String) = runOp(null) {
         val dir = _state.value.dir
@@ -602,8 +658,8 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
             }
             return
         }
-        runOp(if (move) R.string.busy_moving else R.string.busy_copying) { progress ->
-            val created = FileOps.transfer(files, dest, move, progress)
+        runUndoable(if (move) R.string.busy_moving else R.string.busy_copying, UndoKind.MOVE) { progress, moved ->
+            val created = FileOps.transfer(files, dest, move, progress, moved)
             FileOps.scan(getApplication(), created + if (move) files else emptyList())
             str(if (move) R.string.msg_moved_to else R.string.msg_copied_to, items(created.size), dest.name)
         }
@@ -1016,8 +1072,8 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     /** Cancel the running copy, move, upload or download (at the next chunk). */
     fun cancelOp() = Progress.cancel()
 
-    /** Runs a file operation. It goes on when the user leaves the app or closes this screen (see [OpService]). */
-    private fun runOp(labelRes: Int?, block: suspend ((String) -> Unit) -> String?) {
+    /** Runs a file operation. It goes on when the user leaves the app or closes this screen (see [OpService]). [undo]: what its message can undo. */
+    private fun runOp(labelRes: Int?, undo: () -> Long? = { null }, block: suspend ((String) -> Unit) -> String?) {
         val label = labelRes?.let { str(it) }
         OpService.scope.launch {
             if (label != null) {
@@ -1042,7 +1098,10 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                     else -> e.message ?: str(R.string.msg_error)
                 }
             }
-            msg?.let { say(it) }
+            msg?.let { m ->
+                val id = undo()
+                if (id == null) say(m) else say(m, str(R.string.undo)) { this@BrowserViewModel.undo(id) }
+            }
             if (label != null && msg != null && !stopped) OpService.finished(getApplication(), label, msg)
             // The screen this started from may be gone by now.
             if (viewModelScope.isActive) reloadAfterOp() else dev.litefiles.data.FolderStats.clear()

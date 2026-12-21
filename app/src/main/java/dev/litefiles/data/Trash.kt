@@ -38,9 +38,9 @@ object Trash {
         File(dir, INDEX).writeText(entries.joinToString("\n") { "${it.id}\t${it.originalPath}\t${it.deletedAt}" })
     }
 
-    /** Move files to the trash. Returns how many were moved. */
+    /** Move files to the trash. Returns how many were moved; [onMoved] gets each old and new place. */
     @Synchronized
-    fun moveToTrash(files: List<File>, roots: List<File>): Int {
+    fun moveToTrash(files: List<File>, roots: List<File>, onMoved: (File, File) -> Unit = { _, _ -> }): Int {
         var n = 0
         for (f in files) {
             if (!f.exists()) continue
@@ -52,6 +52,7 @@ object Trash {
             val idx = readIndex(dir)
             idx += TrashEntry(id, target, f.absolutePath, System.currentTimeMillis())
             writeIndex(dir, idx)
+            onMoved(f, target)
             n++
         }
         return n

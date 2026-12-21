@@ -11,6 +11,8 @@ PFM (Plain Files Manager) è un gestore file per Android 8.0 e successivi, veloc
 - [Ordinamento e viste](#ordinamento-e-viste)
 - [Cerca](#cerca)
 - [Selezionare i file](#selezionare-i-file)
+- [Rinominare tanti file](#rinominare-tanti-file)
+- [Annullare](#annullare)
 - [Preferiti e colori delle cartelle](#preferiti-e-colori-delle-cartelle)
 - [Archivi](#archivi)
 - [Pulizia](#pulizia)
@@ -59,7 +61,7 @@ Ogni modifica viene salvata appena lasci l'elemento. Se preferisci non usare la 
 ## Sfogliare le cartelle
 
 - Il titolo grande è la cartella in cui ti trovi. Il percorso sopra il titolo si può toccare per tornare a una qualsiasi cartella superiore.
-- In alto: **☰** apre il menu laterale, l'**ingranaggio** apre le Impostazioni, **+** crea una nuova cartella o un nuovo file (PFM scorre fino a lì) e **⋮** contiene mostra/nascondi file nascosti, aggiungi ai preferiti, colore cartella e aggiorna.
+- In alto: **☰** apre il menu laterale, l'**ingranaggio** apre le Impostazioni, **+** crea una nuova cartella o un nuovo file (PFM scorre fino a lì) e **⋮** contiene mostra/nascondi file nascosti, aggiungi ai preferiti, colore cartella, aggiorna e **Cronologia modifiche**.
 - Puoi spostare questi pulsanti in **Impostazioni > Icone e pulsanti > Barra in alto**: tocca **Sinistra** o **Destra** sotto ognuno e trascina ≡ per cambiare l'ordine.
 - Ogni riga mostra i suoi dettagli **sotto il nome** e **alla fine** della riga. Di base sotto il nome ci sono la data e, per le cartelle, quante cartelle e file contengono direttamente; alla fine c'è la dimensione. La dimensione di una cartella conta tutto il contenuto, a ogni livello; si calcola in background, quindi nelle cartelle grandi compare per un attimo **…**. In **Impostazioni > File e cartelle > Dettagli delle righe** scegli, per dimensione, data, contenuto della cartella e tipo, se metterli sotto il nome, alla fine o nasconderli, e trascina ≡ per decidere l'ordine. Tutte le righe lo seguono.
 - Il menu laterale elenca le memorie, i percorsi più comuni, i preferiti, il Cestino e le Impostazioni.
@@ -96,6 +98,24 @@ Categorie, File recenti, Cestino e risultati della ricerca hanno le stesse opzio
 - La barra in basso mostra le azioni principali: **Copia in, Sposta in, Preferiti, Condividi, Elimina**. Le altre (Vai alla posizione, Comprimi, Taglia, Copia, Rinomina, Apri con, Colore, Info, e Salva in locale per i file di rete) sono in **⋮**.
 - Mentre i file vengono copiati, spostati, caricati o scaricati, una barra sotto il titolo si riempie e mostra il file in corso, quanto è fatto sul totale, la velocità e il tempo rimanente. **Annulla** la ferma; un file copiato solo a metà viene rimosso. Nel frattempo puoi uscire da PFM o spegnere lo schermo: il lavoro continua, con l'avanzamento e **Annulla** in una notifica, e un'altra notifica ti avvisa quando ha finito.
 - **Impostazioni > Azioni sulla selezione**: tocca **Barra in basso** o **Menu ⋮** sotto ogni azione per scegliere dove va, trascina ≡ per cambiare l'ordine e attiva o disattiva **Scorri per selezionare** con la sua sensibilità.
+
+## Rinominare tanti file
+
+Seleziona due o più file (o cartelle) e scegli **⋮ > Rinomina**. Scrivi una volta sola: l'anteprima mostra subito il nuovo nome di ogni file.
+
+- **Nuovo nome** è il modello. **+ Nome attuale**, **+ Numero** e **+ Data** aggiungono `{name}`, `{n}` e `{date}` dove si trova il cursore. Per esempio `Viaggio {n}` dà *Viaggio 1.jpg*, *Viaggio 2.jpg*…, e `{date} {name}` mette davanti al nome il giorno dell'ultima modifica del file. L'estensione (*.jpg*) resta sempre.
+- Con il numero puoi scegliere da dove **inizia** e quante cifre ha (1, 01, 001, 0001). I file sono numerati nell'ordine in cui li vedi sullo schermo, quindi ordina prima la cartella.
+- **Trova** e **Sostituisci con** cambiano una parte del nome attuale (maiuscole e minuscole non contano). Lascia vuoto *Sostituisci con* per togliere il testo. Il modello deve contenere `{name}` perché si veda.
+- **Lettere** scrive i nomi in minuscole, in MAIUSCOLE o con Ogni Parola maiuscola.
+- I nomi che non si possono usare sono segnati in rosso (due file con lo stesso nome, un nome già presente nella cartella o un carattere non ammesso) e **Rinomina** resta disattivato finché non li correggi. Se un file non si può rinominare, non ne viene rinominato nessuno.
+- Nelle cartelle di rete i file si rinominano uno alla volta.
+
+## Annullare
+
+- Dopo aver spostato file nel cestino, averli spostati o rinominati, una barra in basso offre **Annulla** per qualche secondo.
+- La **Cronologia modifiche** conserva le ultime 20 di queste operazioni, anche dopo aver chiuso PFM. Aprila dal menu laterale o da **⋮** in una cartella e tocca **Annulla** accanto a quella che vuoi.
+- Se nel frattempo qualcos'altro ha preso il posto di un file spostato o eliminato, il file torna con un numero aggiunto al nome. I file che poi sono stati spostati, rinominati o eliminati di nuovo non si possono rimettere a posto: annulla prima la modifica più recente.
+- Copie, file estratti, eliminazioni definitive, Pulizia (che ha il suo Annulla) e modifiche nelle cartelle di rete non sono nella cronologia.
 
 ## Preferiti e colori delle cartelle
 

@@ -11,6 +11,8 @@ PFM (Plain Files Manager) is a fast, plain file manager for Android 8.0 and newe
 - [Sorting and views](#sorting-and-views)
 - [Search](#search)
 - [Selecting files](#selecting-files)
+- [Renaming many files](#renaming-many-files)
+- [Undo](#undo)
 - [Favorites and folder colors](#favorites-and-folder-colors)
 - [Archives](#archives)
 - [Clean up](#clean-up)
@@ -59,7 +61,7 @@ Everything is saved as soon as you drop it. If you would rather not use long-pre
 ## Browsing folders
 
 - The big title is the folder you are in. The path above it (the breadcrumbs) can be tapped to jump back to any parent folder.
-- At the top: **☰** opens the side menu, the **gear** opens Settings, **+** creates a new folder or file (PFM scrolls to it) and **⋮** has show/hide hidden files, add to favorites, folder color and refresh.
+- At the top: **☰** opens the side menu, the **gear** opens Settings, **+** creates a new folder or file (PFM scrolls to it) and **⋮** has show/hide hidden files, add to favorites, folder color, refresh and **Undo history**.
 - You can move these buttons in **Settings > Icons and buttons > Top bar**: tap **Left** or **Right** under each one, and drag ≡ to change the order.
 - Each row shows its details **under the name** and **at the end** of the row. By default that is the date and, for folders, how many folders and files sit directly inside, under the name, and the size at the end. A folder's size counts everything inside it, at every level; it is worked out in the background, so a **…** shows for a moment in large folders. In **Settings > Files and folders > Row details** you pick, for size, date, folder contents and type, whether each goes under the name, at the end, or is hidden, and drag ≡ to set the order. Every row follows it.
 - The side menu lists storage, common places, your favorites, Trash and Settings.
@@ -96,6 +98,24 @@ Categories, Recent files, Trash and search results have the same SORT and VIEW o
 - The bottom bar shows the main actions: **Copy to, Move to, Favorite, Share, Delete**. The rest (Go to location, Zip, Cut, Copy, Rename, Open with, Color, Info, and Save locally for network files) are in **⋮**.
 - While files are copied, moved, uploaded or downloaded, a bar under the title fills up and shows the file being copied, how much is done of how much, the speed and the time left. **Cancel** stops it; a file that was only half copied is removed. You can leave PFM or turn the screen off meanwhile: the work goes on, with its progress and **Cancel** in a notification, and another notification tells you when it is done.
 - **Settings > Selection actions**: tap **Bottom bar** or **⋮ menu** under each action to choose where it goes, drag ≡ to change the order, and turn **Swipe to select** on or off with its own sensitivity.
+
+## Renaming many files
+
+Select two or more files (or folders) and choose **⋮ > Rename**. Type once, and the preview shows the new name of every file as you go.
+
+- **New name** is the pattern. **+ Old name**, **+ Number** and **+ Date** add `{name}`, `{n}` and `{date}` where the cursor is. For example `Trip {n}` gives *Trip 1.jpg*, *Trip 2.jpg*…, and `{date} {name}` puts the day the file was last changed in front of its name. The extension (*.jpg*) always stays.
+- With a number you can choose where it **starts** and how many digits it has (1, 01, 001, 0001). Files are numbered in the order they have on screen, so sort the folder first.
+- **Find** and **Replace with** change part of the old name (capitals don't matter). Leave *Replace with* empty to remove the text. The pattern must contain `{name}` for this to show.
+- **Letters** writes the names in lowercase, UPPERCASE or with Each Word capitalized.
+- Names that can't be used are marked in red (two files with the same name, a name already in the folder, or a character that isn't allowed), and **Rename** stays off until they are fixed. If one file can't be renamed, none are.
+- On network folders files are renamed one at a time.
+
+## Undo
+
+- After you delete files to the trash, move them or rename them, a bar at the bottom offers **Undo** for a few seconds.
+- **Undo history** keeps the last 20 of these changes, also after you close PFM. Open it from the side menu, or from **⋮** in a folder, and tap **Undo** next to any of them.
+- If something else has taken a moved or deleted file's place meanwhile, the file comes back with a number added to its name. Files that were moved, renamed or deleted again since can't be put back: undo the later change first.
+- Copies, extracted files, permanent deletions, Clean up (it has its own Undo) and changes on network folders are not in the history.
 
 ## Favorites and folder colors
 
