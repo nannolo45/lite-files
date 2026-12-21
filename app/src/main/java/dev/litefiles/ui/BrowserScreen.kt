@@ -39,6 +39,8 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CleaningServices
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.DriveFileRenameOutline
@@ -61,6 +63,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -94,6 +97,7 @@ import dev.litefiles.data.FileKind
 import dev.litefiles.data.IconStyle
 import dev.litefiles.data.SelAction
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.ui.draw.drawWithContent
 import dev.litefiles.data.ButtonStyle
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -164,6 +168,8 @@ private sealed interface DialogState {
     data object NewFolder : DialogState
     data object NewFile : DialogState
     data class Rename(val file: File) : DialogState
+    data class BulkRename(val files: List<File>) : DialogState
+    data object UndoHistory : DialogState
     data class Delete(val files: List<File>) : DialogState
     data class Properties(val files: List<File>) : DialogState
     data object Sort : DialogState
@@ -180,14 +186,16 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
     val state by vm.state.collectAsStateWithLifecycle()
     val opProgress by dev.litefiles.data.Progress.state.collectAsStateWithLifecycle()
     val passwordAsk by vm.passwordAsk.collectAsStateWithLifecycle()
+    val clashAsk by vm.clashAsk.collectAsStateWithLifecycle()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     var dialog by remember { mutableStateOf<DialogState?>(null) }
 
     LaunchedEffect(Unit) {
-        vm.messages.collect { n ->
-            // Each note waits its turn; one with an action stays a little longer so it can be tapped.
+        // A new note takes the place of the one on screen, so Undo always belongs to the last thing done.
+        // One with an action stays a little longer so it can be tapped.
+        vm.messages.collectLatest { n ->
             val r = snackbar.showSnackbar(n.text, actionLabel = n.action, duration = if (n.action != null) SnackbarDuration.Long else SnackbarDuration.Short)
             if (r == SnackbarResult.ActionPerformed) n.run?.invoke()
         }
@@ -381,7 +389,6 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
     } else when (a) {
         SelAction.FAVORITE -> allDirs
         SelAction.SHARE -> selFiles.none { it.isDirectory }
-        SelAction.RENAME -> single != null
         SelAction.OPEN_WITH -> single?.isFile == true
         SelAction.COLOR -> single?.isDirectory == true
         // Useful where files come from many folders: search, categories, Recent.
@@ -400,7 +407,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
             SelAction.ZIP -> dialog = DialogState.Zip(files)
             SelAction.CUT -> vm.copySelection(cut = true)
             SelAction.COPY -> vm.copySelection(cut = false)
-            SelAction.RENAME -> files.singleOrNull()?.let { dialog = DialogState.Rename(it) }
+            SelAction.RENAME -> dialog = files.singleOrNull()?.let { DialogState.Rename(it) } ?: DialogState.BulkRename(files)
             SelAction.OPEN_WITH -> files.singleOrNull()?.let { f ->
                 if (NetPath.isNet(f)) vm.fetchNet(listOf(f)) { l -> l.firstOrNull()?.let { activity.openFile(it, chooser = true) } }
                 else activity.openFile(f, chooser = true)
@@ -412,6 +419,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
             SelAction.DIVIDER -> Unit
         }
     }
+    fun showUndo() { vm.pruneUndo(); dialog = DialogState.UndoHistory }
     val browsing = !state.home && !inVirtual
     // Sort settings key: the folder path, or "#cat:IMAGES" / "#trash" for the virtual lists.
     val sortPath = if (state.searchActive) "#search" else when (val v = state.virtual) {
@@ -468,7 +476,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
         // The drawer's own edge swipe is off: opening it is a mappable gesture, so it never fights "swipe right".
         gesturesEnabled = drawerState.isOpen,
         drawerContent = {
-            DrawerContent(vm, state, settings, { onOpenSettings(emptySet()) }, { scope.launch { drawerState.close() } }, onCleanup = { scope.launch { drawerState.close() }; onOpenCleanup() }) { dir ->
+            DrawerContent(vm, state, settings, { onOpenSettings(emptySet()) }, { scope.launch { drawerState.close() } }, onCleanup = { scope.launch { drawerState.close() }; onOpenCleanup() }, onUndoHistory = { scope.launch { drawerState.close() }; showUndo() }) { dir ->
                 vm.open(dir)
                 scope.launch { drawerState.close() }
             }
@@ -513,6 +521,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                             onBookmark = { vm.toggleBookmark(state.dir) },
                             onColor = { dialog = DialogState.FolderColor(state.dir) },
                             onRefresh = vm::userRefresh,
+                            onUndoHistory = ::showUndo,
                             breadcrumbs = {
                                 if (browsing) Breadcrumbs(state.dir, root, rootLabel) { vm.open(it) }
                             },
@@ -652,7 +661,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                     }
                 }
             },
-            snackbarHost = { SnackbarHost(snackbar) },
+            snackbarHost = { SnackbarHost(snackbar) { Snackbar(it, shape = RectangleShape, actionColor = MaterialTheme.colorScheme.primary) } },
         ) { pad ->
             val virtualSorted = remember(state.virtualItems, sortChain, settings.foldersFirst) {
                 state.virtualItems?.sortedWith(FileOps.comparator(sortChain, settings.foldersFirst))
@@ -722,11 +731,28 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
     passwordAsk?.let { ask ->
         PasswordDialog(ask.file.name, ask.wrong, onDismiss = { vm.dismissPassword() }) { vm.extract(ask.file, ask.intoOwnFolder, it) }
     }
+    clashAsk?.let { ask -> ClashDialog(ask.names, placeName(ask.dest.path)) { ask.answer.complete(it) } }
     when (val d = dialog) {
         null -> Unit
         DialogState.NewFolder -> NameDialog(stringResource(R.string.menu_new_folder), "", stringResource(R.string.create), { dialog = null }) { vm.mkdir(it); dialog = null }
         DialogState.NewFile -> NameDialog(stringResource(R.string.menu_new_file), "", stringResource(R.string.create), { dialog = null }) { vm.newFile(it); dialog = null }
         is DialogState.Rename -> NameDialog(stringResource(R.string.rename), d.file.name, stringResource(R.string.rename), { dialog = null }) { vm.rename(d.file, it); dialog = null }
+        is DialogState.BulkRename -> {
+            // Numbers follow the order on screen.
+            val ordered = remember(d.files) {
+                val shown = state.searchResults ?: state.virtualItems ?: state.items
+                val picked = d.files.mapTo(HashSet()) { it.path }.let { p -> shown.filter { it.path in p } }
+                val sorted = if (state.searchResults == null && state.virtualItems == null || state.searchResults != null && "#search" !in settings.folderSorts) picked
+                else picked.sortedWith(FileOps.comparator(sortChain, settings.foldersFirst))
+                val seen = sorted.mapTo(HashSet()) { it.path }
+                sorted.map { it.file } + d.files.filter { it.path !in seen }
+            }
+            RenameScreen(ordered, { dialog = null }) { vm.renameAll(it); dialog = null }
+        }
+        DialogState.UndoHistory -> {
+            val entries by vm.undoEntries.collectAsStateWithLifecycle()
+            UndoDialog(entries, { dialog = null }, onClear = { vm.clearUndo(); dialog = null }) { vm.undo(it.id); dialog = null }
+        }
         is DialogState.Delete -> DeleteDialog(d.files, toTrash = settings.trashEnabled && !isTrash && d.files.none { NetPath.isNet(it) }, { dialog = null }) { vm.delete(d.files); dialog = null }
         DialogState.EmptyTrash -> DeleteDialog(state.virtualItems.orEmpty().map { it.file }, toTrash = false, { dialog = null }, title = stringResource(R.string.empty_trash_q)) {
             vm.emptyTrash(); dialog = null
@@ -1008,6 +1034,7 @@ private fun MainHeader(
     onBookmark: () -> Unit,
     onColor: () -> Unit,
     onRefresh: () -> Unit,
+    onUndoHistory: () -> Unit,
     breadcrumbs: @Composable () -> Unit,
 ) {
     var newMenu by remember { mutableStateOf(false) }
@@ -1039,6 +1066,7 @@ private fun MainHeader(
                         MenuText(stringResource(if (bookmarked) R.string.menu_unbookmark else R.string.menu_bookmark)) { menu = false; onBookmark() }
                         MenuText(stringResource(R.string.menu_color)) { menu = false; onColor() }
                         MenuText(stringResource(R.string.menu_refresh)) { menu = false; onRefresh() }
+                        MenuText(stringResource(R.string.undo_history)) { menu = false; onUndoHistory() }
                     }
                 }
             }
@@ -1203,6 +1231,7 @@ private fun DrawerContent(
     onSettings: () -> Unit,
     onClose: () -> Unit,
     onCleanup: () -> Unit = {},
+    onUndoHistory: () -> Unit = {},
     onOpen: (File) -> Unit,
 ) {
     val ext = Environment.getExternalStorageDirectory()
@@ -1250,6 +1279,7 @@ private fun DrawerContent(
             if (settings.trashEnabled) DrawerRow(
                 stringResource(R.string.trash), null, state.virtual == Virtual.TrashBin, icon = Icons.Outlined.Delete to Icons.Filled.Delete,
             ) { vm.openTrash(); onClose() }
+            DrawerRow(stringResource(R.string.undo_history), null, false, icon = Icons.Outlined.History to Icons.Filled.History) { onUndoHistory() }
             DrawerRow(stringResource(R.string.clean_title), null, false, icon = Icons.Outlined.CleaningServices to Icons.Filled.CleaningServices) { onCleanup() }
             DrawerRow(stringResource(R.string.nav_settings), null, false, icon = Icons.Outlined.Settings to Icons.Filled.Settings) { onSettings() }
             Gap(16.dp)
