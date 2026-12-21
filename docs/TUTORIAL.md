@@ -127,8 +127,15 @@ Select two or more files (or folders) and choose **⋮ > Rename**. Type once, an
 
 ## Archives
 
-- Tap an archive to **extract** it: into a new folder (the highlighted choice), straight into the current folder, or hand it to another app. PFM opens zip, **RAR** (RAR 4 and RAR 5), **7z**, **tar** and its compressed forms (`.tar.gz`/`.tgz`, `.tar.bz2`, `.tar.xz`, `.tar.lzma`), single compressed files (`.gz`, `.bz2`, `.xz`, `.lzma`, `.Z`), and also ISO, CAB, ARJ, LZH, CPIO, DEB, RPM and WIM.
+- Tap an archive to **look inside** (the highlighted choice), or to extract it whole: into a new folder, straight into the current folder, or hand it to another app. PFM opens zip, **RAR** (RAR 4 and RAR 5), **7z**, **tar** and its compressed forms (`.tar.gz`/`.tgz`, `.tar.bz2`, `.tar.xz`, `.tar.lzma`), single compressed files (`.gz`, `.bz2`, `.xz`, `.lzma`, `.Z`), and also ISO, CAB, ARJ, LZH, CPIO, DEB, RPM and WIM.
 - Extracting into the current folder never overwrites anything without asking (see [Selecting files](#selecting-files)). If the archive is damaged or you cancel, the folder stays as it was.
+- **Look inside** opens the archive like a folder, in the same screen: path, Sort and View, search and going up and back down all work. Going up from its top takes you back to the folder it is in.
+  - Tap a file to open it. PFM unpacks only that file, to a temporary copy, so changes made in another app are not saved into the archive. An archive inside the archive opens the same way.
+  - Select files or folders, then **Extract to** puts them in a folder you pick. **Copy** and then **Paste** in any folder works too, network folders included. **Share** and **Open with** work on files.
+  - **Extract all**, at the bottom, unpacks everything into a new folder in the place you pick.
+  - Extracting from inside an archive never replaces a file: if the name is taken, the new one gets a number.
+  - The archive itself is never changed: there is no renaming, deleting or adding in it, and no thumbnails.
+  - Works on network folders too (the archive is fetched first). `.tar.gz` and the like are unpacked to a temporary file first, so big ones take a moment to open. A single compressed file (`notes.txt.gz`) can only be extracted.
 - **Passwords**: for an encrypted zip, RAR or 7z, PFM asks for the password, and asks again if it was wrong. Archives that also hide their file names (RAR `-hp`, 7z with encrypted headers) work too.
 - Select files and choose **Zip** to compress them.
 - Zip files opened from other apps (for example a download) can be extracted too.

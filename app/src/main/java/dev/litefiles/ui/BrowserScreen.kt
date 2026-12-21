@@ -147,6 +147,7 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Search
+import dev.litefiles.data.ArchiveFolders
 import dev.litefiles.data.Archives
 import dev.litefiles.data.FileOps
 import dev.litefiles.data.Settings
@@ -164,6 +165,9 @@ import kotlinx.coroutines.withContext
 import androidx.compose.runtime.produceState
 import androidx.compose.foundation.layout.width
 
+/** What works on items inside an opened archive, which PFM only reads: taking them out, opening and sharing. */
+private val archiveActions = setOf(SelAction.COPY_TO, SelAction.SHARE, SelAction.COPY, SelAction.OPEN_WITH, SelAction.LOCATE)
+
 private sealed interface DialogState {
     data object NewFolder : DialogState
     data object NewFile : DialogState
@@ -175,6 +179,7 @@ private sealed interface DialogState {
     data object Sort : DialogState
     data class Transfer(val files: List<File>, val move: Boolean) : DialogState
     data class Archive(val file: File) : DialogState
+    data object ExtractWhole : DialogState
     data class Zip(val files: List<File>) : DialogState
     data object EmptyTrash : DialogState
     data class FolderColor(val dir: File) : DialogState
@@ -187,6 +192,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
     val opProgress by dev.litefiles.data.Progress.state.collectAsStateWithLifecycle()
     val passwordAsk by vm.passwordAsk.collectAsStateWithLifecycle()
     val clashAsk by vm.clashAsk.collectAsStateWithLifecycle()
+    val archivePasswordAsk by vm.archivePasswordAsk.collectAsStateWithLifecycle()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
@@ -203,7 +209,9 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
 
     val root = vm.currentRoot()
     // A network folder (see NetPath): its connection, if that's where we are.
-    val net = NetPath.isNet(state.dir)
+    // The archive we're looking inside of, if any (see ArchiveFolders). One from a network folder was fetched.
+    val archive = if (state.home || state.virtual != null) null else ArchiveFolders.at(state.dir)
+    val net = archive == null && NetPath.isNet(state.dir)
     val netConn = if (net) vm.netConn() else null
     val netActions = LocalNetActions.current
     val upload = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> if (uris.isNotEmpty()) vm.uploadUris(uris) }
@@ -282,7 +290,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
             // Tabs in bottom-bar order: Home, Browse, Search, round and round.
             GestureAction.NEXT_TAB -> goTab((currentTab() + 1) % 3)
             GestureAction.PREV_TAB -> goTab((currentTab() + 2) % 3)
-            GestureAction.NEW_FOLDER -> if (inList && state.virtual == null) dialog = DialogState.NewFolder
+            GestureAction.NEW_FOLDER -> if (inList && state.virtual == null && archive == null) dialog = DialogState.NewFolder
             GestureAction.SORT -> if (inList) dialog = DialogState.Sort
             GestureAction.TOGGLE_VIEW -> vm.updateSettings { it.copy(gridView = !it.gridView) }
             GestureAction.SHOW_HIDDEN -> vm.updateSettings { it.copy(showHidden = !it.showHidden) }
@@ -371,12 +379,19 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
     // ---- selection actions ----
     val selFiles = remember(state.selection) { state.selection.map { File(it) } }
     val single = selFiles.singleOrNull()
-    val selNet = selFiles.any { NetPath.isNet(it) }
+    val selArchive = selFiles.firstOrNull()?.let { ArchiveFolders.holding(it) }
+    val selNet = selArchive == null && selFiles.any { NetPath.isNet(it) }
     fun isDir(f: File) = if (NetPath.isNet(f)) vm.netIsDir(f.path) else f.isDirectory
     val allDirs = selFiles.isNotEmpty() && selFiles.all { isDir(it) }
     val allFavorite = allDirs && selFiles.all { it.absolutePath in settings.bookmarks }
-    val (selBar, selMenu) = settings.selActions.barAndMenu()
-    fun available(a: SelAction): Boolean = selFiles.isNotEmpty() && if (selNet) when (a) {
+    // In an archive most actions don't apply: the few that do all fit in the bar, in the user's order.
+    val (selBar, selMenu) = if (selArchive != null) settings.selActions.filter { it in archiveActions && (it != SelAction.LOCATE || state.searchResults != null) } to emptyList() else settings.selActions.barAndMenu()
+    fun available(a: SelAction): Boolean = selFiles.isNotEmpty() && if (selArchive != null) when (a) {
+        SelAction.SHARE -> selFiles.none { selArchive.isDir(it) }
+        SelAction.OPEN_WITH -> single != null && !selArchive.isDir(single)
+        SelAction.LOCATE -> single != null && state.searchResults != null
+        else -> a in archiveActions
+    } else if (selNet) when (a) {
         // Network items: what works without a local copy, plus share/open with (downloaded first).
         SelAction.SHARE -> state.items.plus(state.searchResults.orEmpty()).filter { it.path in state.selection }.none { it.isDir }
         SelAction.RENAME -> single != null
@@ -398,6 +413,17 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
     }
     // Runs on the selection, or on one swiped file.
     fun perform(a: SelAction, files: List<File> = vm.selectedFiles()) {
+        if (files.any { ArchiveFolders.isInside(it) }) {
+            when (a) {
+                SelAction.COPY_TO -> dialog = DialogState.Transfer(files, move = false)
+                SelAction.SHARE -> vm.fetchFromArchive(files) { activity.share(it) }
+                SelAction.COPY -> vm.copySelection(cut = false)
+                SelAction.OPEN_WITH -> vm.fetchFromArchive(files) { l -> l.firstOrNull()?.let { activity.openFile(it, chooser = true) } }
+                SelAction.LOCATE -> files.singleOrNull()?.let { vm.reveal(it) }
+                else -> Unit
+            }
+            return
+        }
         when (a) {
             SelAction.COPY_TO -> dialog = DialogState.Transfer(files, move = false)
             SelAction.MOVE_TO -> dialog = DialogState.Transfer(files, move = true)
@@ -446,6 +472,12 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
         when {
             live.selection.isNotEmpty() || live.virtual == Virtual.TrashBin -> vm.toggleSelect(item)
             item.isDir -> vm.open(item.file)
+            ArchiveFolders.isInside(item.file) ->
+                // An archive in the archive opens like a folder too; books and app bundles are for their own apps.
+                if (!vm.pickMode && Archives.canBrowse(item.name) && FileOps.kindOf(item).let { it == FileKind.ARCHIVE || it == FileKind.OTHER }) vm.openArchive(item.file)
+                else vm.fetchFromArchive(listOf(item.file)) { l ->
+                    l.firstOrNull()?.let { if (vm.pickFolderMode) Unit else if (vm.pickMode) activity.deliverPick(it) else activity.openFile(it) }
+                }
             NetPath.isNet(item.file) && !vm.pickMode && Archives.canOpen(item.name) -> dialog = DialogState.Archive(item.file)
             NetPath.isNet(item.file) -> vm.fetchNet(listOf(item.file)) { l ->
                 l.firstOrNull()?.let { if (vm.pickFolderMode) Unit else if (vm.pickMode) activity.deliverPick(it) else activity.openFile(it) }
@@ -498,7 +530,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                             menuItems = if (isTrash) emptyList() else selMenu.filter { available(it) }.map { a -> a.menuLabel(allFavorite) to { perform(a) } },
                             onClose = vm::clearSelection,
                             onSelectAll = vm::selectAll,
-                            netSize = vm::netSize,
+                            knownSize = vm::knownSize,
                         )
                         mode == 2 -> SearchHeader(state.query, state.dir.name.ifEmpty { "/" }, vm::setQuery) { vm.setSearchActive(false) }
                         else -> MainHeader(
@@ -510,6 +542,8 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                             settings = settings,
                             bookmarked = state.dir.absolutePath in settings.bookmarks,
                             network = net,
+                            archive = archive != null,
+                            onExtractAll = { dialog = DialogState.ExtractWhole },
                             onUpload = { upload.launch(arrayOf("*/*")) },
                             onEditConnection = { netConn?.let { netActions.edit(it.id) } },
                             onMenu = { scope.launch { drawerState.open() } },
@@ -591,7 +625,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                     mode == 1 -> BlackBar {
                         selBar.forEach { a ->
                             BarCell(
-                                a.label(), a.icon(on = a == SelAction.FAVORITE && allFavorite),
+                                if (selArchive != null && a == SelAction.COPY_TO) stringResource(R.string.arc_extract_to) else a.label(), a.icon(on = a == SelAction.FAVORITE && allFavorite),
                                 color = if (a == SelAction.DELETE) MaterialTheme.colorScheme.primary else Color.White,
                                 enabled = available(a),
                             ) { perform(a) }
@@ -600,7 +634,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                     else -> Column {
                         val clip = state.clipboard
                         val ms = motionMs()
-                        AnimatedVisibility(browsing && clip != null, enter = if (motion) expandVertically(tween(ms)) + fadeIn(tween(ms)) else EnterTransition.None, exit = if (motion) shrinkVertically(tween(ms)) + fadeOut(tween(ms)) else ExitTransition.None) {
+                        AnimatedVisibility(browsing && archive == null && clip != null, enter = if (motion) expandVertically(tween(ms)) + fadeIn(tween(ms)) else EnterTransition.None, exit = if (motion) shrinkVertically(tween(ms)) + fadeOut(tween(ms)) else ExitTransition.None) {
                             if (clip != null) {
                             Row(
                                 Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.onBackground).padding(start = Space.edge),
@@ -616,6 +650,17 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                             }
                         }
                             }
+                        // Looking inside an archive: its name and a way to take everything out.
+                        if (archive != null && !state.searchActive && !vm.pickMode) Row(
+                            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.onBackground).padding(start = Space.edge),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                archive.name, Modifier.weight(1f).padding(end = 12.dp), color = MaterialTheme.colorScheme.background,
+                                style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
+                            BlockButton(stringResource(R.string.arc_extract_all), accent = true, enabled = state.busy == null) { dialog = DialogState.ExtractWhole }
+                        }
                         // Folder picking: the open folder's name and "use this folder".
                         if (vm.pickFolderMode) {
                             // Network folders too: the asking app reads them in place through PlacesProvider.
@@ -704,13 +749,20 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                             state.searchActive -> stringResource(R.string.no_matches)
                             isTrash -> stringResource(R.string.trash_empty)
                             inVirtual -> stringResource(R.string.nothing_here)
-                            !net && !state.dir.canRead() -> stringResource(R.string.cant_open_folder)
+                            !net && archive == null && !state.dir.canRead() -> stringResource(R.string.cant_open_folder)
                             else -> stringResource(R.string.empty_folder)
                         },
                         Modifier.padding(Space.edge),
                         style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    // In an archive: the counts come from its own list; pictures get no thumbnails (that would unpack them).
+                    archive != null -> CompositionLocalProvider(LocalFolderInfo provides false) {
+                        FileList(vm, state, items, settings.copy(thumbnails = false), sortChain, ::onItemClick, inArchive = true) { item, a ->
+                            val sel = a.sel
+                            if (sel == null) { if (item.path !in vm.state.value.selection) vm.toggleSelect(item) } else perform(sel, listOf(item.file))
+                        }
+                    }
                     // Network folders: no counted folder contents (that would mean listing every subfolder);
                     // thumbnails come from the server, cached on the phone.
                     net -> CompositionLocalProvider(LocalFolderInfo provides false, LocalThumbSource provides vm.netThumbs) {
@@ -732,8 +784,18 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
         PasswordDialog(ask.file.name, ask.wrong, onDismiss = { vm.dismissPassword() }) { vm.extract(ask.file, ask.intoOwnFolder, it) }
     }
     clashAsk?.let { ask -> ClashDialog(ask.names, placeName(ask.dest.path)) { ask.answer.complete(it) } }
+    archivePasswordAsk?.let { ask ->
+        PasswordDialog(ask.name, ask.wrong, onDismiss = { vm.dismissArchivePassword() }, confirm = stringResource(R.string.arc_open)) { ask.retry(it) }
+    }
     when (val d = dialog) {
         null -> Unit
+        DialogState.ExtractWhole -> FolderPickerDialog(
+            title = stringResource(R.string.arc_extract_n_to, archive?.name ?: ""),
+            start = ArchiveFolders.outside(state.dir).takeIf { !NetPath.isNet(it) } ?: Environment.getExternalStorageDirectory(),
+            roots = state.roots.map { it.dir },
+            confirmLabel = stringResource(R.string.extract_here),
+            onDismiss = { dialog = null },
+        ) { dest -> vm.extractWhole(dest); dialog = null }
         DialogState.NewFolder -> NameDialog(stringResource(R.string.menu_new_folder), "", stringResource(R.string.create), { dialog = null }) { vm.mkdir(it); dialog = null }
         DialogState.NewFile -> NameDialog(stringResource(R.string.menu_new_file), "", stringResource(R.string.create), { dialog = null }) { vm.newFile(it); dialog = null }
         is DialogState.Rename -> NameDialog(stringResource(R.string.rename), d.file.name, stringResource(R.string.rename), { dialog = null }) { vm.rename(d.file, it); dialog = null }
@@ -790,10 +852,10 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
             onDismiss = { dialog = null },
         )
         is DialogState.Transfer -> FolderPickerDialog(
-            title = stringResource(if (d.move) R.string.move_n_to else R.string.copy_n_to, itemsText(d.files.size)),
-            start = if (net) android.os.Environment.getExternalStorageDirectory() else state.dir,
+            title = stringResource(if (archive != null) R.string.arc_extract_n_to else if (d.move) R.string.move_n_to else R.string.copy_n_to, itemsText(d.files.size)),
+            start = ArchiveFolders.outside(state.dir).takeIf { !NetPath.isNet(it) } ?: Environment.getExternalStorageDirectory(),
             roots = state.roots.map { it.dir },
-            confirmLabel = stringResource(if (d.move) R.string.move_here else R.string.copy_here),
+            confirmLabel = stringResource(if (archive != null) R.string.extract_here else if (d.move) R.string.move_here else R.string.copy_here),
             onDismiss = { dialog = null },
         ) { dest -> vm.transferTo(d.files, dest, d.move); dialog = null }
         is DialogState.Archive -> {
@@ -809,6 +871,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
             size = if (NetPath.isNet(d.file)) vm.netSize(d.file.path) ?: 0L else split?.size ?: d.file.length(),
             split = split,
             onJoin = { vm.join(d.file); dialog = null },
+            onBrowse = { vm.openArchive(d.file); dialog = null },
         )
         }
         is DialogState.Zip -> NameDialog(
@@ -822,7 +885,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
 @Composable
 private fun FileList(
     vm: BrowserViewModel, state: UiState, items: List<FileItem>, settings: Settings, sortChain: List<SortRule>,
-    onClick: (FileItem) -> Unit, onSwipe: (FileItem, dev.litefiles.data.FileAction) -> Unit,
+    onClick: (FileItem) -> Unit, inArchive: Boolean = false, onSwipe: (FileItem, dev.litefiles.data.FileAction) -> Unit,
 ) {
     val path = when (val v = state.virtual) {
         is Virtual.Cat -> "#cat:${v.category}"
@@ -830,6 +893,8 @@ private fun FileList(
         Virtual.Recent -> "#recent"
         null -> state.dir.absolutePath + if (state.searchResults != null) "#search" else ""
     }
+    // Inside an archive only some actions apply; the others do nothing there.
+    fun works(a: dev.litefiles.data.FileAction, item: FileItem) = a.fits(item.isDir) && (!inArchive || a.sel == null || a.sel in archiveActions)
     val saved = vm.scrollPositions[path] ?: (0 to 0)
     val showParent = state.searchResults != null || state.virtualItems != null
     val sortKey = sortChain to settings.foldersFirst
@@ -854,7 +919,8 @@ private fun FileList(
           val a = settings.fileLongPress
           when {
               vm.state.value.selection.isNotEmpty() || a == dev.litefiles.data.FileAction.SELECT || vm.state.value.virtual == Virtual.TrashBin -> startDragSelect(item)
-              a != null && a.fits(item.isDir) -> onSwipe(item, a)
+              a != null && works(a, item) -> onSwipe(item, a)
+              inArchive -> startDragSelect(item)
           }
       }
       /*
@@ -966,8 +1032,8 @@ private fun FileList(
                     val swipeOn = settings.fileSwipe && state.selection.isEmpty() && state.virtual != Virtual.TrashBin && !vm.pickMode
                     Box(Modifier.flash(item)) {
                     SwipeToAct(
-                        left = settings.fileSwipeLeft?.takeIf { swipeOn && it.fits(item.isDir) },
-                        right = settings.fileSwipeRight?.takeIf { swipeOn && it.fits(item.isDir) },
+                        left = settings.fileSwipeLeft?.takeIf { swipeOn && works(it, item) },
+                        right = settings.fileSwipeRight?.takeIf { swipeOn && works(it, item) },
                         sensitivity = settings.fileSwipeSensitivity,
                         onAct = { a -> onSwipe(item, a) },
                     ) {
@@ -1023,6 +1089,8 @@ private fun MainHeader(
     settings: Settings,
     bookmarked: Boolean,
     network: Boolean = false,
+    archive: Boolean = false,
+    onExtractAll: () -> Unit = {},
     onUpload: () -> Unit = {},
     onEditConnection: () -> Unit = {},
     onMenu: () -> Unit,
@@ -1049,7 +1117,7 @@ private fun MainHeader(
                 TopItem.SETTINGS ->
                     if (pickMode) SquareIcon(Icons.Filled.Search, stringResource(R.string.search), onClick = onSearch)
                     else SquareIcon(Icons.Outlined.Settings, stringResource(R.string.nav_settings), Modifier.guideSpot(GuideSpot.SETTINGS), onClick = onSettings)
-                TopItem.NEW -> if (browsing && (!pickMode || pickFolder)) Box {
+                TopItem.NEW -> if (browsing && !archive && (!pickMode || pickFolder)) Box {
                     SquareIcon(Icons.Filled.Add, stringResource(R.string.new_item)) { newMenu = true }
                     DropdownMenu(expanded = newMenu, onDismissRequest = { newMenu = false }, shape = RectangleShape) {
                         MenuText(stringResource(R.string.menu_new_folder)) { newMenu = false; onNewFolder() }
@@ -1063,8 +1131,11 @@ private fun MainHeader(
                         MenuText(stringResource(if (settings.showHidden) R.string.menu_hide_hidden else R.string.menu_show_hidden)) { menu = false; onToggleHidden() }
                         if (network) MenuText(stringResource(R.string.net_upload)) { menu = false; onUpload() }
                         if (network) MenuText(stringResource(R.string.net_edit)) { menu = false; onEditConnection() }
-                        MenuText(stringResource(if (bookmarked) R.string.menu_unbookmark else R.string.menu_bookmark)) { menu = false; onBookmark() }
-                        MenuText(stringResource(R.string.menu_color)) { menu = false; onColor() }
+                        if (archive) MenuText(stringResource(R.string.arc_extract_all)) { menu = false; onExtractAll() }
+                        else {
+                            MenuText(stringResource(if (bookmarked) R.string.menu_unbookmark else R.string.menu_bookmark)) { menu = false; onBookmark() }
+                            MenuText(stringResource(R.string.menu_color)) { menu = false; onColor() }
+                        }
                         MenuText(stringResource(R.string.menu_refresh)) { menu = false; onRefresh() }
                         MenuText(stringResource(R.string.undo_history)) { menu = false; onUndoHistory() }
                     }
@@ -1095,7 +1166,7 @@ private fun SelectionHeader(
     menuItems: List<Pair<String, () -> Unit>>,
     onClose: () -> Unit,
     onSelectAll: () -> Unit,
-    netSize: (String) -> Long? = { null },
+    knownSize: (String) -> Long? = { null },
 ) {
     var menu by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1116,7 +1187,7 @@ private fun SelectionHeader(
             var bytes = 0L
             for (p in selection) {
                 val f = File(p)
-                bytes += if (NetPath.isNet(f)) netSize(p) ?: 0L
+                bytes += knownSize(p) ?: if (NetPath.isNet(f)) 0L
                 else if (f.isDirectory) dev.litefiles.data.FolderStats.get(f).bytes else f.length()
             }
             bytes

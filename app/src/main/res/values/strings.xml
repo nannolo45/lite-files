@@ -704,4 +704,13 @@
         <item quantity="one">%d name is already taken</item>
         <item quantity="other">%d names are already taken</item>
     </plurals>
+    <string name="arc_browse">Look inside</string>
+    <string name="arc_browse_sub">Open it like a folder and take out only what you need</string>
+    <string name="arc_reading">Reading archive</string>
+    <string name="arc_extract_to">Extract to</string>
+    <string name="arc_extract_n_to">Extract %1$s to</string>
+    <string name="arc_extract_all">Extract all</string>
+    <string name="arc_open">Open</string>
+    <string name="err_archive_gone">The archive isn\'t there any more</string>
+    <string name="err_archive_changed">The archive has changed. Refresh and try again.</string>
 </resources>

@@ -8,6 +8,10 @@ import dev.litefiles.OpService
 import dev.litefiles.R
 import dev.litefiles.data.Category
 import dev.litefiles.data.ChangedPaths
+import dev.litefiles.data.ArchiveEntry
+import dev.litefiles.data.ArchiveFolders
+import dev.litefiles.data.ArchiveLocked
+import dev.litefiles.data.ArchiveMount
 import dev.litefiles.data.Archives
 import dev.litefiles.data.ClashAsk
 import dev.litefiles.data.OnClash
@@ -60,9 +64,12 @@ import dev.litefiles.data.net.RemoteEntry
 /** Network items waiting to be pasted, with the connection they came from. */
 data class RemoteClip(val conn: dev.litefiles.data.net.NetConn, val dir: String, val entries: List<dev.litefiles.data.net.RemoteEntry>)
 
-/** Copied or cut items: local [files], or network items in [remote]. */
-data class Clipboard(val files: List<File>, val cut: Boolean, val remote: RemoteClip? = null) {
-    val count: Int get() = remote?.entries?.size ?: files.size
+/** Items copied inside an opened archive: pasting extracts them. */
+data class ArchiveClip(val mount: ArchiveMount, val entries: List<ArchiveEntry>)
+
+/** Copied or cut items: local [files], network items in [remote], or items of an archive in [archive]. */
+data class Clipboard(val files: List<File>, val cut: Boolean, val remote: RemoteClip? = null, val archive: ArchiveClip? = null) {
+    val count: Int get() = archive?.entries?.size ?: remote?.entries?.size ?: files.size
 }
 
 data class UiState(
@@ -122,6 +129,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     private var searchJob: Job? = null
 
     init {
+        viewModelScope.launch(Dispatchers.IO) { runCatching { ArchiveFolders.clean(archiveCache()) } }
         viewModelScope.launch {
             // Re-sort / re-filter when list-affecting settings change.
             var last = settings.value
@@ -264,12 +272,14 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     private var trail: File? = null
 
     fun open(dir: File) {
-        if (!dir.isDirectory && !NetPath.isNet(dir)) return
+        if (dir.isDirectory) ArchiveFolders.forget(dir.path) // a real folder now has the name of an archive opened before
+        val inArchive = ArchiveFolders.at(dir) != null
+        if (!dir.isDirectory && !NetPath.isNet(dir) && !inArchive) return
         val t = trail
         if (t == null || !(t.absolutePath == dir.absolutePath || t.absolutePath.startsWith(dir.absolutePath.trimEnd('/') + "/"))) trail = dir
         // A network folder can take a moment to list: until it arrives, show what it held last time (or nothing),
         // never the previous folder's items.
-        val net = NetPath.isNet(dir)
+        val net = NetPath.isNet(dir) && !inArchive
         _state.update {
             it.copy(
                 dir = dir, selection = emptySet(), searchActive = false, query = "", searchResults = null,
@@ -288,7 +298,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun watch(dir: File) {
         if (observedPath == dir.absolutePath) return
-        if (NetPath.isNet(dir)) { observer?.stopWatching(); observer = null; observedPath = null; return }
+        if (NetPath.isNet(dir) || ArchiveFolders.at(dir) != null) { observer?.stopWatching(); observer = null; observedPath = null; return }
         observer?.stopWatching()
         observedPath = dir.absolutePath
         val mask = android.os.FileObserver.CREATE or android.os.FileObserver.DELETE or
@@ -350,6 +360,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         val dir = _state.value.dir
         watch(dir)
         loadJob?.cancel()
+        ArchiveFolders.at(dir)?.let { refreshArchive(it, dir); return }
         if (NetPath.isNet(dir)) { refreshNet(dir); return }
         loadJob = viewModelScope.launch {
             _state.update { it.copy(loading = true) }
@@ -390,7 +401,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         val base = s.dir.absolutePath.trimEnd('/') + "/"
         if (!t.absolutePath.startsWith(base)) return null
         val next = t.absolutePath.removePrefix(base).substringBefore('/')
-        return File(s.dir, next).takeIf { next.isNotEmpty() && (it.isDirectory || NetPath.isNet(it)) }
+        return File(s.dir, next).takeIf { next.isNotEmpty() && (it.isDirectory || NetPath.isNet(it) || ArchiveFolders.at(it)?.isDir(it) == true) }
     }
 
     /** Go back down one level, toward the folder the walk up started from. */
@@ -450,6 +461,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Start (or reuse) the index for the folder being searched. Reused for two minutes, or until files change. */
     private fun ensureIndex(root: File) {
+        if (ArchiveFolders.at(root) != null) return // already read whole
         if (NetPath.isNet(root)) { ensureNetIndex(root); return }
         val hidden = settings.value.showHidden
         val cur = index
@@ -484,6 +496,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     private fun invalidateNetIndex() { netIndexJob?.cancel(); netIndexRoot = null }
 
     private suspend fun runQuery() {
+        ArchiveFolders.at(_state.value.dir)?.let { runArchiveQuery(it); return }
         if (NetPath.isNet(_state.value.dir)) { runNetQuery(); return }
         val q = _state.value.query
         val idx = index ?: return
@@ -511,6 +524,11 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- clipboard / operations ----
     fun copySelection(cut: Boolean) {
+        archiveItems(selectedFiles())?.let { clip ->
+            _state.update { it.copy(clipboard = Clipboard(emptyList(), false, archive = clip), selection = emptySet()) }
+            say(str(R.string.msg_copied, items(clip.entries.size)))
+            return
+        }
         if (NetPath.isNet(_state.value.dir)) {
             val conn = netConn() ?: return
             val entries = _state.value.selection.mapNotNull { netEntries[it] }
@@ -535,6 +553,8 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     fun paste() {
         val clip = _state.value.clipboard ?: return
         val dest = _state.value.dir
+        if (ArchiveFolders.at(dest) != null) return // archives are read-only here
+        clip.archive?.let { pasteFromArchive(it, dest); return }
         if (NetPath.isNet(dest)) { pasteToNet(clip, dest); return }
         val remote = clip.remote
         if (remote != null) {
@@ -682,6 +702,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Copy or move the selection (or given files) straight into [dest]. */
     fun transferTo(files: List<File>, dest: File, move: Boolean) {
+        archiveItems(files)?.let { extractItems(it, dest); return }
         if (files.any { NetPath.isNet(it) }) {
             runOp(if (move) R.string.busy_moving else R.string.busy_copying) { progress ->
                 val conn = netConn() ?: return@runOp null
@@ -845,6 +866,194 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     fun setFolderColor(dir: File, color: Long?) = updateSettings { s ->
         val p = dir.absolutePath
         s.copy(folderColors = if (color == null) s.folderColors - p else s.folderColors + (p to color))
+    }
+
+    // ---- archives opened like folders (see ArchiveFolders) ----
+
+    private fun archiveCache() = File(getApplication<Application>().cacheDir, "archives")
+
+    /** Something in an opened archive needs its password; [retry] goes on with it. */
+    class ArchivePasswordAsk(val name: String, val wrong: Boolean, val retry: (String) -> Unit)
+
+    private val _archivePasswordAsk = MutableStateFlow<ArchivePasswordAsk?>(null)
+    val archivePasswordAsk: StateFlow<ArchivePasswordAsk?> = _archivePasswordAsk
+
+    fun dismissArchivePassword() { _archivePasswordAsk.value = null }
+
+    private fun askPassword(e: ArchiveLocked, again: () -> Unit) {
+        _archivePasswordAsk.value = ArchivePasswordAsk(e.mount.name, e.wrong) { pw -> _archivePasswordAsk.value = null; e.mount.password = pw; again() }
+    }
+
+    /** The items [files] of an opened archive, or null when they aren't in one. */
+    private fun archiveItems(files: List<File>): ArchiveClip? {
+        val m = files.firstOrNull()?.let { ArchiveFolders.holding(it) } ?: return null
+        return ArchiveClip(m, files.mapNotNull { m.entry(it) })
+    }
+
+    /** Show the archive [f] like a folder: one on the phone, on a network folder (fetched first) or inside an open archive. */
+    fun openArchive(f: File, password: String? = null) {
+        val ctx = getApplication<Application>()
+        val holder = ArchiveFolders.holding(f)
+        val entry = holder?.entry(f)
+        val conn = if (holder == null && NetPath.isNet(f)) netConn(f) ?: return else null
+        val remote = conn?.let { netEntries[f.path] ?: return }
+        background(R.string.arc_reading, { openArchive(f, password) }, {
+            val real = when {
+                holder != null -> holder.cached(listOf(entry ?: throw OpException(R.string.err_archive_gone))).first()
+                conn != null && remote != null -> {
+                    plan(remote.size to 1)
+                    Remote.use(ctx, conn) { fs -> Remote.cached(ctx, fs, conn.id, remote) { n -> Progress.file(n) } }
+                }
+                else -> f
+            }
+            // Only the tapped part was fetched.
+            if (real != f && (FileOps.isPartName(real.name) || FileOps.isSplitZip(real))) throw OpException(R.string.err_split_net)
+            try {
+                ArchiveFolders.open(f, real, password, archiveCache())
+            } catch (e: Archives.PasswordNeeded) {
+                _archivePasswordAsk.value = ArchivePasswordAsk(f.name, e.wrong) { pw -> _archivePasswordAsk.value = null; openArchive(f, pw) }
+                null
+            }
+        }) { m -> if (m != null) open(File(m.path)) }
+    }
+
+    /** Unpack files of an opened archive to the cache (for opening or sharing), then hand them over. */
+    fun fetchFromArchive(files: List<File>, onReady: (List<File>) -> Unit) {
+        val clip = archiveItems(files) ?: return
+        val only = clip.entries.filter { !it.isDir }
+        if (only.isEmpty()) return
+        background(R.string.net_busy_opening, { fetchFromArchive(files, onReady) }, { clip.mount.cached(only) }, onReady)
+    }
+
+    /** Run [work] with the progress bar, then [onReady]. Unlike runOp it changes no files the lists show. */
+    private fun <T> background(labelRes: Int, again: () -> Unit, work: () -> T, onReady: (T) -> Unit) {
+        if (_state.value.busy != null) return
+        val label = str(labelRes)
+        _state.update { it.copy(busy = label) }
+        viewModelScope.launch {
+            Progress.begin(label)
+            OpService.follow(getApplication())
+            val r = withContext(Dispatchers.IO) { runCatching(work) }
+            val cancelled = Progress.cancelled
+            Progress.end()
+            _state.update { it.copy(busy = Progress.state.value?.label) }
+            r.onSuccess(onReady).onFailure { e ->
+                when {
+                    cancelled || e is CancelledException -> Unit
+                    e is ArchiveLocked -> askPassword(e, again)
+                    else -> say(explain(e))
+                }
+            }
+        }
+    }
+
+    /** Extract items of an opened archive into the phone folder [dest] (into a new folder [into] there, if given). */
+    private fun extractItems(clip: ArchiveClip, dest: File, into: String? = null) {
+        runOp(R.string.busy_extracting) {
+            val made = try {
+                clip.mount.extract(clip.entries, dest, into)
+            } catch (e: ArchiveLocked) {
+                askPassword(e) { extractItems(clip, dest, into) }
+                noteChanged(emptyList()) // nothing was left behind
+                return@runOp null
+            }
+            changed(made)
+            made.firstOrNull()?.let { first ->
+                say(str(R.string.msg_extracted_to, items(clip.entries.size), if (into != null) first.name else dest.name), str(R.string.act_show)) { reveal(first) }
+            }
+            null
+        }
+    }
+
+    /** Extract the whole open archive into a new folder in [dest], named after it. */
+    fun extractWhole(dest: File) {
+        val m = ArchiveFolders.at(_state.value.dir) ?: return
+        extractItems(ArchiveClip(m, m.list("")), dest, Archives.baseName(m.name))
+    }
+
+    /** Paste items copied inside an archive into the open phone or network folder. */
+    private fun pasteFromArchive(clip: ArchiveClip, dest: File) {
+        val conn = if (NetPath.isNet(dest)) netConn(dest) ?: return else null
+        val ctx = getApplication<Application>()
+        runOp(R.string.busy_extracting) { p ->
+            val tmp = File(ctx.cacheDir, "archive-transfer")
+            try {
+                if (conn == null) changed(clip.mount.extract(clip.entries, dest))
+                else {
+                    tmp.deleteRecursively(); tmp.mkdirs()
+                    val made = clip.mount.extract(clip.entries, tmp)
+                    made.forEach { f -> plan(FileOps.measure(f)) }
+                    Remote.use(ctx, conn) { fs -> made.forEach { Remote.upload(fs, it, NetPath.path(dest), p) } }
+                    noteChanged(emptyList())
+                }
+            } catch (e: ArchiveLocked) {
+                askPassword(e) { pasteFromArchive(clip, dest) }
+                noteChanged(emptyList())
+                return@runOp null
+            } finally {
+                tmp.deleteRecursively()
+            }
+            _state.update { it.copy(clipboard = null) }
+            str(R.string.msg_extracted, items(clip.entries.size))
+        }
+    }
+
+    private fun archiveItem(m: ArchiveMount, e: ArchiveEntry, note: String? = null) =
+        FileItem(m.shown(e), e.name, e.isDir, e.size, e.modified, m.childCount(e), e.name.startsWith("."), note)
+
+    private fun refreshArchive(m: ArchiveMount, dir: File) {
+        loadJob = viewModelScope.launch {
+            _state.update { it.copy(loading = true) }
+            val r = withContext(Dispatchers.IO) {
+                runCatching {
+                    if (!m.file.isFile) throw OpException(R.string.err_archive_gone)
+                    if (m.changed()) m.read()
+                    val s = settings.value
+                    if (!m.isDir(dir)) null
+                    else m.list(m.inner(dir)).map { archiveItem(m, it) }.filter { s.showHidden || !it.hidden }
+                        .sortedWith(FileOps.comparator(s.sortFor(dir.absolutePath), s.foldersFirst))
+                }
+            }
+            if (_state.value.dir != dir) return@launch
+            r.onSuccess { items ->
+                // The archive was replaced by one without this folder.
+                if (items == null) { open(File(m.path)); return@launch }
+                val valid = items.mapTo(HashSet()) { it.path }
+                _state.update { it.copy(items = items, loading = false, selection = it.selection.filterTo(HashSet()) { p -> p in valid }) }
+            }.onFailure { e ->
+                if (e is kotlinx.coroutines.CancellationException) return@onFailure
+                // Deleted, or replaced by something that can't be read: back to the folder it was in, if that's on screen.
+                ArchiveFolders.forget(m.path)
+                _state.update { it.copy(loading = false) }
+                say(if (e is Archives.PasswordNeeded) str(R.string.err_archive_changed) else explain(e))
+                val parent = File(m.path).parentFile
+                val s = _state.value
+                if (parent != null) { if (s.home || s.virtual != null) _state.update { it.copy(dir = parent, items = emptyList()) } else open(parent) }
+            }
+        }
+        if (_state.value.searchActive && _state.value.query.isNotBlank()) setQuery(_state.value.query)
+    }
+
+    private suspend fun runArchiveQuery(m: ArchiveMount) {
+        val s = _state.value
+        val q = s.query.trim()
+        if (q.isEmpty()) return
+        val hidden = settings.value.showHidden
+        val found = withContext(Dispatchers.Default) {
+            m.under(m.inner(s.dir)).asSequence()
+                .filter { it.name.contains(q, ignoreCase = true) && (hidden || it.path.split('/').none { n -> n.startsWith(".") }) }
+                .take(1000)
+                .map { archiveItem(m, it, (m.name + "/" + it.path).substringBeforeLast('/')) }
+                .toList()
+        }
+        if (_state.value.query.trim() == q) _state.update { it.copy(searchResults = found, searching = false) }
+    }
+
+    /** Size of a selected item that isn't a phone file: in an archive or on the network. Null when not known. */
+    fun knownSize(path: String): Long? {
+        val f = File(path)
+        ArchiveFolders.holding(f)?.let { m -> return m.entry(f)?.let(m::size) }
+        return netSize(path)
     }
 
     // ---- network folders (shown at NetPath stand-in paths) ----
