@@ -6,6 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.litefiles.R
 import dev.litefiles.data.Category
+import dev.litefiles.data.ChangedPaths
 import dev.litefiles.data.Archives
 import dev.litefiles.data.OpException
 import dev.litefiles.data.CancelledException
@@ -23,6 +24,7 @@ import dev.litefiles.data.Trash
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -34,6 +36,8 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
 import dev.litefiles.data.net.NetConn
 import dev.litefiles.data.net.NetPath
 import dev.litefiles.data.net.NetStore
@@ -202,17 +206,26 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun restore(files: List<File>) = runOp(R.string.busy_restoring) {
+        // What will appear: the item, or the first missing folder above it. If its name is taken it gets
+        // a new one, so then the whole folder counts as changed.
+        val back = Trash.list(rootDirs()).filter { it.file in files }.mapNotNull { e ->
+            val orig = File(e.originalPath)
+            generateSequence(orig) { it.parentFile }.takeWhile { !it.exists() }.lastOrNull() ?: orig.parentFile
+        }
         val n = Trash.restore(files, rootDirs())
+        noteChanged(files + back)
         str(R.string.msg_restored, items(n))
     }
 
     fun deleteForever(files: List<File>) = runOp(R.string.busy_deleting) {
         val n = Trash.deleteForever(files, rootDirs())
+        noteChanged(files)
         str(R.string.msg_deleted_forever, items(n))
     }
 
     fun emptyTrash() = runOp(R.string.busy_emptying) {
         val n = Trash.empty(rootDirs())
+        noteChanged(Trash.dirs(rootDirs()))
         str(R.string.msg_trash_emptied, items(n))
     }
 
@@ -278,7 +291,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     fun userRefresh() {
         viewModelScope.launch {
             _state.update { it.copy(refreshing = true) }
-            dev.litefiles.data.FolderStats.clear()
+            dev.litefiles.data.FolderStats.expireAll()
             val started = System.currentTimeMillis()
             val s = _state.value
             when {
@@ -427,7 +440,20 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Files changed: the next search rebuilds the index. */
-    private fun invalidateIndex() { indexJob?.cancel(); index = null; netIndexJob?.cancel(); netIndexRoot = null }
+    private fun invalidateIndex() { indexJob?.cancel(); index = null; invalidateNetIndex() }
+
+    /** An operation touched only these paths: update them in the index and keep the rest. */
+    private fun updateIndex(changed: ChangedPaths) {
+        val idx = index ?: return
+        // Still being built: it may already have passed the changed folders, so start over.
+        if (!idx.done) { indexJob?.cancel(); index = null; return }
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { idx.update(changed) }
+            if (index === idx && _state.value.searchActive && _state.value.query.isNotBlank()) runQuery()
+        }
+    }
+
+    private fun invalidateNetIndex() { netIndexJob?.cancel(); netIndexRoot = null }
 
     private suspend fun runQuery() {
         if (NetPath.isNet(_state.value.dir)) { runNetQuery(); return }
@@ -494,7 +520,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                         f
                     }
                 }
-                FileOps.scan(ctx, created)
+                changed(created)
                 _state.update { it.copy(clipboard = null) }
                 str(if (clip.cut) R.string.msg_moved else R.string.msg_copied, items(created.size))
             }
@@ -502,7 +528,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         }
         runOp(if (clip.cut) R.string.busy_moving else R.string.busy_copying) { progress ->
             val created = FileOps.transfer(clip.files, dest, clip.cut, progress)
-            FileOps.scan(getApplication(), created + if (clip.cut) clip.files else emptyList())
+            changed(created + if (clip.cut) clip.files else emptyList())
             _state.update { it.copy(clipboard = null) }
             str(if (clip.cut) R.string.msg_moved else R.string.msg_copied, items(created.size))
         }
@@ -514,6 +540,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                 val conn = netConn() ?: return@runOp null
                 val entries = files.mapNotNull { netEntries[it.path] }
                 Remote.use(getApplication(), conn) { fs -> entries.forEach { Remote.deleteTree(fs, it) } }
+                noteChanged(emptyList())
                 str(R.string.msg_deleted, items(entries.size))
             }
             return
@@ -522,7 +549,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         if (settings.value.trashEnabled) {
             runOp(R.string.busy_trashing) {
                 val n = Trash.moveToTrash(files, rootDirs())
-                FileOps.scan(getApplication(), files)
+                changed(files)
                 _state.update { s -> s.copy(clipboard = s.clipboard?.let { c -> c.copy(files = c.files - files.toSet()) }?.takeIf { it.files.isNotEmpty() }) }
                 str(R.string.msg_trashed, items(n))
             }
@@ -530,7 +557,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         }
         runOp(R.string.busy_deleting) {
             val n = FileOps.delete(files)
-            FileOps.scan(getApplication(), files)
+            changed(files)
             _state.update { s -> s.copy(clipboard = s.clipboard?.let { c -> c.copy(files = c.files - files.toSet()) }?.takeIf { it.files.isNotEmpty() }) }
             if (n == files.size) str(R.string.msg_deleted, items(n)) else str(R.string.msg_deleted_partial, n, files.size)
         }
@@ -541,10 +568,11 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
             val conn = netConn() ?: return@runOp null
             val from = NetPath.path(file)
             Remote.use(getApplication(), conn) { it.rename(from, Remote.join(Remote.parent(from), newName.trim())) }
+            noteChanged(emptyList())
             return@runOp null
         }
         val t = FileOps.rename(file, newName.trim())
-        FileOps.scan(getApplication(), listOf(file, t))
+        changed(listOf(file, t))
         null
     }
 
@@ -552,6 +580,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         val dir = _state.value.dir
         if (NetPath.isNet(dir)) netConn()?.let { c -> Remote.use(getApplication(), c) { it.mkdir(Remote.join(NetPath.path(dir), name.trim())) } }
         else FileOps.mkdir(dir, name.trim())
+        noteChanged(if (NetPath.isNet(dir)) emptyList() else listOf(File(dir, name.trim())))
         null
     }
 
@@ -560,6 +589,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         if (NetPath.isNet(dir)) netConn()?.let { c ->
             Remote.use(getApplication(), c) { fs -> Remote.uploadStream(fs, java.io.ByteArrayInputStream(ByteArray(0)), name.trim(), 0, NetPath.path(dir)) }
         } else FileOps.newFile(dir, name.trim())
+        noteChanged(if (NetPath.isNet(dir)) emptyList() else listOf(File(dir, name.trim())))
         null
     }
 
@@ -581,14 +611,14 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                     plan(Remote.measure(fs, entries))
                     entries.map { e -> Remote.download(fs, e, dest, progress).also { if (move) Remote.deleteTree(fs, e) } }
                 }
-                FileOps.scan(getApplication(), made)
+                changed(made)
                 str(if (move) R.string.msg_moved_to else R.string.msg_copied_to, items(made.size), dest.name)
             }
             return
         }
         runOp(if (move) R.string.busy_moving else R.string.busy_copying) { progress ->
             val created = FileOps.transfer(files, dest, move, progress)
-            FileOps.scan(getApplication(), created + if (move) files else emptyList())
+            changed(created + if (move) files else emptyList())
             str(if (move) R.string.msg_moved_to else R.string.msg_copied_to, items(created.size), dest.name)
         }
     }
@@ -613,7 +643,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
             // Files inside a saved folder keep the server's dates.
             val now = System.currentTimeMillis()
             made.forEach { it.setLastModified(now) }
-            FileOps.scan(getApplication(), made)
+            changed(made)
             made.firstOrNull()?.let { first ->
                 say(str(R.string.msg_saved_to, items(made.size), dest.name), str(R.string.act_show)) { reveal(first) }
             }
@@ -649,7 +679,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                 if (intoOwnFolder && dest.list().isNullOrEmpty()) dest.delete()
                 throw e
             }
-            FileOps.scan(getApplication(), listOf(dest))
+            changed(listOf(dest))
             if (intoOwnFolder) str(R.string.msg_extracted_to, filesN(n), dest.name) else str(R.string.msg_extracted, filesN(n))
         }
     }
@@ -659,7 +689,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         runOp(R.string.busy_joining) { progress ->
             val split = FileOps.splitOf(part) ?: throw OpException(R.string.err_read_archive)
             val made = FileOps.joinSplit(split, progress)
-            FileOps.scan(getApplication(), listOf(made))
+            changed(listOf(made))
             say(str(R.string.msg_joined, split.parts.size, made.name), str(R.string.act_show)) { reveal(made) }
             null
         }
@@ -673,7 +703,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
             val input = getApplication<Application>().contentResolver.openInputStream(uri)
                 ?: throw OpException(R.string.err_read_archive)
             val n = input.use { FileOps.unzip(it, dest, progress) }
-            FileOps.scan(getApplication(), listOf(dest))
+            changed(listOf(dest))
             str(R.string.msg_extracted_to, filesN(n), "Download/${dest.name}")
         }
         open(dest.parentFile ?: downloads)
@@ -684,7 +714,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         if (NetPath.isNet(dest)) { zipNet(files, name.trim(), dest); return }
         runOp(R.string.busy_compressing) { progress ->
             val z = FileOps.zip(files, dest, name.trim(), progress)
-            FileOps.scan(getApplication(), listOf(z))
+            changed(listOf(z))
             str(R.string.msg_created, z.name)
         }
     }
@@ -736,6 +766,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                 val local = Remote.use(ctx, conn) { fs -> entries.map { Remote.download(fs, it, src, p) } }
                 val z = FileOps.zip(local, tmp, name, p)
                 val path = Remote.use(ctx, conn) { Remote.upload(it, z, NetPath.path(dest), p) }
+                noteChanged(emptyList())
                 str(R.string.msg_created, Remote.nameOf(path))
             } finally {
                 tmp.deleteRecursively()
@@ -761,6 +792,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                     throw OpException(R.string.err_password_net)
                 }
                 archive.delete()
+                noteChanged(emptyList())
                 if (intoOwnFolder) {
                     val made = Remote.use(ctx, conn) { Remote.upload(it, out, parent, p) }
                     str(R.string.msg_extracted_to, filesN(n), Remote.nameOf(made))
@@ -946,6 +978,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                     (cr.openInputStream(uri) ?: throw OpException(R.string.msg_error)).use { Remote.uploadStream(fs, it, name, size, NetPath.path(dir)) }
                 }
             }
+            noteChanged(emptyList())
             str(R.string.net_msg_uploaded, items(uris.size))
         }
     }
@@ -961,7 +994,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                 remote == null -> {
                     plan(clip.files.fold(0L to 0) { acc, f -> FileOps.measure(f).let { (b, c) -> acc.first + b to acc.second + c } })
                     val sent = Remote.use(ctx, conn) { fs -> clip.files.count { f -> Remote.upload(fs, f, here, p); true } }
-                    if (clip.cut) { FileOps.delete(clip.files); FileOps.scan(ctx, clip.files) }
+                    if (clip.cut) { FileOps.delete(clip.files); changed(clip.files) }
                     sent
                 }
                 // Same server: a move is just a rename.
@@ -989,6 +1022,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
             }
+            if (remote != null || !clip.cut) noteChanged(emptyList())
             _state.update { it.copy(clipboard = null) }
             str(if (clip.cut) R.string.msg_moved else R.string.msg_copied, items(n))
         }
@@ -999,12 +1033,35 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     /** Cancel the running copy, move, upload or download (at the next chunk). */
     fun cancelOp() = Progress.cancel()
 
+    /** Collects the local paths a running operation touched; null until it says so. */
+    private class Touched : AbstractCoroutineContextElement(Touched) {
+        companion object Key : CoroutineContext.Key<Touched>
+        @Volatile var paths: Set<String>? = null
+    }
+
+    /**
+     * Called inside [runOp] with every local path the operation added, changed or removed (none, for one that only
+     * touched a server), so only those folder sizes and search entries are worked out again. An operation that
+     * doesn't call it, or fails halfway, refreshes everything.
+     */
+    private suspend fun noteChanged(files: Collection<File>) {
+        val t = currentCoroutineContext()[Touched] ?: return
+        t.paths = t.paths.orEmpty() + files.map { it.absolutePath }
+    }
+
+    /** [noteChanged], and tells the system media index about the files too. */
+    private suspend fun changed(files: Collection<File>) {
+        FileOps.scan(getApplication(), files)
+        noteChanged(files)
+    }
+
     private fun runOp(labelRes: Int?, block: suspend ((String) -> Unit) -> String?) {
         val label = labelRes?.let { str(it) }
         viewModelScope.launch {
             if (label != null) { _state.update { it.copy(busy = label) }; Progress.begin(label) }
+            val touched = Touched()
             val result = runCatching {
-                withContext(Dispatchers.IO) {
+                withContext(Dispatchers.IO + touched) {
                     block { name -> if (label != null) Progress.file(name) }
                 }
             }
@@ -1012,9 +1069,19 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
             val cancelled = label != null && Progress.cancelled
             if (label != null) Progress.end()
             _state.update { it.copy(busy = null, selection = emptySet()) }
-            invalidateIndex()
+            val paths = touched.paths?.takeIf { result.isSuccess }
+            if (paths == null) {
+                invalidateIndex()
+                dev.litefiles.data.FolderStats.expireAll()
+            } else {
+                invalidateNetIndex()
+                if (paths.isNotEmpty()) {
+                    val changed = withContext(Dispatchers.Default) { ChangedPaths(paths) }
+                    updateIndex(changed)
+                    dev.litefiles.data.FolderStats.expire(changed)
+                }
+            }
             synchronized(netLists) { netLists.clear() }
-            dev.litefiles.data.FolderStats.clear()
             result.onSuccess { msg -> msg?.let { say(it) } }
                 .onFailure { e ->
                     say(

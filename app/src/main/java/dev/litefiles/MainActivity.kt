@@ -59,6 +59,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        dev.litefiles.data.Thumbnails.diskDir = java.io.File(cacheDir, "thumbs")
         if (savedInstanceState == null) handleIntent(intent)
         setContent { App(vm, this) }
     }

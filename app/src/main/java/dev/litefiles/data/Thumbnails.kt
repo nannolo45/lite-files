@@ -8,24 +8,85 @@ import android.os.CancellationSignal
 import android.util.LruCache
 import android.util.Size
 import java.io.File
+import java.security.MessageDigest
+import java.util.concurrent.atomic.AtomicInteger
 
-/** Minimal thumbnail loader: no image library, just a memory cache. */
+/**
+ * Minimal thumbnail loader: no image library, just a memory cache and a disk cache, so a folder of photos or
+ * videos opens at once the next time, even after the app was closed.
+ */
 object Thumbnails {
     private val cache = object : LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 16).toInt()) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
     }
 
-    fun cached(file: File): Bitmap? = cache.get(key(file))
+    private const val MAX_DISK = 96L * 1024 * 1024
+    private const val MAX_IDLE = 30L * 24 * 60 * 60 * 1000
+    /** Pictures this small are as quick to decode as their thumbnail. */
+    private const val SMALL = 64L * 1024
+    private const val TRIM_EVERY = 200
 
-    private fun key(f: File) = "${f.absolutePath}:${f.lastModified()}"
+    /** Where thumbnails are kept between runs (inside the app's cache, which Android may empty). */
+    @Volatile var diskDir: File? = null
+    private val writes = AtomicInteger()
+
+    fun cached(file: File, px: Int): Bitmap? = cache.get(key(file, px))
+
+    private fun key(f: File, px: Int) = "${f.absolutePath}:${f.lastModified()}:${f.length()}:$px"
 
     /** Blocking; call from a background dispatcher. */
     fun load(file: File, kind: FileKind, px: Int): Bitmap? {
-        val k = key(file)
+        val k = key(file, px)
         cache.get(k)?.let { return it }
+        val disk = if (kind == FileKind.IMAGE && file.length() < SMALL) null else diskFile(k)
+        disk?.let(::readDisk)?.let { cache.put(k, it); return it }
         val bmp = make(file, kind, px) ?: return null
         cache.put(k, bmp)
+        disk?.let { writeDisk(it, bmp) }
         return bmp
+    }
+
+    private fun diskFile(k: String): File? = diskDir?.let { dir ->
+        File(dir, MessageDigest.getInstance("SHA-1").digest(k.toByteArray()).joinToString("") { "%02x".format(it) })
+    }
+
+    private fun readDisk(f: File): Bitmap? {
+        if (!f.isFile) return null
+        val bmp = runCatching { BitmapFactory.decodeFile(f.path) }.getOrNull()
+        // The date marks the last use, for trimming. An unreadable one is made again.
+        if (bmp != null) f.setLastModified(System.currentTimeMillis()) else f.delete()
+        return bmp
+    }
+
+    /** Written aside and renamed, so a half-written thumbnail is never read. */
+    private fun writeDisk(f: File, bmp: Bitmap) {
+        val dir = f.parentFile ?: return
+        runCatching {
+            dir.mkdirs()
+            val tmp = File.createTempFile("new", ".tmp", dir)
+            try {
+                @Suppress("DEPRECATION") // WEBP keeps transparency; its replacement needs Android 11.
+                val format = if (bmp.hasAlpha()) Bitmap.CompressFormat.WEBP else Bitmap.CompressFormat.JPEG
+                if (tmp.outputStream().use { bmp.compress(format, 85, it) }) tmp.renameTo(f)
+            } finally {
+                tmp.delete()
+            }
+        }
+        // On the first write of a run, then now and then.
+        if (writes.getAndIncrement() % TRIM_EVERY == 0) trim(dir)
+    }
+
+    /** Drops thumbnails not used for a month, then the least recently used ones until the rest fits. */
+    @Synchronized
+    private fun trim(dir: File) {
+        val now = System.currentTimeMillis()
+        // Dates are read once: they change while sorting when thumbnails are in use.
+        val files = dir.listFiles()?.map { Triple(it, it.lastModified(), it.length()) }?.sortedByDescending { it.second } ?: return
+        var total = 0L
+        for ((f, used, size) in files) {
+            total += size
+            if (total > MAX_DISK || now - used > MAX_IDLE) f.delete()
+        }
     }
 
     /** Make a thumbnail without caching it. Blocking. */
