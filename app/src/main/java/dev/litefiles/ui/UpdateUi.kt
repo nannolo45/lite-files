@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -36,11 +37,12 @@ fun UpdateDialog() {
             confirm = stringResource(R.string.upd_now) to { Updater.update(ctx, s.release) },
             dismissLabel = stringResource(R.string.upd_later),
         ) {
+            val news = if (LocalConfiguration.current.locales[0].language == "it") s.release.news.it else s.release.news.en
             Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
-                if (s.release.changes.isNotEmpty()) {
+                if (news.isNotEmpty()) {
                     Text(stringResource(R.string.upd_whats_new), style = MaterialTheme.typography.labelLarge)
                     Gap(6.dp)
-                    s.release.changes.forEach { line ->
+                    news.forEach { line ->
                         Text("—  $line", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Gap(4.dp)
                     }
