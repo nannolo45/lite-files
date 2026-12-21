@@ -63,8 +63,14 @@ class MainActivity : ComponentActivity() {
         setContent { App(vm, this) }
     }
 
+    override fun onStart() {
+        super.onStart()
+        OpService.setAppVisible(this, true)
+    }
+
     override fun onStop() {
         super.onStop()
+        OpService.setAppVisible(this, false)
         // Swap the launcher icon only while the app is in the background, so nothing jumps mid-use.
         if (!isChangingConfigurations) LauncherIcon.sync(this)
     }
