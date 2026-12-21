@@ -4,6 +4,7 @@ import android.app.Application
 import android.os.Environment
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import dev.litefiles.OpService
 import dev.litefiles.R
 import dev.litefiles.data.Category
 import dev.litefiles.data.ChangedPaths
@@ -29,7 +30,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
@@ -117,6 +120,19 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                     s.folderSorts != last.folderSorts || s.foldersFirst != last.foldersFirst
                 ) refresh()
                 last = s
+            }
+        }
+        viewModelScope.launch {
+            // An operation started before this screen was opened (PFM was closed and came back): show it, and its result.
+            var adopted = false
+            Progress.state.map { it?.label }.distinctUntilChanged().collect { label ->
+                if (label != null) {
+                    if (_state.value.busy == null) { adopted = true; _state.update { it.copy(busy = label) } }
+                } else if (adopted) {
+                    adopted = false
+                    _state.update { it.copy(busy = null) }
+                    reloadAfterOp()
+                }
             }
         }
     }
@@ -941,6 +957,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             _state.update { it.copy(busy = label) }
             Progress.begin(label)
+            OpService.follow(getApplication())
             Progress.plan(entries.sumOf { it.size }, entries.size)
             val r = withContext(Dispatchers.IO) {
                 runCatching {
@@ -951,7 +968,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
             }
             val cancelled = Progress.cancelled
             Progress.end()
-            _state.update { it.copy(busy = null) }
+            _state.update { it.copy(busy = Progress.state.value?.label) }
             r.onSuccess(onReady).onFailure { if (!cancelled && it !is CancelledException) say(explain(it)) }
         }
     }
@@ -1055,10 +1072,15 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         noteChanged(files)
     }
 
+    /** Runs a file operation. It goes on when the user leaves the app or closes this screen (see [OpService]). */
     private fun runOp(labelRes: Int?, block: suspend ((String) -> Unit) -> String?) {
         val label = labelRes?.let { str(it) }
-        viewModelScope.launch {
-            if (label != null) { _state.update { it.copy(busy = label) }; Progress.begin(label) }
+        OpService.scope.launch {
+            if (label != null) {
+                _state.update { it.copy(busy = label) }
+                Progress.begin(label)
+                OpService.follow(getApplication())
+            }
             val touched = Touched()
             val result = runCatching {
                 withContext(Dispatchers.IO + touched) {
@@ -1068,39 +1090,40 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
             // A server library may wrap the cancel in its own error: the flag says what really happened.
             val cancelled = label != null && Progress.cancelled
             if (label != null) Progress.end()
-            _state.update { it.copy(busy = null, selection = emptySet()) }
+            _state.update { it.copy(busy = Progress.state.value?.label, selection = emptySet()) }
+            val stopped = cancelled || result.exceptionOrNull() is CancelledException
+            val msg = result.getOrElse { e ->
+                when {
+                    stopped -> str(R.string.msg_cancelled)
+                    e is OpException -> explain(e)
+                    else -> e.message ?: str(R.string.msg_error)
+                }
+            }
+            msg?.let { say(it) }
+            if (label != null && msg != null && !stopped) OpService.finished(getApplication(), label, msg)
+            // The screen this started from may be gone by now.
             val paths = touched.paths?.takeIf { result.isSuccess }
-            if (paths == null) {
-                invalidateIndex()
-                dev.litefiles.data.FolderStats.expireAll()
-            } else {
-                invalidateNetIndex()
-                if (paths.isNotEmpty()) {
-                    val changed = withContext(Dispatchers.Default) { ChangedPaths(paths) }
-                    updateIndex(changed)
-                    dev.litefiles.data.FolderStats.expire(changed)
-                }
-            }
-            synchronized(netLists) { netLists.clear() }
-            result.onSuccess { msg -> msg?.let { say(it) } }
-                .onFailure { e ->
-                    say(
-                        when {
-                            cancelled || e is CancelledException -> str(R.string.msg_cancelled)
-                            e is OpException -> explain(e)
-                            else -> e.message ?: str(R.string.msg_error)
-                        },
-                    )
-                }
-            refresh()
-            when (val v = _state.value.virtual) {
-                Virtual.TrashBin -> loadTrash()
-                is Virtual.Cat -> openCategory(v.category)
-                Virtual.Recent -> openRecent()
-                null -> Unit
-            }
-            if (_state.value.home) refreshRecents()
+            val changed = paths?.let { withContext(Dispatchers.Default) { ChangedPaths(it) } }
+            if (viewModelScope.isActive) reloadAfterOp(changed) else expireSizes(changed)
         }
+    }
+
+    private fun expireSizes(changed: ChangedPaths?) =
+        if (changed == null) dev.litefiles.data.FolderStats.expireAll() else dev.litefiles.data.FolderStats.expire(changed)
+
+    /** Files changed (only [changed] ones, or anything if null): forget what was cached about them and reload what's on screen. */
+    private fun reloadAfterOp(changed: ChangedPaths? = null) {
+        if (changed == null) invalidateIndex() else { invalidateNetIndex(); updateIndex(changed) }
+        synchronized(netLists) { netLists.clear() }
+        expireSizes(changed)
+        refresh()
+        when (val v = _state.value.virtual) {
+            Virtual.TrashBin -> loadTrash()
+            is Virtual.Cat -> openCategory(v.category)
+            Virtual.Recent -> openRecent()
+            null -> Unit
+        }
+        if (_state.value.home) refreshRecents()
     }
 
     fun say(msg: String) {

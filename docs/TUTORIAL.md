@@ -94,7 +94,7 @@ Categories, Recent files, Trash and search results have the same SORT and VIEW o
   Other up/down drags scroll the list as usual. Each sweep adds to what is already selected, so you can leave gaps.
 - The select-all button selects everything.
 - The bottom bar shows the main actions: **Copy to, Move to, Favorite, Share, Delete**. The rest (Go to location, Zip, Cut, Copy, Rename, Open with, Color, Info, and Save locally for network files) are in **⋮**.
-- While files are copied, moved, uploaded or downloaded, a bar under the title fills up and shows the file being copied, how much is done of how much, the speed and the time left. **Cancel** stops it; a file that was only half copied is removed.
+- While files are copied, moved, uploaded or downloaded, a bar under the title fills up and shows the file being copied, how much is done of how much, the speed and the time left. **Cancel** stops it; a file that was only half copied is removed. You can leave PFM or turn the screen off meanwhile: the work goes on, with its progress and **Cancel** in a notification, and another notification tells you when it is done.
 - **Settings > Selection actions**: tap **Bottom bar** or **⋮ menu** under each action to choose where it goes, drag ≡ to change the order, and turn **Swipe to select** on or off with its own sensitivity.
 
 ## Favorites and folder colors

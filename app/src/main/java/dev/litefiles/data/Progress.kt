@@ -31,7 +31,7 @@ data class OpProgress(
 class CancelledException : IOException("cancelled")
 
 /**
- * Progress of the one file operation that runs at a time. Transfers report files and bytes here as they go,
+ * Progress of the running file operation. Transfers report files and bytes here as they go,
  * the screen draws the bar from [state], and Cancel makes the next report throw [CancelledException].
  */
 object Progress {
@@ -44,6 +44,8 @@ object Progress {
     private val lock = Any()
     /** Reports outside begin()..end() (e.g. a stray background read) are ignored. */
     @Volatile private var active = false
+    /** Operations between begin() and end(). Usually one; a second one started meanwhile shares the bar. */
+    private var running = 0
     private var label = ""
     private var name = ""
     private var done = 0L
@@ -57,6 +59,7 @@ object Progress {
     private var shownAt = 0L
 
     fun begin(label: String) = synchronized(lock) {
+        if (running++ > 0) return@synchronized
         this.label = label; name = ""; done = 0; total = 0; file = 0; files = 0; speed = 0.0
         startedAt = System.currentTimeMillis(); sampleAt = startedAt; sampleDone = 0
         cancelled = false
@@ -65,6 +68,8 @@ object Progress {
     }
 
     fun end() = synchronized(lock) {
+        if (--running > 0) return@synchronized
+        running = 0
         active = false
         _state.value = null
         cancelled = false

@@ -94,7 +94,7 @@ Categorie, File recenti, Cestino e risultati della ricerca hanno le stesse opzio
   Gli altri trascinamenti su e giù scorrono l'elenco come sempre. Ogni passata si aggiunge a quello che è già selezionato, quindi puoi lasciare dei buchi.
 - Il pulsante seleziona tutto seleziona ogni elemento.
 - La barra in basso mostra le azioni principali: **Copia in, Sposta in, Preferiti, Condividi, Elimina**. Le altre (Vai alla posizione, Comprimi, Taglia, Copia, Rinomina, Apri con, Colore, Info, e Salva in locale per i file di rete) sono in **⋮**.
-- Mentre i file vengono copiati, spostati, caricati o scaricati, una barra sotto il titolo si riempie e mostra il file in corso, quanto è fatto sul totale, la velocità e il tempo rimanente. **Annulla** la ferma; un file copiato solo a metà viene rimosso.
+- Mentre i file vengono copiati, spostati, caricati o scaricati, una barra sotto il titolo si riempie e mostra il file in corso, quanto è fatto sul totale, la velocità e il tempo rimanente. **Annulla** la ferma; un file copiato solo a metà viene rimosso. Nel frattempo puoi uscire da PFM o spegnere lo schermo: il lavoro continua, con l'avanzamento e **Annulla** in una notifica, e un'altra notifica ti avvisa quando ha finito.
 - **Impostazioni > Azioni sulla selezione**: tocca **Barra in basso** o **Menu ⋮** sotto ogni azione per scegliere dove va, trascina ≡ per cambiare l'ordine e attiva o disattiva **Scorri per selezionare** con la sua sensibilità.
 
 ## Preferiti e colori delle cartelle
