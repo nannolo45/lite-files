@@ -560,6 +560,8 @@
     <string name="progress_of">%1$s di %2$s</string>
     <string name="progress_left">%1$s rimanenti</string>
     <string name="progress_estimating">stima del tempo…</string>
+    <string name="notif_channel_progress">Operazioni sui file</string>
+    <string name="notif_channel_done">Operazioni sui file terminate</string>
     <string name="ob_skip">Salta</string>
     <string name="ob_next">Avanti</string>
     <string name="ob_start">Inizia</string>

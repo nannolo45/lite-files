@@ -8,6 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.res.stringResource
+import kotlinx.coroutines.flow.first
 import dev.litefiles.R
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -141,6 +142,7 @@ fun App(vm: BrowserViewModel, activity: MainActivity) {
             val guiding = guide && tour == null && settings.onboarded && granted && !showSettings && !showCleanup && !vm.pickMode
             if (guiding) GuideOverlay(onMoreTips = { guide = false; tour = TourMode.TIPS }, onDone = { guide = false })
             if (!vm.pickMode && settings.onboarded && tour == null && !guiding) UpdateDialog()
+            AskNotifications(activity)
             netEdit?.let { id ->
                 NetConnDialog(
                     id.ifEmpty { null },
@@ -159,6 +161,20 @@ fun App(vm: BrowserViewModel, activity: MainActivity) {
             }
           }
         }
+    }
+}
+
+/** The first time an operation takes a while, asks (once) to show its progress in a notification. Android 13+ only. */
+@Composable
+private fun AskNotifications(activity: MainActivity) {
+    if (Build.VERSION.SDK_INT < 33) return
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    LaunchedEffect(Unit) {
+        val prefs = activity.getSharedPreferences("background", android.content.Context.MODE_PRIVATE)
+        if (prefs.getBoolean("askedNotifications", false) || dev.litefiles.OpService.canNotify(activity)) return@LaunchedEffect
+        dev.litefiles.data.Progress.state.first { it != null && dev.litefiles.OpService.appVisible && System.currentTimeMillis() - it.startedAt > 1500 }
+        prefs.edit().putBoolean("askedNotifications", true).apply()
+        launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 }
 
