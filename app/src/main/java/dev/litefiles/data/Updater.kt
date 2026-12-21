@@ -37,9 +37,14 @@ object Updater {
     private const val PREFS = "updates"
     /** At most one automatic check in this long. */
     private const val AUTO_EVERY_MS = 60 * 60 * 1000L
+    /** Keeps "What's new" brief after many missed versions. */
+    private const val MAX_NEWS = 12
     const val ACTION_STATUS = "dev.litefiles.UPDATE_STATUS"
 
-    data class Release(val version: String, val code: Int, val apkUrl: String, val size: Long, val changes: List<String>)
+    data class Release(val version: String, val code: Int, val apkUrl: String, val size: Long, val news: News)
+
+    /** What's new since the installed version, in the languages PFM speaks. */
+    data class News(val en: List<String> = emptyList(), val it: List<String> = emptyList())
 
     sealed interface State {
         data object Idle : State
@@ -118,11 +123,31 @@ object Updater {
         val apk = (0 until assets.length()).map { assets.getJSONObject(it) }
             .firstOrNull { it.optString("name").endsWith(".apk", ignoreCase = true) } ?: return null
         val version = tag.removePrefix("v")
-        val changes = if (code > installedCode(ctx)) changes(installedName(ctx), tag) else emptyList()
-        return Release(version, code, apk.getString("browser_download_url"), apk.optLong("size"), changes)
+        val installed = installedCode(ctx)
+        val news = if (code > installed) news(installed, code) ?: changes(installedName(ctx), tag).let { News(it, it) } else News()
+        return Release(version, code, apk.getString("browser_download_url"), apk.optLong("size"), news)
     }
 
-    /** What's new: the subjects of the commits between the installed release and [tag] (best effort). */
+    /**
+     * What's new in every release after [installed] up to [latest], newest first, from the lists that
+     * scripts/release_notes.py writes into the release text. Null when none has a list (best effort).
+     */
+    private fun news(installed: Int, latest: Int): News? = runCatching {
+        val releases = JSONArray(get("$API/releases?per_page=50") ?: return null)
+        val texts = (0 until releases.length()).map { releases.getJSONObject(it) }
+            .map { (it.optString("tag_name").substringAfterLast('.').toIntOrNull() ?: 0) to it.optString("body") }
+            .filter { (code, _) -> code in installed + 1..latest }
+            .sortedByDescending { it.first }.map { it.second }
+        News(bullets(texts, "## English"), bullets(texts, "## Italiano")).takeIf { it.en.isNotEmpty() }
+    }.getOrNull()
+
+    /** The "- " lines under [heading] in each of [texts]. */
+    internal fun bullets(texts: List<String>, heading: String): List<String> = texts.flatMap { text ->
+        text.lines().map { it.trim() }.dropWhile { it != heading }.drop(1).takeWhile { !it.startsWith("## ") }
+            .filter { it.startsWith("- ") }.map { it.removePrefix("- ") }
+    }.distinct().take(MAX_NEWS)
+
+    /** Fallback for releases without notes: the subjects of the commits between the installed release and [tag] (best effort). */
     private fun changes(installed: String, tag: String): List<String> = runCatching {
         if (installed.isEmpty()) return emptyList()
         val body = get("$API/compare/v$installed...$tag") ?: return emptyList()
@@ -134,7 +159,7 @@ object Updater {
                 else m.lineSequence().first().trim()
             }
             .filter { it.isNotEmpty() && !it.startsWith("Merge ") }
-            .distinct().reversed().take(12)
+            .distinct().reversed().take(MAX_NEWS)
     }.getOrDefault(emptyList())
 
     private fun get(url: String): String? {
