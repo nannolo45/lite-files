@@ -34,6 +34,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.CreateNewFolder
+import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -124,11 +125,12 @@ fun NameDialog(
 
 /** Password for an encrypted archive; [wrong] when the last try didn't open it. */
 @Composable
-fun PasswordDialog(name: String, wrong: Boolean, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+fun PasswordDialog(name: String, wrong: Boolean, onDismiss: () -> Unit, confirm: String = stringResource(R.string.extract), onConfirm: (String) -> Unit) {
     var value by remember { mutableStateOf("") }
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
-    SwissDialog(stringResource(R.string.dlg_password), onDismiss, stringResource(R.string.extract) to { if (value.isNotEmpty()) onConfirm(value) }, confirmEnabled = value.isNotEmpty()) {
+    SwissDialog(stringResource(R.string.dlg_password), onDismiss, confirm to { if (value.isNotEmpty()) onConfirm(value) }, confirmEnabled = value.isNotEmpty()) {
+        // In here, so the field exists by the time it's focused.
+        LaunchedEffect(Unit) { focus.requestFocus() }
         Column {
             Text(stringResource(if (wrong) R.string.password_wrong else R.string.password_body, name),
                 color = if (wrong) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -363,7 +365,7 @@ private fun PickerRow(label: String, onClick: () -> Unit) {
 @Composable
 fun ArchiveDialog(
     file: File, onDismiss: () -> Unit, onExtract: (Boolean) -> Unit, onOpenWith: () -> Unit, size: Long = file.length(),
-    split: FileOps.Split? = null, onJoin: () -> Unit = {},
+    split: FileOps.Split? = null, onJoin: () -> Unit = {}, onBrowse: () -> Unit = {},
 ) {
     val name = split?.name ?: file.name
     val zip = dev.litefiles.data.Archives.canOpen(name)
@@ -379,10 +381,15 @@ fun ArchiveDialog(
             }
             Gap(8.dp)
             Rule()
+            val browse = split?.missing == null && dev.litefiles.data.Archives.canBrowse(name)
+            if (browse) ArchiveOption(
+                androidx.compose.material.icons.Icons.Outlined.FolderOpen,
+                stringResource(R.string.arc_browse), stringResource(R.string.arc_browse_sub), style = 0,
+            ) { onBrowse() }
             if (zip) {
                 ArchiveOption(
                     androidx.compose.material.icons.Icons.Outlined.CreateNewFolder,
-                    stringResource(R.string.extract_to, dev.litefiles.data.Archives.baseName(name)), stringResource(R.string.extract_to_sub), style = 0,
+                    stringResource(R.string.extract_to, dev.litefiles.data.Archives.baseName(name)), stringResource(R.string.extract_to_sub), style = if (browse) 1 else 0,
                 ) { onExtract(true) }
                 ArchiveOption(
                     androidx.compose.material.icons.Icons.Outlined.Unarchive,

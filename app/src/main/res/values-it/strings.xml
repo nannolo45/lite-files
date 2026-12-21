@@ -703,4 +703,13 @@
         <item quantity="one">%d nome è già in uso</item>
         <item quantity="other">%d nomi sono già in uso</item>
     </plurals>
+    <string name="arc_browse">Guarda dentro</string>
+    <string name="arc_browse_sub">Aprilo come una cartella e prendi solo quello che ti serve</string>
+    <string name="arc_reading">Lettura archivio</string>
+    <string name="arc_extract_to">Estrai in</string>
+    <string name="arc_extract_n_to">Estrai %1$s in</string>
+    <string name="arc_extract_all">Estrai tutto</string>
+    <string name="arc_open">Apri</string>
+    <string name="err_archive_gone">L\'archivio non c\'è più</string>
+    <string name="err_archive_changed">L\'archivio è cambiato. Aggiorna e riprova.</string>
 </resources>

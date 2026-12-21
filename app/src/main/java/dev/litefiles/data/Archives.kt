@@ -40,13 +40,20 @@ object Archives {
         "cpio", "deb", "rpm", "wim", "xz", "txz", "lzma", "tlz",
     )
     private val oldRarVolume = Regex("r\\d{2,3}", RegexOption.IGNORE_CASE)
-    private val compressedTar = Regex(".+\\.(tar\\.(gz|bz2|xz|lzma|z)|tgz|tbz|tbz2|txz|tlz|taz)", RegexOption.IGNORE_CASE)
+    internal val compressedTar = Regex(".+\\.(tar\\.(gz|bz2|xz|lzma|z)|tgz|tbz|tbz2|txz|tlz|taz)", RegexOption.IGNORE_CASE)
     private val xzLike = setOf("xz", "txz", "lzma", "tlz")
 
     private fun ext(name: String) = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
 
     /** True when PFM can extract a file called [name] (or the archive it is a volume of). */
     fun canOpen(name: String): Boolean = FileOps.isZipName(name) || ext(name) in engineExts || oldRarVolume.matches(ext(name))
+
+    /**
+     * True when an archive called [name] can be opened like a folder (see [ArchiveFolders]). A lone compressed file
+     * (notes.txt.gz) can't: there is only that one file in it.
+     */
+    fun canBrowse(name: String): Boolean =
+        canOpen(name) && (compressedTar.matches(name) || ext(name) !in setOf("gz", "bz2", "z", "xz", "lzma"))
 
     /** The folder name for what [name] holds: backup.tar.gz -> backup, photos.part1.rar -> photos. */
     fun baseName(name: String): String {
@@ -104,7 +111,7 @@ object Archives {
     }
 
     /** Unpack a single compressed stream ([name] is .gz, .xz ...) into [out]. */
-    private fun decompressTo(file: File, split: FileOps.Split?, name: String, password: String?, out: File) {
+    internal fun decompressTo(file: File, split: FileOps.Split?, name: String, password: String?, out: File) {
         if (ext(name) in xzLike) {
             val raw: InputStream = split?.let { FileOps.openSplit(it) } ?: file.inputStream()
             val input = if (ext(name) == "lzma" || ext(name) == "tlz") org.tukaani.xz.LZMAInputStream(raw.buffered()) else org.tukaani.xz.XZInputStream(raw.buffered())
@@ -136,7 +143,7 @@ object Archives {
     }
 
     /** Open [file] with 7-Zip (its volumes from [split] when it has them) and run [block] on it. */
-    private fun <T> withArchive(file: File, split: FileOps.Split?, password: String?, block: (IInArchive, Opener) -> T): T {
+    internal fun <T> withArchive(file: File, split: FileOps.Split?, password: String?, block: (IInArchive, Opener) -> T): T {
         val opener = Opener(file.parentFile, split?.parts.orEmpty(), password)
         try {
             val stream: IInStream =
@@ -182,7 +189,7 @@ object Archives {
     }
 
     /** Gives 7-Zip the first file and, when it asks, the next volumes and the password. */
-    private class Opener(val dir: File?, val parts: List<File>, val password: String?) :
+    internal class Opener(val dir: File?, val parts: List<File>, val password: String?) :
         IArchiveOpenCallback, IArchiveOpenVolumeCallback, ICryptoGetTextPassword {
         val streams = mutableListOf<Closeable>()
         var current: String? = null

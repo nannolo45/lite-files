@@ -127,8 +127,15 @@ Seleziona due o più file (o cartelle) e scegli **⋮ > Rinomina**. Scrivi una v
 
 ## Archivi
 
-- Tocca un archivio per **estrarlo**: in una nuova cartella (la scelta evidenziata), direttamente nella cartella attuale, oppure lascialo a un'altra app. PFM apre zip, **RAR** (RAR 4 e RAR 5), **7z**, **tar** e le sue forme compresse (`.tar.gz`/`.tgz`, `.tar.bz2`, `.tar.xz`, `.tar.lzma`), singoli file compressi (`.gz`, `.bz2`, `.xz`, `.lzma`, `.Z`), e anche ISO, CAB, ARJ, LZH, CPIO, DEB, RPM e WIM.
+- Tocca un archivio per **guardarci dentro** (la scelta evidenziata), oppure per estrarlo tutto: in una nuova cartella, direttamente nella cartella attuale, oppure lascialo a un'altra app. PFM apre zip, **RAR** (RAR 4 e RAR 5), **7z**, **tar** e le sue forme compresse (`.tar.gz`/`.tgz`, `.tar.bz2`, `.tar.xz`, `.tar.lzma`), singoli file compressi (`.gz`, `.bz2`, `.xz`, `.lzma`, `.Z`), e anche ISO, CAB, ARJ, LZH, CPIO, DEB, RPM e WIM.
 - Estrarre nella cartella attuale non sovrascrive mai nulla senza chiedere (vedi [Selezionare i file](#selezionare-i-file)). Se l'archivio è danneggiato o annulli, la cartella resta com'era.
+- **Guarda dentro** apre l'archivio come una cartella, nella stessa schermata: percorso, Ordina e Vista, ricerca, salire e tornare giù funzionano come sempre. Salendo dalla cima dell'archivio torni alla cartella in cui si trova.
+  - Tocca un file per aprirlo. PFM estrae solo quel file, in una copia temporanea: le modifiche fatte in un'altra app non vengono salvate nell'archivio. Un archivio dentro l'archivio si apre allo stesso modo.
+  - Seleziona file o cartelle, poi **Estrai in** li mette nella cartella che scegli. Funziona anche **Copia** e poi **Incolla** in qualsiasi cartella, comprese quelle di rete. **Condividi** e **Apri con** funzionano sui file.
+  - **Estrai tutto**, in basso, estrae ogni cosa in una nuova cartella nel posto che scegli.
+  - Estraendo da dentro un archivio non si sostituisce mai un file: se il nome è già usato, quello nuovo prende un numero.
+  - L'archivio non viene mai modificato: dentro non si può rinominare, eliminare o aggiungere nulla, e non ci sono miniature.
+  - Funziona anche nelle cartelle di rete (l'archivio viene prima scaricato). I `.tar.gz` e simili vengono prima decompressi in un file temporaneo, quindi quelli grandi ci mettono un po' ad aprirsi. Un singolo file compresso (`note.txt.gz`) si può solo estrarre.
 - **Password**: per uno zip, RAR o 7z cifrato, PFM chiede la password, e la richiede se era sbagliata. Funzionano anche gli archivi che nascondono i nomi dei file (RAR `-hp`, 7z con intestazioni cifrate).
 - Seleziona dei file e scegli **Comprimi** per creare uno zip.
 - Si possono estrarre anche gli zip aperti da altre app (per esempio da un download).

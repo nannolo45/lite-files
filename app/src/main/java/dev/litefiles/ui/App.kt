@@ -129,7 +129,7 @@ fun App(vm: BrowserViewModel, activity: MainActivity) {
                         startOk = { d -> when (d) { SwipeDir.UP -> scroll.value >= scroll.maxValue; SwipeDir.DOWN -> scroll.value == 0; else -> true } },
                     ) { d -> if (d.triggers().any { it in back }) { showSettings = false; settingsBy = emptySet() } }
                     Box(Modifier.enterOnChange(Unit).then(closeOnSwipe).then(if (back.isNotEmpty()) closeGesture(back, settings.gestureSensitivity) { showSettings = false; settingsBy = emptySet() } else Modifier)) {
-                        SettingsScreen(settings, vm::updateSettings, activity::requestDefault, activity::applyLanguage, vm.state.value.dir.absolutePath, scroll, onTour = { m -> if (m == null) startGuide() else tour = m }) { showSettings = false; settingsBy = emptySet() }
+                        SettingsScreen(settings, vm::updateSettings, activity::requestDefault, activity::applyLanguage, dev.litefiles.data.ArchiveFolders.outside(vm.state.value.dir).absolutePath, scroll, onTour = { m -> if (m == null) startGuide() else tour = m }) { showSettings = false; settingsBy = emptySet() }
                     }
                 }
                 showCleanup -> Box(Modifier.enterOnChange(Unit)) {

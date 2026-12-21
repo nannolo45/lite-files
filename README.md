@@ -6,6 +6,7 @@ A fast, lightweight, customizable file manager for Android (8.0+), built with Ko
 
 - Browse with breadcrumbs, list or grid view, thumbnails for photos and videos
 - Copy, move, rename, delete, new folder/file, share, open with, properties
+- Look inside archives (zip, RAR, 7z, tar…) like folders and take out single files
 - Search inside the current folder, sort by name/date/size/type, hidden files toggle
 - Favorites with folder colors, storage usage, quick links (Downloads, Camera, Documents…)
 - Themes: system/light/dark, pure black, wallpaper colors or a custom accent
