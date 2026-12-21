@@ -10,6 +10,8 @@
         android:maxSdkVersion="29"
         tools:ignore="ScopedStorage" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Optional, off until the user allows it: lets PFM open again by itself after an update (see data/Reopen) -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- Network storage (SMB / SFTP / WebDAV): only connects to servers the user adds. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
@@ -223,6 +225,15 @@
         <receiver
             android:name=".data.UpdateReceiver"
             android:exported="false" />
+
+        <!-- The new version's first call after an update: brings PFM back (see data/Reopen) -->
+        <receiver
+            android:name=".data.UpdatedReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <provider
             android:name="androidx.core.content.FileProvider"

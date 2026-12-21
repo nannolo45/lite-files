@@ -615,7 +615,7 @@
     <string name="upd_now">Update</string>
     <string name="upd_later">Later</string>
     <string name="upd_downloading">Downloading… %1$s</string>
-    <string name="upd_installing">Installing… PFM closes and the new version opens next time.</string>
+    <string name="upd_installing">Installing… PFM closes for a moment.</string>
     <string name="upd_needs_perm">Android needs you to allow PFM to install apps. Turn on \"Allow from this source\", then come back.</string>
     <string name="upd_allow">Allow</string>
     <string name="upd_err_offline">Couldn\'t reach GitHub. Check your connection.</string>
@@ -628,6 +628,12 @@
     <string name="upd_whats_new">What\'s new</string>
     <string name="upd_size">%1$s download</string>
     <string name="upd_failed_title">Update to %1$s</string>
+    <string name="upd_reopen">Reopen after an update</string>
+    <string name="upd_reopen_on">PFM opens again by itself once it\'s updated</string>
+    <string name="upd_reopen_off">Allow \"Display over other apps\" for PFM. Without it, you get a notification to tap.</string>
+    <string name="upd_done">PFM was updated</string>
+    <string name="upd_done_open">Tap to open the new version</string>
+    <string name="notif_channel_updates">Updates</string>
     <string name="ob_tips">Tips</string>
     <string name="ob_tips_sub">Short animations of gestures, selection, Trash, archives and network storage</string>
     <string name="ob_ready_title">Ready</string>

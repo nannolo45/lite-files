@@ -614,7 +614,7 @@
     <string name="upd_now">Aggiorna</string>
     <string name="upd_later">Più tardi</string>
     <string name="upd_downloading">Download in corso… %1$s</string>
-    <string name="upd_installing">Installazione… PFM si chiude e la prossima volta si apre la nuova versione.</string>
+    <string name="upd_installing">Installazione… PFM si chiude per un momento.</string>
     <string name="upd_needs_perm">Android chiede di consentire a PFM di installare app. Attiva \"Consenti da questa fonte\", poi torna qui.</string>
     <string name="upd_allow">Consenti</string>
     <string name="upd_err_offline">Impossibile raggiungere GitHub. Controlla la connessione.</string>
@@ -627,6 +627,12 @@
     <string name="upd_whats_new">Novità</string>
     <string name="upd_size">%1$s da scaricare</string>
     <string name="upd_failed_title">Aggiornamento a %1$s</string>
+    <string name="upd_reopen">Riapri dopo un aggiornamento</string>
+    <string name="upd_reopen_on">PFM si riapre da solo dopo l\'aggiornamento</string>
+    <string name="upd_reopen_off">Consenti a PFM \"Mostra sopra altre app\". Altrimenti ricevi una notifica da toccare.</string>
+    <string name="upd_done">PFM è stato aggiornato</string>
+    <string name="upd_done_open">Tocca per aprire la nuova versione</string>
+    <string name="notif_channel_updates">Aggiornamenti</string>
     <string name="ob_tips">Suggerimenti</string>
     <string name="ob_tips_sub">Brevi animazioni su gesti, selezione, Cestino, archivi e archivi di rete</string>
     <string name="ob_ready_title">Pronto</string>

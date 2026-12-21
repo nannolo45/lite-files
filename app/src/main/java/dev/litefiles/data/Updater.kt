@@ -195,6 +195,7 @@ object Updater {
             }
             _state.value = State.Installing(release)
             runCatching { install(app, file) }.onFailure { e ->
+                Reopen.forget(app)
                 _state.value = State.Failed(Reason.INSTALL, release, e.message)
             }
         }
@@ -251,14 +252,17 @@ object Updater {
             val intent = Intent(ctx, UpdateReceiver::class.java).setAction(ACTION_STATUS)
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
             val pending = PendingIntent.getBroadcast(ctx, id, intent, flags)
-            // When this succeeds Android stops PFM and starts the new version's process on next launch.
+            // When this succeeds Android stops PFM; the new version's UpdatedReceiver brings it back.
+            Reopen.prepare(ctx)
             session.commit(pending.intentSender)
         }
     }
 
     internal fun onStatus(ctx: Context, intent: Intent) {
         val release = (_state.value as? State.Installing)?.release
-        when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
+        val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+        if (status != PackageInstaller.STATUS_PENDING_USER_ACTION && status != PackageInstaller.STATUS_SUCCESS) Reopen.forget(ctx)
+        when (status) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 // Android wants a tap on its own "Update" dialog.
                 @Suppress("DEPRECATION")
@@ -276,7 +280,7 @@ object Updater {
         }
     }
 
-    private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    internal fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 }
 
 /** Receives PackageInstaller's answer for an update session. */
