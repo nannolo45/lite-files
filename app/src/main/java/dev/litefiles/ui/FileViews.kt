@@ -169,7 +169,7 @@ fun rememberThumbnail(item: FileItem, px: Int, enabled: Boolean): Bitmap? {
     val source = if (net) LocalThumbSource.current else null
     val on = enabled && (!net || source != null)
     val thumb: Bitmap? by produceState(
-        initialValue = if (!on) null else if (net) source!!.cached(item, px) else Thumbnails.cached(item.file),
+        initialValue = if (!on) null else if (net) source!!.cached(item, px) else Thumbnails.cached(item.file, px),
         item.path, item.lastModified, on,
     ) {
         if (on && (kind == FileKind.IMAGE || kind == FileKind.VIDEO) && value == null) {
@@ -243,13 +243,13 @@ private fun TypeTile(tag: String, color: Color, box: Dp) {
     }
 }
 
-/** A folder's size and contents, worked out in the background (null while it is being counted, or when turned off). */
+/** A folder's size and contents, worked out in the background. The last known size shows while it is counted again (null the first time, or when turned off). */
 @Composable
 fun folderStat(item: FileItem): FolderStat? {
     if (!item.isDir || !LocalFolderInfo.current) return null
     val gen = FolderStats.generation.intValue
-    val stat by produceState(FolderStats.cached(item.file), item.path, item.lastModified, gen) {
-        if (value == null) value = FolderStats.get(item.file)
+    val stat by produceState(FolderStats.last(item.file), item.path, item.lastModified, gen) {
+        value = FolderStats.get(item.file)
     }
     return stat
 }
