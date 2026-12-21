@@ -97,6 +97,8 @@ Categories, Recent files, Trash and search results have the same SORT and VIEW o
 - The select-all button selects everything.
 - The bottom bar shows the main actions: **Copy to, Move to, Favorite, Share, Delete**. The rest (Go to location, Zip, Cut, Copy, Rename, Open with, Color, Info, and Save locally for network files) are in **⋮**.
 - While files are copied, moved, uploaded or downloaded, a bar under the title fills up and shows the file being copied, how much is done of how much, the speed and the time left. **Cancel** stops it; a file that was only half copied is removed. You can leave PFM or turn the screen off meanwhile: the work goes on, with its progress and **Cancel** in a notification, and another notification tells you when it is done.
+- **When a name is already taken** in the folder you copy, move or extract into, PFM asks once before changing anything: **Keep both** (the new one gets a number), **Replace**, or **Skip**. With Replace and Skip, folders of the same name are merged. Copies to or from a network folder always keep both.
+- **Moving to another place**, such as an SD card or a network folder, deletes the original only after PFM has checked that the copy is complete. If it isn't, PFM says so and keeps the original.
 - **Settings > Selection actions**: tap **Bottom bar** or **⋮ menu** under each action to choose where it goes, drag ≡ to change the order, and turn **Swipe to select** on or off with its own sensitivity.
 
 ## Renaming many files
@@ -115,6 +117,7 @@ Select two or more files (or folders) and choose **⋮ > Rename**. Type once, an
 - After you delete files to the trash, move them or rename them, a bar at the bottom offers **Undo** for a few seconds.
 - **Undo history** keeps the last 20 of these changes, also after you close PFM. Open it from the side menu, or from **⋮** in a folder, and tap **Undo** next to any of them.
 - If something else has taken a moved or deleted file's place meanwhile, the file comes back with a number added to its name. Files that were moved, renamed or deleted again since can't be put back: undo the later change first.
+- A file that a move replaced is gone for good: Undo brings back the moved file, not the one it replaced.
 - Copies, extracted files, permanent deletions, Clean up (it has its own Undo) and changes on network folders are not in the history.
 
 ## Favorites and folder colors
@@ -125,6 +128,7 @@ Select two or more files (or folders) and choose **⋮ > Rename**. Type once, an
 ## Archives
 
 - Tap an archive to **extract** it: into a new folder (the highlighted choice), straight into the current folder, or hand it to another app. PFM opens zip, **RAR** (RAR 4 and RAR 5), **7z**, **tar** and its compressed forms (`.tar.gz`/`.tgz`, `.tar.bz2`, `.tar.xz`, `.tar.lzma`), single compressed files (`.gz`, `.bz2`, `.xz`, `.lzma`, `.Z`), and also ISO, CAB, ARJ, LZH, CPIO, DEB, RPM and WIM.
+- Extracting into the current folder never overwrites anything without asking (see [Selecting files](#selecting-files)). If the archive is damaged or you cancel, the folder stays as it was.
 - **Passwords**: for an encrypted zip, RAR or 7z, PFM asks for the password, and asks again if it was wrong. Archives that also hide their file names (RAR `-hp`, 7z with encrypted headers) work too.
 - Select files and choose **Zip** to compress them.
 - Zip files opened from other apps (for example a download) can be extracted too.

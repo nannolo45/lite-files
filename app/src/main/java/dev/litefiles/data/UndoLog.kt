@@ -81,7 +81,7 @@ class UndoLog(private val store: File) {
         val target = FileOps.uniqueTarget(dir, old.name)
         if (now.renameTo(target)) return target
         // Another storage volume: copy it over, then give it its old name if the move had changed it.
-        val made = FileOps.transfer(listOf(now), dir, move = true, onProgress).firstOrNull()
+        val made = Transfer.run(listOf(now), dir, move = true, OnClash.KEEP_BOTH, onProgress).created.firstOrNull()
             ?: throw OpException(dev.litefiles.R.string.err_restore, old.name)
         if (made.name == target.name || target.exists()) return made
         return if (made.renameTo(target)) target else made

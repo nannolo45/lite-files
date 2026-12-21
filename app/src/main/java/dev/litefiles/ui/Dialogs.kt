@@ -4,7 +4,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.material.icons.outlined.Unarchive
 import androidx.compose.material.icons.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.LibraryAdd
 import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.SkipNext
+import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.foundation.layout.Arrangement
@@ -63,6 +66,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.litefiles.R
 import dev.litefiles.data.FileOps
+import dev.litefiles.data.OnClash
 import dev.litefiles.data.SortBy
 import dev.litefiles.data.SortRule
 import kotlinx.coroutines.Dispatchers
@@ -396,6 +400,24 @@ fun ArchiveDialog(
                     stringResource(R.string.open_other_app), stringResource(R.string.open_other_sub), style = 2,
                 ) { onOpenWith() }
             }
+        }
+    }
+}
+
+/** Names in the destination are taken: replace, skip or keep both, for the whole operation. Answers null when closed. */
+@Composable
+fun ClashDialog(names: List<String>, place: String, onAnswer: (OnClash?) -> Unit) {
+    SwissDialog(androidx.compose.ui.res.pluralStringResource(R.plurals.clash_title, names.size, names.size), { onAnswer(null) }, null) {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            Caption(stringResource(R.string.clash_in, place))
+            Gap(4.dp)
+            names.take(3).forEach { Text(it, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            if (names.size > 3) Caption(stringResource(R.string.clash_more, names.size - 3))
+            Gap(8.dp)
+            Rule()
+            ArchiveOption(Icons.Outlined.LibraryAdd, stringResource(R.string.clash_keep), stringResource(R.string.clash_keep_sub), style = 0) { onAnswer(OnClash.KEEP_BOTH) }
+            ArchiveOption(Icons.Outlined.SwapHoriz, stringResource(R.string.clash_replace), stringResource(R.string.clash_replace_sub), style = 1) { onAnswer(OnClash.REPLACE) }
+            ArchiveOption(Icons.Outlined.SkipNext, stringResource(R.string.clash_skip), stringResource(R.string.clash_skip_sub), style = 1) { onAnswer(OnClash.SKIP) }
         }
     }
 }

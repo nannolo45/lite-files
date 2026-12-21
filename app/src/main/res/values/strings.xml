@@ -690,4 +690,18 @@
     <string name="bulk_duplicate">Two files would get this name. Add a number.</string>
     <string name="bulk_taken">A file with this name already exists here</string>
     <string name="bulk_problems">Fix the names marked in red first (%1$s).</string>
+    <string name="err_copy_check">The copy of %1$s isn\'t complete, so the original was kept</string>
+    <string name="msg_skipped">skipped: %1$s</string>
+    <string name="clash_in">Already in %1$s</string>
+    <string name="clash_more">and %1$d more</string>
+    <string name="clash_keep">Keep both</string>
+    <string name="clash_keep_sub">The new ones get a number, like photo (1).jpg</string>
+    <string name="clash_replace">Replace</string>
+    <string name="clash_replace_sub">The new files take the place of the old ones. Folders are merged.</string>
+    <string name="clash_skip">Skip</string>
+    <string name="clash_skip_sub">The old files stay. Folders are merged, adding only what\'s missing.</string>
+    <plurals name="clash_title">
+        <item quantity="one">%d name is already taken</item>
+        <item quantity="other">%d names are already taken</item>
+    </plurals>
 </resources>

@@ -97,6 +97,8 @@ Categorie, File recenti, Cestino e risultati della ricerca hanno le stesse opzio
 - Il pulsante seleziona tutto seleziona ogni elemento.
 - La barra in basso mostra le azioni principali: **Copia in, Sposta in, Preferiti, Condividi, Elimina**. Le altre (Vai alla posizione, Comprimi, Taglia, Copia, Rinomina, Apri con, Colore, Info, e Salva in locale per i file di rete) sono in **⋮**.
 - Mentre i file vengono copiati, spostati, caricati o scaricati, una barra sotto il titolo si riempie e mostra il file in corso, quanto è fatto sul totale, la velocità e il tempo rimanente. **Annulla** la ferma; un file copiato solo a metà viene rimosso. Nel frattempo puoi uscire da PFM o spegnere lo schermo: il lavoro continua, con l'avanzamento e **Annulla** in una notifica, e un'altra notifica ti avvisa quando ha finito.
+- **Se un nome è già in uso** nella cartella in cui copi, sposti o estrai, PFM lo chiede una volta sola prima di cambiare qualsiasi cosa: **Tieni entrambi** (il nuovo prende un numero), **Sostituisci** o **Salta**. Con Sostituisci e Salta le cartelle con lo stesso nome vengono unite. Le copie da o verso una cartella di rete tengono sempre entrambi.
+- **Spostando altrove**, per esempio su una scheda SD o in una cartella di rete, l'originale viene eliminato solo dopo che PFM ha controllato che la copia è completa. Se non lo è, PFM lo dice e tiene l'originale.
 - **Impostazioni > Azioni sulla selezione**: tocca **Barra in basso** o **Menu ⋮** sotto ogni azione per scegliere dove va, trascina ≡ per cambiare l'ordine e attiva o disattiva **Scorri per selezionare** con la sua sensibilità.
 
 ## Rinominare tanti file
@@ -115,6 +117,7 @@ Seleziona due o più file (o cartelle) e scegli **⋮ > Rinomina**. Scrivi una v
 - Dopo aver spostato file nel cestino, averli spostati o rinominati, una barra in basso offre **Annulla** per qualche secondo.
 - La **Cronologia modifiche** conserva le ultime 20 di queste operazioni, anche dopo aver chiuso PFM. Aprila dal menu laterale o da **⋮** in una cartella e tocca **Annulla** accanto a quella che vuoi.
 - Se nel frattempo qualcos'altro ha preso il posto di un file spostato o eliminato, il file torna con un numero aggiunto al nome. I file che poi sono stati spostati, rinominati o eliminati di nuovo non si possono rimettere a posto: annulla prima la modifica più recente.
+- Un file sostituito durante uno spostamento è perso: Annulla riporta indietro il file spostato, non quello che ha sostituito.
 - Copie, file estratti, eliminazioni definitive, Pulizia (che ha il suo Annulla) e modifiche nelle cartelle di rete non sono nella cronologia.
 
 ## Preferiti e colori delle cartelle
@@ -125,6 +128,7 @@ Seleziona due o più file (o cartelle) e scegli **⋮ > Rinomina**. Scrivi una v
 ## Archivi
 
 - Tocca un archivio per **estrarlo**: in una nuova cartella (la scelta evidenziata), direttamente nella cartella attuale, oppure lascialo a un'altra app. PFM apre zip, **RAR** (RAR 4 e RAR 5), **7z**, **tar** e le sue forme compresse (`.tar.gz`/`.tgz`, `.tar.bz2`, `.tar.xz`, `.tar.lzma`), singoli file compressi (`.gz`, `.bz2`, `.xz`, `.lzma`, `.Z`), e anche ISO, CAB, ARJ, LZH, CPIO, DEB, RPM e WIM.
+- Estrarre nella cartella attuale non sovrascrive mai nulla senza chiedere (vedi [Selezionare i file](#selezionare-i-file)). Se l'archivio è danneggiato o annulli, la cartella resta com'era.
 - **Password**: per uno zip, RAR o 7z cifrato, PFM chiede la password, e la richiede se era sbagliata. Funzionano anche gli archivi che nascondono i nomi dei file (RAR `-hp`, 7z con intestazioni cifrate).
 - Seleziona dei file e scegli **Comprimi** per creare uno zip.
 - Si possono estrarre anche gli zip aperti da altre app (per esempio da un download).
