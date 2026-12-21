@@ -561,6 +561,8 @@
     <string name="progress_of">%1$s of %2$s</string>
     <string name="progress_left">%1$s left</string>
     <string name="progress_estimating">estimating time…</string>
+    <string name="notif_channel_progress">File operations</string>
+    <string name="notif_channel_done">Finished file operations</string>
     <string name="ob_skip">Skip</string>
     <string name="ob_next">Next</string>
     <string name="ob_start">Start</string>

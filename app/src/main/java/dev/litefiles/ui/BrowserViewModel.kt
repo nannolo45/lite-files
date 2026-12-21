@@ -4,9 +4,11 @@ import android.app.Application
 import android.os.Environment
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import dev.litefiles.OpService
 import dev.litefiles.R
 import dev.litefiles.data.Category
 import dev.litefiles.data.Archives
+import dev.litefiles.data.ClashAsk
 import dev.litefiles.data.OnClash
 import dev.litefiles.data.OpException
 import dev.litefiles.data.CancelledException
@@ -23,7 +25,6 @@ import dev.litefiles.data.StorageRoot
 import dev.litefiles.data.Transfer
 import dev.litefiles.data.TransferResult
 import dev.litefiles.data.Trash
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -31,7 +32,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
@@ -117,6 +120,19 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                     s.folderSorts != last.folderSorts || s.foldersFirst != last.foldersFirst
                 ) refresh()
                 last = s
+            }
+        }
+        viewModelScope.launch {
+            // An operation started before this screen was opened (PFM was closed and came back): show it, and its result.
+            var adopted = false
+            Progress.state.map { it?.label }.distinctUntilChanged().collect { label ->
+                if (label != null) {
+                    if (_state.value.busy == null) { adopted = true; _state.update { it.copy(busy = label) } }
+                } else if (adopted) {
+                    adopted = false
+                    _state.update { it.copy(busy = null) }
+                    reloadAfterOp()
+                }
             }
         }
     }
@@ -607,22 +623,11 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun skippedNote(n: Int): String = if (n == 0) "" else " · " + str(R.string.msg_skipped, filesN(n))
 
-    /** A copy, move or extraction waits to hear what to do with [names], which are taken in [dest]. */
-    class ClashAsk(val names: List<String>, val dest: File, val answer: CompletableDeferred<OnClash?>)
+    val clashAsk: StateFlow<ClashAsk.Question?> = ClashAsk.state
 
-    private val _clashAsk = MutableStateFlow<ClashAsk?>(null)
-    val clashAsk: StateFlow<ClashAsk?> = _clashAsk
-
-    /** Ask once for the whole operation. Closing the question cancels the operation before it changes anything. */
-    private suspend fun askClash(taken: List<File>, dest: File): OnClash {
-        if (taken.isEmpty()) return OnClash.KEEP_BOTH
-        val ask = ClashAsk(taken.map { it.name }, dest, CompletableDeferred())
-        _clashAsk.value = ask
-        try {
-            return ask.answer.await() ?: throw CancelledException()
-        } finally {
-            _clashAsk.value = null
-        }
+    private suspend fun askClash(taken: List<File>, dest: File): OnClash = ClashAsk.ask(taken, dest) { n ->
+        val ctx = getApplication<Application>()
+        OpService.finished(ctx, str(R.string.app_name), ctx.resources.getQuantityString(R.plurals.clash_title, n, n))
     }
 
     /** The folder "Save locally" copies network items into (Download unless chosen in Settings). */
@@ -953,6 +958,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             _state.update { it.copy(busy = label) }
             Progress.begin(label)
+            OpService.follow(getApplication())
             Progress.plan(entries.sumOf { it.size }, entries.size)
             val r = withContext(Dispatchers.IO) {
                 runCatching {
@@ -963,7 +969,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
             }
             val cancelled = Progress.cancelled
             Progress.end()
-            _state.update { it.copy(busy = null) }
+            _state.update { it.copy(busy = Progress.state.value?.label) }
             r.onSuccess(onReady).onFailure { if (!cancelled && it !is CancelledException) say(explain(it)) }
         }
     }
@@ -1043,10 +1049,15 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     /** Cancel the running copy, move, upload or download (at the next chunk). */
     fun cancelOp() = Progress.cancel()
 
+    /** Runs a file operation. It goes on when the user leaves the app or closes this screen (see [OpService]). */
     private fun runOp(labelRes: Int?, block: suspend ((String) -> Unit) -> String?) {
         val label = labelRes?.let { str(it) }
-        viewModelScope.launch {
-            if (label != null) { _state.update { it.copy(busy = label) }; Progress.begin(label) }
+        OpService.scope.launch {
+            if (label != null) {
+                _state.update { it.copy(busy = label) }
+                Progress.begin(label)
+                OpService.follow(getApplication())
+            }
             val result = runCatching {
                 withContext(Dispatchers.IO) {
                     block { name -> if (label != null) Progress.file(name) }
@@ -1055,29 +1066,35 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
             // A server library may wrap the cancel in its own error: the flag says what really happened.
             val cancelled = label != null && Progress.cancelled
             if (label != null) Progress.end()
-            _state.update { it.copy(busy = null, selection = emptySet()) }
-            invalidateIndex()
-            synchronized(netLists) { netLists.clear() }
-            dev.litefiles.data.FolderStats.clear()
-            result.onSuccess { msg -> msg?.let { say(it) } }
-                .onFailure { e ->
-                    say(
-                        when {
-                            cancelled || e is CancelledException -> str(R.string.msg_cancelled)
-                            e is OpException -> explain(e)
-                            else -> e.message ?: str(R.string.msg_error)
-                        },
-                    )
+            _state.update { it.copy(busy = Progress.state.value?.label, selection = emptySet()) }
+            val stopped = cancelled || result.exceptionOrNull() is CancelledException
+            val msg = result.getOrElse { e ->
+                when {
+                    stopped -> str(R.string.msg_cancelled)
+                    e is OpException -> explain(e)
+                    else -> e.message ?: str(R.string.msg_error)
                 }
-            refresh()
-            when (val v = _state.value.virtual) {
-                Virtual.TrashBin -> loadTrash()
-                is Virtual.Cat -> openCategory(v.category)
-                Virtual.Recent -> openRecent()
-                null -> Unit
             }
-            if (_state.value.home) refreshRecents()
+            msg?.let { say(it) }
+            if (label != null && msg != null && !stopped) OpService.finished(getApplication(), label, msg)
+            // The screen this started from may be gone by now.
+            if (viewModelScope.isActive) reloadAfterOp() else dev.litefiles.data.FolderStats.clear()
         }
+    }
+
+    /** Files changed: forget what was cached about them and reload what's on screen. */
+    private fun reloadAfterOp() {
+        invalidateIndex()
+        synchronized(netLists) { netLists.clear() }
+        dev.litefiles.data.FolderStats.clear()
+        refresh()
+        when (val v = _state.value.virtual) {
+            Virtual.TrashBin -> loadTrash()
+            is Virtual.Cat -> openCategory(v.category)
+            Virtual.Recent -> openRecent()
+            null -> Unit
+        }
+        if (_state.value.home) refreshRecents()
     }
 
     fun say(msg: String) {
