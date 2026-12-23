@@ -39,9 +39,9 @@ import androidx.compose.material.icons.outlined.CheckBox
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
-/** Whether a file action makes sense for this item (Share needs a file, Color a folder, ...). */
+/** Whether a file action makes sense for this item (Open with needs a file, Color a folder, ...). */
 fun FileAction.fits(isDir: Boolean): Boolean = when (sel) {
-    SelAction.SHARE, SelAction.OPEN_WITH -> !isDir
+    SelAction.OPEN_WITH -> !isDir
     SelAction.FAVORITE, SelAction.COLOR -> isDir
     else -> true
 }

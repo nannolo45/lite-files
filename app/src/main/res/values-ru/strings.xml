@@ -183,7 +183,6 @@
     <string name="busy_compressing">Сжатие</string>
     <string name="no_app_open">Нет приложения, которое может открыть этот файл</string>
     <string name="cant_open_file">Не удаётся открыть файл</string>
-    <string name="folders_not_shared">Папки нельзя отправить</string>
     <string name="open_with">Открыть с помощью</string>
     <string name="share">Отправить</string>
     <string name="already_default">PFM уже открывает папки по умолчанию</string>
@@ -726,4 +725,7 @@
     <string name="arc_open">Открыть</string>
     <string name="err_archive_gone">Архива больше нет на месте</string>
     <string name="err_archive_changed">Архив изменился. Обновите список и попробуйте снова.</string>
+    <string name="share_ready">Готово к отправке</string>
+    <string name="share_ready_sub">Откройте PFM, чтобы выбрать приложение</string>
+    <string name="err_share_space">На телефоне недостаточно свободного места, чтобы сжать папку для отправки</string>
 </resources>

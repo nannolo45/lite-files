@@ -97,6 +97,7 @@ Categories, Recent files, Trash and search results have the same SORT and VIEW o
   Other up/down drags scroll the list as usual. Each sweep adds to what is already selected, so you can leave gaps.
 - The select-all button selects everything.
 - The bottom bar shows the main actions: **Copy to, Move to, Favorite, Share, Delete**. The rest (Go to location, Zip, Cut, Copy, Rename, Open with, Color, Info, and Save locally for network files) are in **⋮**.
+- **Share** works on folders too. Apps can only receive files, so PFM first packs each folder into a zip with the same name and shares that; files selected with it go as they are. If you leave PFM while it packs a big folder, a notification tells you when it is ready. The temporary zip is deleted after a day.
 - While files are copied, moved, uploaded or downloaded, a bar under the title fills up and shows the file being copied, how much is done of how much, the speed and the time left. **Cancel** stops it; a file that was only half copied is removed. You can leave PFM or turn the screen off meanwhile: the work goes on, with its progress and **Cancel** in a notification, and another notification tells you when it is done.
 - **When a name is already taken** in the folder you copy, move or extract into, PFM asks once before changing anything: **Keep both** (the new one gets a number), **Replace**, or **Skip**. With Replace and Skip, folders of the same name are merged. Copies to or from a network folder always keep both.
 - **Moving to another place**, such as an SD card or a network folder, deletes the original only after PFM has checked that the copy is complete. If it isn't, PFM says so and keeps the original.
@@ -132,7 +133,7 @@ Select two or more files (or folders) and choose **⋮ > Rename**. Type once, an
 - Extracting into the current folder never overwrites anything without asking (see [Selecting files](#selecting-files)). If the archive is damaged or you cancel, the folder stays as it was.
 - **Look inside** opens the archive like a folder, in the same screen: path, Sort and View, search and going up and back down all work. Going up from its top takes you back to the folder it is in.
   - Tap a file to open it. PFM unpacks only that file, to a temporary copy, so changes made in another app are not saved into the archive. An archive inside the archive opens the same way.
-  - Select files or folders, then **Extract to** puts them in a folder you pick. **Copy** and then **Paste** in any folder works too, network folders included. **Share** and **Open with** work on files.
+  - Select files or folders, then **Extract to** puts them in a folder you pick. **Copy** and then **Paste** in any folder works too, network folders included. **Share** works too (a folder is sent as a zip), and **Open with** works on files.
   - **Extract all**, at the bottom, unpacks everything into a new folder in the place you pick.
   - Extracting from inside an archive never replaces a file: if the name is taken, the new one gets a number.
   - The archive itself is never changed: there is no renaming, deleting or adding in it, and no thumbnails.
