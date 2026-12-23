@@ -624,6 +624,37 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
             },
             bottomBar = {
                 val barMode = when { selecting && isTrash -> 2; selecting -> 1; else -> 0 }
+                Column {
+                // These strips stay while selecting: without them a list scrolled to its end would move.
+                val clip = state.clipboard
+                val ms = motionMs()
+                AnimatedVisibility(browsing && archive == null && clip != null, enter = if (motion) expandVertically(tween(ms)) + fadeIn(tween(ms)) else EnterTransition.None, exit = if (motion) shrinkVertically(tween(ms)) + fadeOut(tween(ms)) else ExitTransition.None) {
+                    if (clip != null) {
+                    Row(
+                        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.onBackground).padding(start = Space.edge),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            stringResource(if (clip.cut) R.string.clip_move_here else R.string.clip_copy_here, itemsText(clip.count)),
+                            Modifier.weight(1f), color = MaterialTheme.colorScheme.background,
+                            style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                        TextAction(stringResource(R.string.cancel), color = MaterialTheme.colorScheme.background, modifier = Modifier.padding(horizontal = 12.dp), onClick = vm::clearClipboard)
+                        BlockButton(stringResource(R.string.paste), accent = true, enabled = state.busy == null, onClick = vm::paste)
+                    }
+                }
+                    }
+                // Looking inside an archive: its name and a way to take everything out.
+                if (archive != null && !state.searchActive && !vm.pickMode) Row(
+                    Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.onBackground).padding(start = Space.edge),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        archive.name, Modifier.weight(1f).padding(end = 12.dp), color = MaterialTheme.colorScheme.background,
+                        style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                    BlockButton(stringResource(R.string.arc_extract_all), accent = true, enabled = state.busy == null) { dialog = DialogState.ExtractWhole }
+                }
                 AnimatedContent(barMode, transitionSpec = { fadeSwap(motionLevel) }, label = "bar") { mode ->
                 when {
                     mode == 2 -> BlackBar {
@@ -642,35 +673,6 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                         }
                     }
                     else -> Column {
-                        val clip = state.clipboard
-                        val ms = motionMs()
-                        AnimatedVisibility(browsing && archive == null && clip != null, enter = if (motion) expandVertically(tween(ms)) + fadeIn(tween(ms)) else EnterTransition.None, exit = if (motion) shrinkVertically(tween(ms)) + fadeOut(tween(ms)) else ExitTransition.None) {
-                            if (clip != null) {
-                            Row(
-                                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.onBackground).padding(start = Space.edge),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    stringResource(if (clip.cut) R.string.clip_move_here else R.string.clip_copy_here, itemsText(clip.count)),
-                                    Modifier.weight(1f), color = MaterialTheme.colorScheme.background,
-                                    style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                )
-                                TextAction(stringResource(R.string.cancel), color = MaterialTheme.colorScheme.background, modifier = Modifier.padding(horizontal = 12.dp), onClick = vm::clearClipboard)
-                                BlockButton(stringResource(R.string.paste), accent = true, enabled = state.busy == null, onClick = vm::paste)
-                            }
-                        }
-                            }
-                        // Looking inside an archive: its name and a way to take everything out.
-                        if (archive != null && !state.searchActive && !vm.pickMode) Row(
-                            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.onBackground).padding(start = Space.edge),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                archive.name, Modifier.weight(1f).padding(end = 12.dp), color = MaterialTheme.colorScheme.background,
-                                style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            )
-                            BlockButton(stringResource(R.string.arc_extract_all), accent = true, enabled = state.busy == null) { dialog = DialogState.ExtractWhole }
-                        }
                         // Folder picking: the open folder's name and "use this folder".
                         if (vm.pickFolderMode) {
                             // Network folders too: the asking app reads them in place through PlacesProvider.
@@ -714,6 +716,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                         }
                     }
                     }
+                }
                 }
             },
             snackbarHost = { SnackbarHost(snackbar) { Snackbar(it, shape = RectangleShape, actionColor = MaterialTheme.colorScheme.primary) } },
