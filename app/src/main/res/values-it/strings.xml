@@ -183,7 +183,6 @@
     <string name="busy_compressing">Compressione</string>
     <string name="no_app_open">Nessuna app può aprire questo file</string>
     <string name="cant_open_file">Impossibile aprire il file</string>
-    <string name="folders_not_shared">Le cartelle non possono essere condivise</string>
     <string name="open_with">Apri con</string>
     <string name="share">Condividi</string>
     <string name="already_default">PFM è già l\'app predefinita per le cartelle</string>
@@ -716,4 +715,7 @@
     <string name="arc_open">Apri</string>
     <string name="err_archive_gone">L\'archivio non c\'è più</string>
     <string name="err_archive_changed">L\'archivio è cambiato. Aggiorna e riprova.</string>
+    <string name="share_ready">Pronto da condividere</string>
+    <string name="share_ready_sub">Apri PFM per scegliere l\'app</string>
+    <string name="err_share_space">Sul telefono non c\'è abbastanza spazio libero per comprimere e condividere la cartella</string>
 </resources>

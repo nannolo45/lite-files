@@ -23,6 +23,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.lifecycle.Lifecycle
 import dev.litefiles.data.FileOps
 import dev.litefiles.ui.App
 import dev.litefiles.ui.BrowserViewModel
@@ -67,6 +68,11 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         OpService.setAppVisible(this, true)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        shareLater?.let { shareLater = null; share(it) }
     }
 
     override fun onStop() {
@@ -184,10 +190,19 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Files that got ready to share while PFM was not on screen. */
+    private var shareLater: List<File>? = null
+
     fun share(files: List<File>) {
+        // Zipping a big folder takes a while, and Android opens nothing for an app that isn't on screen: wait for it.
+        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            shareLater = files
+            OpService.finished(this, getString(R.string.share_ready), getString(R.string.share_ready_sub))
+            return
+        }
         val only = files.filter { it.isFile }
         if (only.isEmpty()) {
-            Toast.makeText(this, R.string.folders_not_shared, Toast.LENGTH_SHORT).show(); return
+            Toast.makeText(this, R.string.target_missing, Toast.LENGTH_SHORT).show(); return
         }
         val uris = ArrayList(only.map(::uriFor))
         val intent = if (uris.size == 1) {

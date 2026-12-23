@@ -139,7 +139,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     private var searchJob: Job? = null
 
     init {
-        viewModelScope.launch(Dispatchers.IO) { runCatching { ArchiveFolders.clean(archiveCache()) } }
+        viewModelScope.launch(Dispatchers.IO) { runCatching { ArchiveFolders.clean(archiveCache()); ArchiveFolders.clean(shareCache()) } }
         viewModelScope.launch {
             // Re-sort / re-filter when list-affecting settings change.
             var last = settings.value
@@ -1004,20 +1004,91 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         val clip = archiveItems(files) ?: return
         val only = clip.entries.filter { !it.isDir }
         if (only.isEmpty()) return
-        background(R.string.net_busy_opening, { fetchFromArchive(files, onReady) }, { clip.mount.cached(only) }, onReady)
+        background(R.string.net_busy_opening, { fetchFromArchive(files, onReady) }, { clip.mount.cached(only) }, onReady = onReady)
     }
 
-    /** Run [work] with the progress bar, then [onReady]. Unlike runOp it changes no files the lists show. */
-    private fun <T> background(labelRes: Int, again: () -> Unit, work: () -> T, onReady: (T) -> Unit) {
-        if (_state.value.busy != null) return
+    // ---- sharing ----
+
+    private fun shareCache() = File(getApplication<Application>().cacheDir, "shared")
+
+    /**
+     * Turn [files] (on the phone, on a server or in an opened archive) into plain local files, then hand them over.
+     * Android's share menu only takes files, so every folder becomes a zip in the cache; files go as they are.
+     */
+    fun prepareShare(files: List<File>, onReady: (List<File>) -> Unit) {
+        val clip = archiveItems(files)
+        val conn = if (clip == null && files.any { NetPath.isNet(it) }) netConn() ?: return else null
+        val entries = if (conn != null) files.mapNotNull { netEntries[it.path] } else emptyList()
+        when {
+            clip != null -> if (clip.entries.none { it.isDir }) return fetchFromArchive(files, onReady)
+            conn != null -> if (entries.none { it.isDir }) return fetchNet(files, onReady)
+            files.none { it.isDirectory } -> return onReady(files)
+        }
+        val ctx = getApplication<Application>()
+        // Sharing can start while something else is being copied, but not twice at once.
+        background(R.string.busy_compressing, { prepareShare(files, onReady) }, alongside = true, work = {
+            ArchiveFolders.clean(shareCache())
+            // Its own folder: the app that got an earlier share may still be reading it.
+            val out = File(shareCache(), java.util.UUID.randomUUID().toString())
+            if (!out.mkdirs()) throw OpException(R.string.err_create_folder)
+            val src = File(out, "src")
+            // Room for [copies] of the data. Compressing may need less, but most big folders are photos and videos.
+            fun needs(bytes: Long, copies: Int) { if (bytes * copies > out.usableSpace) throw OpException(R.string.err_share_space) }
+            fun zipped(dir: File, onFile: (String) -> Unit) = FileOps.zip(listOf(dir), out, "${dir.name}.zip", onFile)
+            // Fetched folders were counted while they came in: when they're zipped only the bytes move the bar on.
+            val quiet: (String) -> Unit = { Progress.check() }
+            try {
+                when {
+                    clip != null -> {
+                        val dirs = clip.entries.filter { it.isDir }
+                        val bytes = dirs.sumOf { clip.mount.size(it) }
+                        needs(bytes, 2)
+                        plan(bytes to 0)
+                        src.mkdirs()
+                        clip.entries.map { e ->
+                            if (e.isDir) zipped(clip.mount.extract(listOf(e), src).single(), quiet) else clip.mount.cached(listOf(e)).single()
+                        }
+                    }
+                    conn != null -> Remote.use(ctx, conn) { fs ->
+                        val (dirBytes, dirFiles) = Remote.measure(fs, entries.filter { it.isDir })
+                        needs(dirBytes, 2)
+                        plan(dirBytes * 2 to dirFiles)
+                        plan(Remote.measure(fs, entries.filter { !it.isDir }))
+                        src.mkdirs()
+                        entries.map { e ->
+                            if (e.isDir) zipped(Remote.download(fs, e, src) { n -> Progress.file(n) }, quiet)
+                            else Remote.cached(ctx, fs, conn.id, e) { n -> Progress.file(n) }
+                        }
+                    }
+                    else -> {
+                        val sizes = files.filter { it.isDirectory }.map { FileOps.measure(it) }
+                        val bytes = sizes.sumOf { it.first }
+                        needs(bytes, 1)
+                        plan(bytes to sizes.sumOf { it.second })
+                        files.map { f -> if (f.isDirectory) zipped(f) { n -> Progress.file(n) } else f }
+                    }
+                }.also { src.deleteRecursively() }
+            } catch (e: Throwable) {
+                out.deleteRecursively()
+                throw e
+            }
+        }, onReady = onReady)
+    }
+
+    /**
+     * Run [work] with the progress bar, then [onReady]. Unlike runOp it changes no files the lists show.
+     * Does nothing while the app is busy, unless it may run [alongside] other work.
+     */
+    private fun <T> background(labelRes: Int, again: () -> Unit, work: () -> T, alongside: Boolean = false, onReady: (T) -> Unit) {
         val label = str(labelRes)
+        _state.value.busy?.let { if (!alongside || it == label) return }
         _state.update { it.copy(busy = label) }
         viewModelScope.launch {
             Progress.begin(label)
             OpService.follow(getApplication())
-            val r = withContext(Dispatchers.IO) { runCatching(work) }
-            val cancelled = Progress.cancelled
-            Progress.end()
+            var cancelled = false
+            // The screen may be closed meanwhile, which ends this coroutine: the bar and notification must go either way.
+            val r = try { withContext(Dispatchers.IO) { runCatching(work) } } finally { cancelled = Progress.cancelled; Progress.end() }
             _state.update { it.copy(busy = Progress.state.value?.label) }
             r.onSuccess(onReady).onFailure { e ->
                 when {

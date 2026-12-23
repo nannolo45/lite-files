@@ -484,7 +484,7 @@ object FileOps {
     private fun storedEntry(f: File, rel: String): ZipEntry {
         val crc = CRC32()
         val buf = ByteArray(64 * 1024)
-        f.inputStream().use { ins -> while (true) { val n = ins.read(buf); if (n < 0) break; crc.update(buf, 0, n) } }
+        f.inputStream().use { ins -> while (true) { val n = ins.read(buf); if (n < 0) break; Progress.check(); crc.update(buf, 0, n) } }
         return ZipEntry(rel).apply {
             method = ZipEntry.STORED; size = f.length(); compressedSize = f.length(); this.crc = crc.value
         }
@@ -493,25 +493,30 @@ object FileOps {
     /** Zip [sources] into a new archive inside [destDir], at maximum Deflate level. */
     fun zip(sources: List<File>, destDir: File, name: String, onProgress: (String) -> Unit): File {
         val target = uniqueTarget(destDir, if (name.endsWith(".zip", true)) name else "$name.zip")
-        ZipOutputStream(BufferedOutputStream(FileOutputStream(target))).use { zout ->
-            zout.setLevel(Deflater.BEST_COMPRESSION)
-            for (src in sources) {
-                val base = src.parentFile ?: continue
-                src.walkTopDown().forEach { f ->
-                    if (f == target) return@forEach
-                    val rel = f.relativeTo(base).invariantSeparatorsPath
-                    if (f.isDirectory) {
-                        zout.putNextEntry(ZipEntry("$rel/").apply { time = f.lastModified() }); zout.closeEntry()
-                    } else {
-                        onProgress(f.name)
-                        val ext = f.extension.lowercase(Locale.ROOT)
-                        val entry = if (ext in precompressed) storedEntry(f, rel) else ZipEntry(rel)
-                        zout.putNextEntry(entry.apply { time = f.lastModified() })
-                        f.inputStream().buffered().use { it.copyTo(zout) }
-                        zout.closeEntry()
+        try {
+            ZipOutputStream(BufferedOutputStream(FileOutputStream(target))).use { zout ->
+                zout.setLevel(Deflater.BEST_COMPRESSION)
+                for (src in sources) {
+                    val base = src.parentFile ?: continue
+                    src.walkTopDown().forEach { f ->
+                        if (f == target) return@forEach
+                        val rel = f.relativeTo(base).invariantSeparatorsPath
+                        if (f.isDirectory) {
+                            zout.putNextEntry(ZipEntry("$rel/").apply { time = f.lastModified() }); zout.closeEntry()
+                        } else {
+                            onProgress(f.name)
+                            val ext = f.extension.lowercase(Locale.ROOT)
+                            val entry = if (ext in precompressed) storedEntry(f, rel) else ZipEntry(rel)
+                            zout.putNextEntry(entry.apply { time = f.lastModified() })
+                            f.inputStream().use { Progress.pump(it, zout) }
+                            zout.closeEntry()
+                        }
                     }
                 }
             }
+        } catch (e: Throwable) {
+            target.delete() // cancelled or failed: half a zip is no use
+            throw e
         }
         return target
     }

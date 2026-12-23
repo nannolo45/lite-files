@@ -184,7 +184,6 @@
     <string name="busy_compressing">Compressing</string>
     <string name="no_app_open">No app can open this file</string>
     <string name="cant_open_file">Can\'t open file</string>
-    <string name="folders_not_shared">Folders can\'t be shared</string>
     <string name="open_with">Open with</string>
     <string name="share">Share</string>
     <string name="already_default">PFM is already the default for folders</string>
@@ -717,4 +716,7 @@
     <string name="arc_open">Open</string>
     <string name="err_archive_gone">The archive isn\'t there any more</string>
     <string name="err_archive_changed">The archive has changed. Refresh and try again.</string>
+    <string name="share_ready">Ready to share</string>
+    <string name="share_ready_sub">Open PFM to choose the app</string>
+    <string name="err_share_space">There isn\'t enough free space on the phone to zip this folder for sharing</string>
 </resources>

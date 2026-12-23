@@ -387,23 +387,20 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
     // In an archive most actions don't apply: the few that do all fit in the bar, in the user's order.
     val (selBar, selMenu) = if (selArchive != null) settings.selActions.filter { it in archiveActions && (it != SelAction.LOCATE || state.searchResults != null) } to emptyList() else settings.selActions.barAndMenu()
     fun available(a: SelAction): Boolean = selFiles.isNotEmpty() && if (selArchive != null) when (a) {
-        SelAction.SHARE -> selFiles.none { selArchive.isDir(it) }
         SelAction.OPEN_WITH -> single != null && !selArchive.isDir(single)
         SelAction.LOCATE -> single != null && state.searchResults != null
         else -> a in archiveActions
     } else if (selNet) when (a) {
         // Network items: what works without a local copy, plus share/open with (downloaded first).
-        SelAction.SHARE -> state.items.plus(state.searchResults.orEmpty()).filter { it.path in state.selection }.none { it.isDir }
         SelAction.RENAME -> single != null
         SelAction.OPEN_WITH -> single != null && state.items.plus(state.searchResults.orEmpty()).firstOrNull { it.path == single.path }?.isDir == false
         SelAction.LOCATE -> single != null && state.searchResults != null
         SelAction.FAVORITE -> allDirs
         SelAction.COLOR -> single != null && isDir(single)
-        SelAction.COPY_TO, SelAction.MOVE_TO, SelAction.DELETE, SelAction.CUT, SelAction.COPY, SelAction.ZIP, SelAction.SAVE_LOCAL -> true
+        SelAction.SHARE, SelAction.COPY_TO, SelAction.MOVE_TO, SelAction.DELETE, SelAction.CUT, SelAction.COPY, SelAction.ZIP, SelAction.SAVE_LOCAL -> true
         else -> false
     } else when (a) {
         SelAction.FAVORITE -> allDirs
-        SelAction.SHARE -> selFiles.none { it.isDirectory }
         SelAction.OPEN_WITH -> single?.isFile == true
         SelAction.COLOR -> single?.isDirectory == true
         // Useful where files come from many folders: search, categories, Recent.
@@ -416,7 +413,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
         if (files.any { ArchiveFolders.isInside(it) }) {
             when (a) {
                 SelAction.COPY_TO -> dialog = DialogState.Transfer(files, move = false)
-                SelAction.SHARE -> vm.fetchFromArchive(files) { activity.share(it) }
+                SelAction.SHARE -> vm.prepareShare(files) { activity.share(it) }
                 SelAction.COPY -> vm.copySelection(cut = false)
                 SelAction.OPEN_WITH -> vm.fetchFromArchive(files) { l -> l.firstOrNull()?.let { activity.openFile(it, chooser = true) } }
                 SelAction.LOCATE -> files.singleOrNull()?.let { vm.reveal(it) }
@@ -428,7 +425,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
             SelAction.COPY_TO -> dialog = DialogState.Transfer(files, move = false)
             SelAction.MOVE_TO -> dialog = DialogState.Transfer(files, move = true)
             SelAction.FAVORITE -> { vm.setFavorites(files, add = !files.all { it.absolutePath in settings.bookmarks }); vm.clearSelection() }
-            SelAction.SHARE -> if (files.any { NetPath.isNet(it) }) vm.fetchNet(files) { activity.share(it) } else activity.share(files)
+            SelAction.SHARE -> vm.prepareShare(files) { activity.share(it) }
             SelAction.DELETE -> if (settings.confirmDelete) dialog = DialogState.Delete(files) else vm.delete(files)
             SelAction.ZIP -> dialog = DialogState.Zip(files)
             SelAction.CUT -> vm.copySelection(cut = true)
