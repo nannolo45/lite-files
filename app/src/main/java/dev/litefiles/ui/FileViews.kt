@@ -332,7 +332,8 @@ fun FileRow(
                 )
             }
         }
-        if (!selected) Hairline(Modifier.padding(start = Space.edge))
+        // Hidden, not removed, when selected: the rows below must not move.
+        Hairline(Modifier.padding(start = Space.edge).alpha(if (selected) 0f else 1f))
     }
 }
 
