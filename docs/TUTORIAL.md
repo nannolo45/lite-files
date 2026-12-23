@@ -201,7 +201,7 @@ Swipes work on the title and on empty space (every list ends with some). Side sw
 | Swipe left | Share |
 | Swipe right | Nothing |
 
-Each can be **Select** or a file action: share, delete, favorite, copy to, move to, rename, open with, zip, color, info or go to location. Swipes can be turned off. They don't run while you are selecting, in Trash, or in grid view.
+Each can be **Select** or a file action: share, delete, favorite, copy to, move to, rename, open with, zip, color, info or go to location. To turn a gesture off, choose **Nothing**. Swipes don't run while you are selecting, in Trash, or in grid view.
 
 **Browse tab** is about the Browse button at the bottom, the same on every screen:
 

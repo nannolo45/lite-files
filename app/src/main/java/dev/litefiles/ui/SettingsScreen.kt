@@ -420,11 +420,8 @@ fun SettingsScreen(
                     Hairline()
                 }
                 FileGestureRow(Icons.Outlined.PanTool, stringResource(R.string.fa_long_press), s.fileLongPress) { a -> update { it.copy(fileLongPress = a) } }
-                Toggle(stringResource(R.string.fs_on), stringResource(R.string.fs_on_sub), s.fileSwipe) { v -> update { it.copy(fileSwipe = v) } }
-                if (s.fileSwipe) {
-                    FileGestureRow(Icons.Outlined.SwipeLeft, stringResource(R.string.fs_left), s.fileSwipeLeft) { a -> update { it.copy(fileSwipeLeft = a) } }
-                    FileGestureRow(Icons.Outlined.SwipeRight, stringResource(R.string.fs_right), s.fileSwipeRight) { a -> update { it.copy(fileSwipeRight = a) } }
-                }
+                FileGestureRow(Icons.Outlined.SwipeLeft, stringResource(R.string.fs_left), s.fileSwipeLeft) { a -> update { it.copy(fileSwipeLeft = a) } }
+                FileGestureRow(Icons.Outlined.SwipeRight, stringResource(R.string.fs_right), s.fileSwipeRight) { a -> update { it.copy(fileSwipeRight = a) } }
                 // What the selection shows, and where, lives with the selection settings.
                 IconListRow(Icons.Outlined.CheckBox, stringResource(R.string.fa_sel_link), stringResource(R.string.fa_sel_link_sub)) { open.value = 3 }
                 Hairline()
@@ -434,7 +431,7 @@ fun SettingsScreen(
                 update {
                     val d = Settings()
                     it.copy(
-                        gestures = DefaultGestures, homeGestures = DefaultHomeGestures, fileSwipe = d.fileSwipe,
+                        gestures = DefaultGestures, homeGestures = DefaultHomeGestures,
                         gestureSensitivity = d.gestureSensitivity, gestureBacks = d.gestureBacks, homeGestureSensitivity = d.homeGestureSensitivity, browseSensitivity = d.browseSensitivity,
                         fileSwipeLeft = d.fileSwipeLeft, fileSwipeRight = d.fileSwipeRight, fileSwipeSensitivity = d.fileSwipeSensitivity,
                         fileLongPress = d.fileLongPress,
@@ -782,7 +779,7 @@ private fun settingsIndex(): List<SettingHit> {
     add(9, R.string.sensitivity, tab = 2)
     listOf(R.string.g_browse_long, R.string.g_browse_tap, R.string.g_browse_left, R.string.g_browse_right).forEach { add(9, it, tab = 2) }
     add(9, R.string.sensitivity, tab = 3)
-    add(9, R.string.fa_long_press, tab = 3); add(9, R.string.fs_on, R.string.fs_on_sub, tab = 3)
+    add(9, R.string.fa_long_press, tab = 3)
     add(9, R.string.fs_left, tab = 3); add(9, R.string.fs_right, tab = 3); add(9, R.string.fa_sel_link, R.string.fa_sel_link_sub, tab = 3)
     add(9, R.string.gb_title, R.string.gb_sub)
     add(3, R.string.drag_select, R.string.drag_select_sub); add(3, R.string.drag_select_sens); add(3, R.string.sel_actions, R.string.sel_hint)

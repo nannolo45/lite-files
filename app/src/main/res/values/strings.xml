@@ -324,8 +324,6 @@
     <string name="target_path">Or type a path (folder or file)</string>
     <string name="target_path_hint">For example /storage/emulated/0/Download</string>
     <string name="fs_title">Swipe on a file</string>
-    <string name="fs_on">Swipe files for an action</string>
-    <string name="fs_on_sub">In lists, swipe a file left or right. Off while selecting.</string>
     <string name="fs_left">Swipe left</string>
     <string name="fs_right">Swipe right</string>
     <string name="extract_to_sub">Into a new folder next to the zip</string>

@@ -284,8 +284,7 @@ data class Settings(
     /** Swipe-to-select after a long-press (and sideways sweeps while selecting). */
     val dragSelect: Boolean = true,
     val dragSelectSensitivity: GestureSensitivity = GestureSensitivity.MEDIUM,
-    /** Swipe a file in a list to run an action. */
-    val fileSwipe: Boolean = true,
+    /** Swipe a file in a list to run an action (null = nothing). */
     val fileSwipeLeft: FileAction? = FileAction.SHARE,
     val fileSwipeRight: FileAction? = null,
     /** Long-press on a file: select (and drag to select more) by default. */
@@ -390,7 +389,6 @@ class SettingsStore private constructor(context: Context) {
             gestures = d.gestures + parseGestures(prefs.getString("gestures", null)),
             homeGestures = d.homeGestures + parseGestures(prefs.getString("homeGestures", null)).filterValues { it.onHome },
             dragSelect = prefs.getBoolean("dragSelect", d.dragSelect),
-            fileSwipe = prefs.getBoolean("fileSwipe", d.fileSwipe),
             homeGestureSensitivity = enumOr(prefs.getString("homeGestureSensitivity", null), d.homeGestureSensitivity),
             gestureBack = enumOr(prefs.getString("gestureBack", null), d.gestureBack),
             showTime = prefs.getBoolean("showTime", d.showTime),
@@ -403,8 +401,9 @@ class SettingsStore private constructor(context: Context) {
                 val k = l.substringBefore('\t', ""); val v = l.substringAfter('\t', "")
                 if (k.isEmpty() || v.isEmpty()) null else k to v
             }.toMap(),
-            fileSwipeLeft = prefs.getString("fileSwipeLeft", null).let { v -> if (v == null) d.fileSwipeLeft else FileAction.entries.firstOrNull { it.name == v } },
-            fileSwipeRight = prefs.getString("fileSwipeRight", null).let { v -> if (v == null) d.fileSwipeRight else FileAction.entries.firstOrNull { it.name == v } },
+            // "fileSwipe" was an on/off switch for both swipes; where it was off, they now do nothing.
+            fileSwipeLeft = prefs.getString("fileSwipeLeft", null).let { v -> if (!prefs.getBoolean("fileSwipe", true)) null else if (v == null) d.fileSwipeLeft else FileAction.entries.firstOrNull { it.name == v } },
+            fileSwipeRight = prefs.getString("fileSwipeRight", null).let { v -> if (!prefs.getBoolean("fileSwipe", true)) null else if (v == null) d.fileSwipeRight else FileAction.entries.firstOrNull { it.name == v } },
             fileLongPress = prefs.getString("fileLongPress", null).let { v -> if (v == null) d.fileLongPress else FileAction.entries.firstOrNull { it.name == v } },
             fileSwipeSensitivity = enumOr(prefs.getString("fileSwipeSensitivity", null), d.fileSwipeSensitivity),
             dragSelectSensitivity = enumOr(prefs.getString("dragSelectSensitivity", null), d.dragSelectSensitivity),
@@ -469,7 +468,7 @@ class SettingsStore private constructor(context: Context) {
             .putString("gestures", s.gestures.entries.joinToString(",") { "${it.key.name}:${it.value.name}" })
             .putString("homeGestures", s.homeGestures.entries.joinToString(",") { "${it.key.name}:${it.value.name}" })
             .putBoolean("dragSelect", s.dragSelect)
-            .putBoolean("fileSwipe", s.fileSwipe)
+            .remove("fileSwipe")
             .putString("homeGestureSensitivity", s.homeGestureSensitivity.name)
             .putString("gestureBack", s.gestureBack.name)
             .putBoolean("showTime", s.showTime)

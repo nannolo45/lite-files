@@ -201,7 +201,7 @@ Gli scorrimenti funzionano sul titolo e sugli spazi vuoti (ogni elenco ne ha un 
 | Scorri a sinistra | Condividi |
 | Scorri a destra | Nulla |
 
-Ognuno può essere **Seleziona** o un'azione sul file: condividi, elimina, preferiti, copia in, sposta in, rinomina, apri con, comprimi, colore, info o vai alla posizione. Gli scorrimenti si possono disattivare. Non funzionano durante la selezione, nel Cestino o nella vista a griglia.
+Ognuno può essere **Seleziona** o un'azione sul file: condividi, elimina, preferiti, copia in, sposta in, rinomina, apri con, comprimi, colore, info o vai alla posizione. Per disattivare un gesto, scegli **Niente**. Gli scorrimenti non funzionano durante la selezione, nel Cestino o nella vista a griglia.
 
 **Scheda Sfoglia** riguarda il pulsante Sfoglia in basso, uguale in ogni schermata:
 
