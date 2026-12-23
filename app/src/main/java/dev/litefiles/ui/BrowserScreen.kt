@@ -1029,7 +1029,7 @@ private fun FileList(
                 items(items, key = { it.path }) { item ->
                   Box(if (motion) Modifier.animateItem(fadeInSpec = tween(ms), placementSpec = tween(ms), fadeOutSpec = tween(ms / 2)) else Modifier) {
                     // Swipe a row for an action; off while selecting (sideways drags select then) and in Trash.
-                    val swipeOn = settings.fileSwipe && state.selection.isEmpty() && state.virtual != Virtual.TrashBin && !vm.pickMode
+                    val swipeOn = state.selection.isEmpty() && state.virtual != Virtual.TrashBin && !vm.pickMode
                     Box(Modifier.flash(item)) {
                     SwipeToAct(
                         left = settings.fileSwipeLeft?.takeIf { swipeOn && works(it, item) },
