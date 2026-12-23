@@ -68,6 +68,12 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.unit.Dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -518,8 +524,12 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
             topBar = {
                 Column(Modifier.background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
                     val headerMode = when { selecting -> 1; state.searchActive -> 2; else -> 0 }
+                    // The selection header takes the height of the one it replaces, so the list under it stays put.
+                    // Measured again after a rotation or a change of text size.
+                    val config = LocalConfiguration.current
+                    var headerPx by remember(config) { mutableIntStateOf(0) }
                     AnimatedContent(headerMode, transitionSpec = { fadeSwap(motionLevel) }, label = "header") { mode ->
-                    Column {
+                    Column(Modifier.onSizeChanged { if (mode != 1 && mode == headerMode) headerPx = it.height }) {
                     when {
                         mode == 1 -> SelectionHeader(
                             count = state.selection.size,
@@ -528,6 +538,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                             onClose = vm::clearSelection,
                             onSelectAll = vm::selectAll,
                             knownSize = vm::knownSize,
+                            height = with(LocalDensity.current) { headerPx.toDp() },
                         )
                         mode == 2 -> SearchHeader(state.query, state.dir.name.ifEmpty { "/" }, vm::setQuery) { vm.setSearchActive(false) }
                         else -> MainHeader(
@@ -560,7 +571,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                     }
                     }
                     }
-                    if (((browsing || inVirtual) && !state.searchActive || state.searchResults != null) && !selecting) SortViewRow(
+                    if (((browsing || inVirtual) && !state.searchActive || state.searchResults != null)) SortViewRow(
                         chain = sortChain,
                         folderOnly = sortPath in settings.folderSorts,
                         count = (state.searchResults ?: state.virtualItems ?: state.items).size,
@@ -578,7 +589,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                             }
                         }
                     }
-                    if (isTrash && !selecting) Row(
+                    if (isTrash) Row(
                         Modifier.fillMaxWidth().padding(start = Space.edge, end = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -592,11 +603,13 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                             Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
-                        if (!state.virtualItems.isNullOrEmpty()) TextAction(stringResource(R.string.trash_empty_action), color = MaterialTheme.colorScheme.primary) {
+                        // Not offered while selecting, but its room is kept so the list doesn't move.
+                        if (selecting) Spacer(Modifier.height(44.dp))
+                        else if (!state.virtualItems.isNullOrEmpty()) TextAction(stringResource(R.string.trash_empty_action), color = MaterialTheme.colorScheme.primary) {
                             dialog = DialogState.EmptyTrash
                         }
                     }
-                    if (!state.home || selecting || state.searchActive) Rule()
+                    Rule()
                     val busy = state.busy
                     val op = opProgress
                     if (busy != null && op != null) TransferBar(op, vm::cancelOp)
@@ -936,6 +949,7 @@ private fun FileList(
                   val startIdx = hit(down.position)
                   var active: Int? = null // anchor index once drag-select has started
                   var undecided = true
+                  var activeY = down.position.y // where the finger was when it started
                   while (true) {
                       val ev = awaitPointerEvent(PointerEventPass.Initial)
                       val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
@@ -965,12 +979,15 @@ private fun FileList(
                               undecided = false
                           }
                       }
-                      val a = active ?: continue
+                      val a = active
+                      if (a == null) { activeY = ch.position.y; continue }
                       ch.consume()
+                      // Scroll at the edges only once the finger moves towards them: just holding a file there must not.
                       val edge = 72.dp.toPx()
+                      val dy = ch.position.y - activeY
                       when {
-                          ch.position.y < edge -> scope.launch { scrollBy(-24f) }
-                          ch.position.y > size.height - edge -> scope.launch { scrollBy(24f) }
+                          ch.position.y < edge && dy < -viewConfiguration.touchSlop -> scope.launch { scrollBy(-24f) }
+                          ch.position.y > size.height - edge && dy > viewConfiguration.touchSlop -> scope.launch { scrollBy(24f) }
                       }
                       val i = hit(ch.position) ?: continue
                       val list = currentItems
@@ -1151,7 +1168,6 @@ private fun MainHeader(
         maxLines = 2, overflow = TextOverflow.Ellipsis,
     )
     if (pickMode) Caption(stringResource(if (pickFolder) R.string.choose_folder else R.string.choose_file), Modifier.padding(start = Space.edge, bottom = 4.dp), color = MaterialTheme.colorScheme.primary)
-    if (home) Rule()
 }
 
 @Composable
@@ -1167,7 +1183,9 @@ private fun SelectionHeader(
     onClose: () -> Unit,
     onSelectAll: () -> Unit,
     knownSize: (String) -> Long? = { null },
-) {
+    /** Total height to fill, with the count at the bottom; 0 = as tall as it needs. */
+    height: Dp = 0.dp,
+) = Column(if (height > 0.dp) Modifier.height(height) else Modifier) {
     var menu by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         SquareIcon(Icons.Filled.Close, stringResource(R.string.close), onClick = onClose)
@@ -1193,7 +1211,9 @@ private fun SelectionHeader(
             bytes
         }
     }
-    Row(Modifier.padding(start = Space.edge, end = Space.edge, bottom = 8.dp), verticalAlignment = Alignment.Bottom) {
+    // Unbounded: when the space is a little short, the count reaches up into the buttons' padding instead of being cut.
+    val place = if (height > 0.dp) Modifier.weight(1f).wrapContentHeight(Alignment.Bottom, unbounded = true) else Modifier
+    Row(place.padding(start = Space.edge, end = Space.edge, bottom = 4.dp), verticalAlignment = Alignment.Bottom) {
         Text(
             stringResource(R.string.selected_count, count), Modifier.alignByBaseline(),
             style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.primary, maxLines = 1,
