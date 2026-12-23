@@ -84,6 +84,7 @@ Categorie, File recenti, Cestino e risultati della ricerca hanno le stesse opzio
 - Tocca **Cerca** nella barra in basso (o usa un gesto). Cerca nella cartella in cui sei e in tutto quello che contiene; dalla Home cerca in tutta la memoria interna. Tocca di nuovo Cerca, o Indietro, per chiudere.
 - La prima ricerca in una cartella elenca i file in sottofondo, così i risultati compaiono mentre scrivi e diventano più veloci a ogni lettera.
 - I risultati partono dai **più pertinenti** (prima i nomi che iniziano con quello che hai scritto). Tocca **ORDINA** per ordinarli come qualsiasi elenco e **VISTA** per elenco o griglia.
+- Apri una cartella o un archivio dai risultati, poi torna **Indietro** per ritrovare gli stessi risultati, nel punto in cui li avevi lasciati. Una ricerca ancora in corso intanto continua. Vale anche per i file aperti in un'altra app.
 - **Vai alla posizione**: seleziona un risultato e sceglila in cima a **⋮**. PFM apre la cartella del file, scorre fino a lì e lo evidenzia per un attimo. Funziona anche nelle categorie e nei File recenti, e si può assegnare a una pressione prolungata o a uno scorrimento (vedi [Gesti](#gesti)).
 
 ## Selezionare i file
