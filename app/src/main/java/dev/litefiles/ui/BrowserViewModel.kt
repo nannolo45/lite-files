@@ -82,6 +82,10 @@ data class UiState(
     val query: String = "",
     val searchResults: List<FileItem>? = null,
     val searching: Boolean = false,
+    /** What was typed when [searchResults] were found (the query can already be a letter ahead). */
+    val resultsFor: String = "",
+    /** Searches left by opening a result, newest last: going back from that result brings them back. */
+    val kept: List<KeptSearch> = emptyList(),
     val busy: String? = null,
     val roots: List<StorageRoot> = emptyList(),
     /** Start screen (dashboard) vs folder browsing. */
@@ -96,6 +100,12 @@ data class UiState(
     val highlight: String? = null,
     /** Why the open network folder couldn't be listed, if it couldn't. */
     val netError: String? = null,
+)
+
+/** A search as it was when one of its results was [opened]. [dir] is the folder it looked in, with its [items]. */
+data class KeptSearch(
+    val opened: File, val dir: File, val items: List<FileItem>,
+    val query: String, val results: List<FileItem>, val resultsFor: String, val searching: Boolean, val returnsHome: Boolean,
 )
 
 sealed interface Virtual {
@@ -156,7 +166,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun goHome() {
-        _state.update { it.copy(home = true, selection = emptySet(), searchActive = false, query = "", searchResults = null, virtual = null, virtualItems = null) }
+        _state.update { it.copy(home = true, selection = emptySet(), searchActive = false, query = "", searchResults = null, searching = false, kept = emptyList(), virtual = null, virtualItems = null) }
         refreshRecents()
     }
 
@@ -190,7 +200,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun closeVirtual() = _state.update { it.copy(virtual = null, virtualItems = null, home = true, selection = emptySet()) }
+    fun closeVirtual() = _state.update { it.copy(virtual = null, virtualItems = null, home = true, selection = emptySet(), kept = emptyList()) }
 
     fun updateSettings(t: (Settings) -> Settings) {
         val before = store.state.value.recentCount
@@ -271,7 +281,8 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
      */
     private var trail: File? = null
 
-    fun open(dir: File) {
+    /** Open the folder (or opened archive) [dir]. [fromSearch]: it was picked in the search on screen, which is kept for going back. */
+    fun open(dir: File, fromSearch: Boolean = false) {
         if (dir.isDirectory) ArchiveFolders.forget(dir.path) // a real folder now has the name of an archive opened before
         val inArchive = ArchiveFolders.at(dir) != null
         if (!dir.isDirectory && !NetPath.isNet(dir) && !inArchive) return
@@ -280,9 +291,16 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         // A network folder can take a moment to list: until it arrives, show what it held last time (or nothing),
         // never the previous folder's items.
         val net = NetPath.isNet(dir) && !inArchive
+        searchJob?.cancel()
         _state.update {
+            val results = it.searchResults
+            val left = if (fromSearch && it.searchActive && results != null)
+                it.kept + KeptSearch(dir, it.dir, it.items, it.query, results, it.resultsFor, it.searching, searchReturnsHome)
+            else it.kept
             it.copy(
-                dir = dir, selection = emptySet(), searchActive = false, query = "", searchResults = null,
+                // Leaving the result a search was left for (up, or to another place) lets go of that search.
+                kept = left.filter { k -> dir.path == k.opened.path || dir.path.startsWith(k.opened.path.trimEnd('/') + "/") },
+                dir = dir, selection = emptySet(), searchActive = false, query = "", searchResults = null, searching = false,
                 home = false, virtual = null, virtualItems = null, netError = null,
                 items = if (net && it.dir != dir) synchronized(netLists) { netLists[dir.path] } ?: emptyList() else it.items,
                 loading = if (net && it.dir != dir) true else it.loading,
@@ -370,7 +388,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                 _state.update { it.copy(items = items, loading = false, selection = it.selection.filterTo(HashSet()) { p -> p in valid }) }
             }
         }
-        if (_state.value.searchActive && _state.value.query.isNotBlank()) setQuery(_state.value.query)
+        requery()
     }
 
     /** Root of the storage volume that contains the current folder, if any. */
@@ -446,11 +464,27 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     /** Open the folder that holds [f] and point at it. */
     fun reveal(f: File) {
         val parent = f.parentFile ?: return
-        searchReturnsHome = false
-        searchJob?.cancel()
-        _state.update { it.copy(searchActive = false, query = "", searchResults = null, searching = false) }
-        open(parent)
+        open(parent, fromSearch = true)
         _state.update { it.copy(highlight = f.absolutePath) }
+    }
+
+    /** Back from a search result: show that search again as it was left. Returns false when this folder wasn't opened from one. */
+    fun backToSearch(): Boolean {
+        val s = _state.value
+        val k = s.kept.lastOrNull() ?: return false
+        if (s.home || s.virtual != null || s.dir.path != k.opened.path) return false
+        searchReturnsHome = k.returnsHome
+        _state.update {
+            it.copy(
+                dir = k.dir, items = k.items, netError = null, selection = emptySet(), highlight = null,
+                searchActive = true, query = k.query, searchResults = k.results, resultsFor = k.resultsFor,
+                searching = k.searching, kept = it.kept.dropLast(1),
+            )
+        }
+        refresh()
+        // Refreshing a network folder leaves its search alone, but this one may still have to finish.
+        if (NetPath.isNet(k.dir) && ArchiveFolders.at(k.dir) == null) requery()
+        return true
     }
 
     fun clearHighlight() = _state.update { it.copy(highlight = null) }
@@ -495,21 +529,69 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun invalidateNetIndex() { netIndexJob?.cancel(); netIndexRoot = null }
 
+    /** The list of files is being made again for results already on screen: they stay until it's complete. */
+    private var holdResults = false
+
+    /** Show [results] for the query [q] typed in [dir], unless the search moved on. [done]: nothing more will be found. */
+    private fun publish(dir: File, q: String, results: List<FileItem>, done: Boolean) {
+        val s = _state.value
+        if (!s.searchActive || s.query != q || s.dir != dir) return
+        if (holdResults && !done) return
+        holdResults = false
+        _state.update { it.copy(searchResults = results, resultsFor = q, searching = !done) }
+    }
+
+    /**
+     * Brings the results on screen up to date (after going back to them, or when files changed) without starting
+     * over: files already listed are not listed again, however long ago that was.
+     */
+    private fun requery() {
+        val s = _state.value
+        if (!s.searchActive || s.query.isBlank()) return
+        val archive = ArchiveFolders.at(s.dir) != null
+        val net = !archive && NetPath.isNet(s.dir)
+        val idx = index
+        val listed = archive || if (net) netIndexRoot == s.dir else idx != null && idx.root == s.dir
+        if (listed && !archive && !net && idx?.showHidden != settings.value.showHidden) { setQuery(s.query); return }
+        searchJob?.cancel()
+        if (!listed) {
+            holdResults = s.searchResults != null && s.resultsFor == s.query
+            _state.update { it.copy(searching = true) }
+            ensureIndex(s.dir)
+        }
+        searchJob = viewModelScope.launch {
+            val shown = s.searchResults
+            if (!listed && !net && holdResults && shown != null) {
+                // Deleted files leave the kept results at once.
+                val left = withContext(Dispatchers.IO) { shown.filter { it.file.exists() } }
+                _state.update { if (it.searchResults === shown) it.copy(searchResults = left) else it }
+            }
+            runQuery()
+        }
+    }
+
     private suspend fun runQuery() {
         ArchiveFolders.at(_state.value.dir)?.let { runArchiveQuery(it); return }
         if (NetPath.isNet(_state.value.dir)) { runNetQuery(); return }
         val q = _state.value.query
         val idx = index ?: return
-        if (q.isBlank()) return
+        if (q.isBlank() || idx.root != _state.value.dir) return
+        val done = idx.done // before looking: files listed meanwhile are for the next run
         val results = withContext(Dispatchers.Default) {
             idx.find(q, 1000).mapNotNull { p -> File(p).takeIf { it.exists() }?.let(FileOps::toItem) }
         }
-        if (_state.value.query == q) _state.update { it.copy(searchResults = results, searching = !idx.done) }
+        // A run that was overtaken by the finished list must not put back fewer results.
+        if (index === idx && done == idx.done) publish(idx.root, q, results, done)
     }
 
+    /** Where the scroll position of the search on screen is remembered; a search started from a result has its own. */
+    fun searchKey(s: UiState = _state.value) = s.dir.absolutePath + "#search" + s.kept.size
+
     fun setQuery(q: String) {
+        if (_state.value.searchResults == null) scrollPositions.remove(searchKey())
         _state.update { it.copy(query = q) }
         searchJob?.cancel()
+        holdResults = false
         if (q.isBlank()) {
             _state.update { it.copy(searchResults = null, searching = false) }
             return
@@ -914,7 +996,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                 _archivePasswordAsk.value = ArchivePasswordAsk(f.name, e.wrong) { pw -> _archivePasswordAsk.value = null; openArchive(f, pw) }
                 null
             }
-        }) { m -> if (m != null) open(File(m.path)) }
+        }) { m -> if (m != null) open(File(m.path), fromSearch = true) }
     }
 
     /** Unpack files of an opened archive to the cache (for opening or sharing), then hand them over. */
@@ -1031,7 +1113,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                 if (parent != null) { if (s.home || s.virtual != null) _state.update { it.copy(dir = parent, items = emptyList()) } else open(parent) }
             }
         }
-        if (_state.value.searchActive && _state.value.query.isNotBlank()) setQuery(_state.value.query)
+        requery()
     }
 
     private suspend fun runArchiveQuery(m: ArchiveMount) {
@@ -1046,7 +1128,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                 .map { archiveItem(m, it, (m.name + "/" + it.path).substringBeforeLast('/')) }
                 .toList()
         }
-        if (_state.value.query.trim() == q) _state.update { it.copy(searchResults = found, searching = false) }
+        publish(s.dir, s.query, found, done = true)
     }
 
     /** Size of a selected item that isn't a phone file: in an archive or on the network. Null when not known. */
@@ -1237,10 +1319,13 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun runNetQuery() {
-        val q = _state.value.query.trim()
+        val s = _state.value
+        val q = s.query.trim()
         val conn = netConn() ?: return
-        if (q.isEmpty()) return
-        val here = _state.value.items
+        if (q.isEmpty() || netIndexRoot != s.dir) return
+        val gen = netIndexGen
+        val done = netIndexDone
+        val here = s.items
         val found = withContext(Dispatchers.Default) {
             val fromIndex = netIndex.filter { it.name.contains(q, ignoreCase = true) }.take(1000)
                 .map { netItem(conn, it, conn.title + Remote.parent(it.path).trimEnd('/')) }
@@ -1249,7 +1334,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
             here.filter { it.name.contains(q, ignoreCase = true) && it.path !in seen }
                 .map { it.copy(note = conn.title + Remote.parent(NetPath.path(it.file)).trimEnd('/')) } + fromIndex
         }
-        if (_state.value.query.trim() == q) _state.update { it.copy(searchResults = found, searching = !netIndexDone) }
+        if (gen == netIndexGen && done == netIndexDone) publish(s.dir, s.query, found, done)
     }
 
     /** Download network files to the cache (for opening or sharing), then hand them over. */

@@ -84,6 +84,7 @@ Categories, Recent files, Trash and search results have the same SORT and VIEW o
 - Tap **Search** in the bottom bar (or use a gesture). It looks through the folder you are in and everything inside it; from Home it searches the whole internal storage. Tap Search again, or Back, to close it.
 - The first search in a folder lists its files in the background, so results appear while you type and get faster with every letter.
 - Results start in **best match** order (names that start with what you typed come first). Tap **SORT** to sort them like any list, and **VIEW** for list or grid.
+- Open a folder or an archive from the results, then go **Back** to return to the same results, where you left them. A search that was still running carries on in the meantime. The same goes for files opened in another app.
 - **Go to location**: select a result and choose it at the top of **⋮**. PFM opens the file's folder, scrolls to it and highlights it for a moment. It also works in categories and Recent files, and can be put on a long-press or swipe (see [Gestures](#gestures)).
 
 ## Selecting files

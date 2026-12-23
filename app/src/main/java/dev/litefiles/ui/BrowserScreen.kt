@@ -462,7 +462,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
             selecting -> vm.clearSelection()
             state.searchActive -> vm.setSearchActive(false)
             inVirtual -> vm.closeVirtual()
-            else -> if (!vm.up()) vm.goHome()
+            else -> if (!vm.backToSearch() && !vm.up()) vm.goHome()
         }
     }
 
@@ -471,7 +471,7 @@ fun BrowserScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
         val live = vm.state.value
         when {
             live.selection.isNotEmpty() || live.virtual == Virtual.TrashBin -> vm.toggleSelect(item)
-            item.isDir -> vm.open(item.file)
+            item.isDir -> vm.open(item.file, fromSearch = true)
             ArchiveFolders.isInside(item.file) ->
                 // An archive in the archive opens like a folder too; books and app bundles are for their own apps.
                 if (!vm.pickMode && Archives.canBrowse(item.name) && FileOps.kindOf(item).let { it == FileKind.ARCHIVE || it == FileKind.OTHER }) vm.openArchive(item.file)
@@ -891,13 +891,15 @@ private fun FileList(
         is Virtual.Cat -> "#cat:${v.category}"
         Virtual.TrashBin -> "#trash"
         Virtual.Recent -> "#recent"
-        null -> state.dir.absolutePath + if (state.searchResults != null) "#search" else ""
+        null -> if (state.searchResults != null) vm.searchKey(state) else state.dir.absolutePath
     }
     // Inside an archive only some actions apply; the others do nothing there.
     fun works(a: dev.litefiles.data.FileAction, item: FileItem) = a.fits(item.isDir) && (!inArchive || a.sel == null || a.sel in archiveActions)
     val saved = vm.scrollPositions[path] ?: (0 to 0)
     val showParent = state.searchResults != null || state.virtualItems != null
-    val sortKey = sortChain to settings.foldersFirst
+    val searching = state.searchResults != null
+    // Results for something else typed start at the top, like a new sort order.
+    val sortKey = Triple(sortChain, settings.foldersFirst, if (searching) state.resultsFor else null)
     val motion = LocalMotion.current
     val ms = motionMs()
     key(path, settings.gridView) {
@@ -991,7 +993,7 @@ private fun FileList(
         if (settings.gridView) {
             val grid = rememberLazyGridState(saved.first, saved.second)
             DisposableEffect(Unit) { onDispose { vm.scrollPositions[path] = grid.firstVisibleItemIndex to grid.firstVisibleItemScrollOffset } }
-            RevealNewItems(items, sortKey) { i -> grid.animateScrollToItem(i) }
+            RevealNewItems(items, sortKey, arrivals = !searching) { i -> grid.animateScrollToItem(i) }
             val gridDrag = dragSelectModifier(
                 hit = { p -> grid.layoutInfo.visibleItemsInfo.firstOrNull { info ->
                     p.x >= info.offset.x && p.x < info.offset.x + info.size.width && p.y >= info.offset.y && p.y < info.offset.y + info.size.height
@@ -1012,7 +1014,7 @@ private fun FileList(
         } else {
             val list = rememberLazyListState(saved.first, saved.second)
             DisposableEffect(Unit) { onDispose { vm.scrollPositions[path] = list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset } }
-            RevealNewItems(items, sortKey) { i ->
+            RevealNewItems(items, sortKey, arrivals = !searching) { i ->
                 // Only move if the new item is above what's on screen or below it.
                 val visible = list.layoutInfo.visibleItemsInfo
                 if (visible.isEmpty() || i < visible.first().index || i > visible.last().index) list.animateScrollToItem(i)
@@ -1058,10 +1060,11 @@ private fun FileList(
 
 /**
  * Keeps new arrivals in view: when the sort order changes, jump to the top; when files appear in the
- * folder (a download, a paste, a new folder), scroll to the first one.
+ * folder (a download, a paste, a new folder), scroll to the first one. Without [arrivals] (a search that is
+ * still finding files) new files don't move the list.
  */
 @Composable
-private fun RevealNewItems(items: List<FileItem>, sortKey: Any, scrollTo: suspend (Int) -> Unit) {
+private fun RevealNewItems(items: List<FileItem>, sortKey: Any, arrivals: Boolean, scrollTo: suspend (Int) -> Unit) {
     val known = remember { mutableStateOf<Set<String>?>(null) }
     val lastSort = remember { mutableStateOf(sortKey) }
     LaunchedEffect(items, sortKey) {
@@ -1073,7 +1076,7 @@ private fun RevealNewItems(items: List<FileItem>, sortKey: Any, scrollTo: suspen
             if (items.isNotEmpty()) scrollTo(0)
             return@LaunchedEffect
         }
-        if (before == null || before.isEmpty()) return@LaunchedEffect
+        if (!arrivals || before == null || before.isEmpty()) return@LaunchedEffect
         val firstNew = items.indexOfFirst { it.path !in before }
         if (firstNew >= 0) scrollTo(firstNew)
     }
@@ -1210,7 +1213,8 @@ private fun SelectionHeader(
 @Composable
 internal fun SearchHeader(query: String, folder: String, onQuery: (String) -> Unit, onClose: () -> Unit) {
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    // Coming back to results: no keyboard over them.
+    LaunchedEffect(Unit) { if (query.isEmpty()) focus.requestFocus() }
     Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         SquareIcon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), onClick = onClose)
         Spacer(Modifier.weight(1f))
