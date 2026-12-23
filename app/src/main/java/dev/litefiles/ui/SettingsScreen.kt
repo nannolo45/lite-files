@@ -111,6 +111,8 @@ import dev.litefiles.data.ThemeMode
 import dev.litefiles.ui.theme.AccentChoices
 
 const val TUTORIAL_URL = "https://github.com/nannolo45/lite-files/blob/main/docs/TUTORIAL.md"
+/** The languages PFM is translated into, each by its own name. Keep res/xml/locales_config.xml in step. */
+val LANGUAGES = listOf("en" to "English", "de" to "Deutsch", "it" to "Italiano", "ru" to "Русский")
 const val TUTORIAL_URL_IT = "https://github.com/nannolo45/lite-files/blob/main/docs/TUTORIAL.it.md"
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -513,9 +515,9 @@ fun SettingsScreen(
         Group(5, Icons.Outlined.Language, stringResource(R.string.sec_language), stringResource(R.string.sum_language), open) {
             Choice(
                 stringResource(R.string.sec_language),
-                listOf("" to null, "en" to null, "it" to null),
+                (listOf("") + LANGUAGES.map { it.first }).map { it to null },
                 s.language,
-                labelFor = { tag -> when (tag) { "en" -> "English"; "it" -> "Italiano"; else -> stringResource(R.string.lang_system) } },
+                labelFor = { tag -> LANGUAGES.firstOrNull { it.first == tag }?.second ?: stringResource(R.string.lang_system) },
             ) { tag ->
                 update { it.copy(language = tag) }
                 onLanguage(tag)

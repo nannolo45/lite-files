@@ -235,7 +235,7 @@ To find a setting quickly, type in **Search settings** at the top. Each match sh
 - **Selection actions**: swipe to select, and which actions sit in the bottom bar or the ⋮ menu.
 - **Delete and trash**: confirm delete, trash and when it empties itself.
 - **Network storage**: saved connections (tap one to edit or remove it), add a new one, and clear the downloaded copies of network files.
-- **Language**: system, English or Italiano.
+- **Language**: system, English, Deutsch, Italiano or Русский.
 - **Default app** and **About** (with a link to this page).
 
 <br clear="right">

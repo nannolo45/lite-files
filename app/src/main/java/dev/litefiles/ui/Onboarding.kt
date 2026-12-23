@@ -195,7 +195,7 @@ private fun PageContent(
 ) {
     when (page) {
         Page.WELCOME -> PageBody(R.string.ob_welcome_title, R.string.ob_welcome_body, art = { Logo(active) }) {
-            ObChoice(stringResource(R.string.sec_language), listOf("" to stringResource(R.string.lang_system), "en" to "English", "it" to "Italiano"), s.language) { tag ->
+            ObChoice(stringResource(R.string.sec_language), listOf("" to stringResource(R.string.lang_system)) + LANGUAGES, s.language) { tag ->
                 update { it.copy(language = tag) }
                 onLanguage(tag)
             }

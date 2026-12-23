@@ -235,7 +235,7 @@ Per trovare subito un'impostazione, scrivi in **Cerca nelle impostazioni** in al
 - **Azioni sulla selezione**: scorri per selezionare e quali azioni stanno nella barra in basso o nel menu ⋮.
 - **Eliminazione e cestino**: conferma eliminazione, cestino e quando si svuota da solo.
 - **Archivi di rete**: connessioni salvate (toccane una per modificarla o rimuoverla), aggiungerne una nuova e svuotare le copie scaricate dei file di rete.
-- **Lingua**: sistema, English o Italiano.
+- **Lingua**: sistema, English, Deutsch, Italiano o Русский.
 - **App predefinita** e **Informazioni** (con un link a questa pagina).
 
 <br clear="right">
