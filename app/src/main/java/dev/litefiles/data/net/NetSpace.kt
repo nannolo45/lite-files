@@ -11,7 +11,8 @@ import kotlinx.coroutines.launch
 
 /**
  * Used and free space of saved network locations, for Home. Asked in the background over a connection of its
- * own (so an unreachable server never holds up browsing), at most once a minute per location. The last answer
+ * own (so an unreachable server never holds up browsing), at most once a minute per location, and after files on it
+ * changed. The last answer
  * is remembered, so Home shows it straight away; a server that can't tell simply shows nothing.
  */
 object NetSpace {
@@ -25,7 +26,8 @@ object NetSpace {
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("network_space", Context.MODE_PRIVATE)
 
-    fun refresh(ctx: Context, conns: List<NetConn>) {
+    /** [now]: ask even if it was asked less than a minute ago, because files there changed. */
+    fun refresh(ctx: Context, conns: List<NetConn>, now: Boolean = false) {
         val app = ctx.applicationContext
         if (!loaded) {
             loaded = true
@@ -33,11 +35,11 @@ object NetSpace {
                 (v as? String)?.split(' ')?.mapNotNull { it.toLongOrNull() }?.takeIf { it.size == 2 }?.let { id to Space(it[0], it[1]) }
             }.toMap()
         }
-        val now = System.currentTimeMillis()
+        val time = System.currentTimeMillis()
         conns.forEach { c ->
             synchronized(asked) {
-                if (now - (asked[c.id] ?: 0L) < EVERY_MS) return@forEach
-                asked[c.id] = now
+                if (!now && time - (asked[c.id] ?: 0L) < EVERY_MS) return@forEach
+                asked[c.id] = time
             }
             scope.launch {
                 val s = runCatching { Remote.use(app, c, SLOT) { it.space() } }

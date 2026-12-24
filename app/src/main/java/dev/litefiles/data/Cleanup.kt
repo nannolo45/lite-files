@@ -3,6 +3,9 @@ package dev.litefiles.data
 import android.content.Context
 import android.os.Build
 import androidx.annotation.StringRes
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import dev.litefiles.R
 import java.io.File
 import java.io.RandomAccessFile
@@ -59,7 +62,7 @@ data class CleanReport(val groups: List<CleanGroup>, val scannedFiles: Int, val 
  */
 object Cleanup {
     /** Last finished scan, kept for the session so Home and the Clean up screen open instantly. */
-    @Volatile var last: CleanReport? = null
+    var last: CleanReport? by mutableStateOf(null)
 
     private const val MB = 1024L * 1024
     private const val DAY = 24L * 60 * 60 * 1000
@@ -319,14 +322,14 @@ object Cleanup {
                     }
                 }
             }
-            val ok = if (it.key.startsWith("h:")) it.files.all { d -> (d.list()?.isEmpty() ?: true) } else it.files.none { f -> f.exists() }
-            if (ok) { freed += it.bytes; files += it.files.size; gone += it.key } else failed++
+            if (isGone(it)) { freed += it.bytes; files += it.files.size; gone += it.key } else failed++
             progress(n + 1, items.size)
         }
         return SweepResult(freed, files, failed, gone)
     }
 
     /** Forget rows that are gone from disk, so the cached report stays truthful after a clean. */
+    @Synchronized
     fun drop(keys: Set<String>) {
         val r = last ?: return
         last = r.copy(groups = r.groups.map { g ->
@@ -335,7 +338,19 @@ object Cleanup {
         }.filter { it.items.isNotEmpty() })
     }
 
+    /** Forget rows whose files were deleted or moved elsewhere in the app, such as by emptying the trash. */
+    fun prune() {
+        val r = last ?: return
+        val gone = r.groups.flatMap { it.items }.filter(::isGone).mapTo(HashSet()) { it.key }
+        if (gone.isNotEmpty()) drop(gone)
+    }
+
+    /** Nothing is left to clean in this row. A thumbnail folder ("h:") stays and is only emptied. */
+    private fun isGone(it: CleanItem): Boolean =
+        if (it.key.startsWith("h:")) it.files.all { d -> d.list()?.isEmpty() ?: true } else it.files.none { f -> f.exists() }
+
     /** Put rows back into the cached report (after Undo). */
+    @Synchronized
     fun restore(kind: CleanKind, items: List<CleanItem>) {
         val r = last ?: return
         val existing = r.groups.firstOrNull { it.kind == kind }

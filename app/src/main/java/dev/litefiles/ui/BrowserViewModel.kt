@@ -2,12 +2,14 @@ package dev.litefiles.ui
 
 import android.app.Application
 import android.os.Environment
+import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.litefiles.OpService
 import dev.litefiles.R
 import dev.litefiles.data.Category
 import dev.litefiles.data.ChangedPaths
+import dev.litefiles.data.Cleanup
 import dev.litefiles.data.ArchiveEntry
 import dev.litefiles.data.ArchiveFolders
 import dev.litefiles.data.ArchiveLocked
@@ -51,12 +53,15 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
 import dev.litefiles.data.net.NetConn
 import dev.litefiles.data.net.NetPath
+import dev.litefiles.data.net.NetSpace
 import dev.litefiles.data.net.NetStore
 import dev.litefiles.data.net.Remote
 import dev.litefiles.data.net.RemoteEntry
@@ -210,14 +215,33 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
 
     private var purged = false
 
+    /** One reading at a time, so an older one never replaces a newer one. */
+    private val rootsLock = Mutex()
+
+    /** Read the storage volumes again, with their used and free space. */
     fun refreshRoots() {
         viewModelScope.launch {
-            val roots = withContext(Dispatchers.IO) { FileOps.storageRoots(getApplication()) }
-            _state.update { it.copy(roots = roots) }
+            val roots = rootsLock.withLock {
+                withContext(Dispatchers.IO) { FileOps.storageRoots(getApplication()) }.also { r -> _state.update { it.copy(roots = r) } }
+            }
             if (!purged && settings.value.trashEnabled) {
                 purged = true
-                withContext(Dispatchers.IO) { runCatching { Trash.purge(roots.map { it.dir }, settings.value.trashDays) } }
+                val dirs = roots.map { it.dir }
+                val n = withContext(Dispatchers.IO) { runCatching { Trash.purge(dirs, settings.value.trashDays) }.getOrDefault(0) }
+                if (n > 0) reloadAfterOp(ChangedPaths(Trash.dirs(dirs).map { it.absolutePath }))
             }
+        }
+    }
+
+    private var spaceJob: Job? = null
+
+    /** Files changed: show the new free space now, and once more shortly after, as the system can free big files late. */
+    private fun refreshSpace() {
+        spaceJob?.cancel()
+        spaceJob = viewModelScope.launch {
+            refreshRoots()
+            delay(2_000)
+            refreshRoots()
         }
     }
 
@@ -1542,6 +1566,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                 OpService.follow(getApplication())
             }
             val touched = Touched()
+            val started = SystemClock.elapsedRealtime()
             val result = runCatching {
                 withContext(Dispatchers.IO + touched) {
                     block { name -> if (label != null) Progress.file(name) }
@@ -1564,10 +1589,24 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                 if (id == null) say(m) else say(m, str(R.string.undo)) { this@BrowserViewModel.undo(id) }
             }
             if (label != null && msg != null && !stopped) OpService.finished(getApplication(), label, msg)
+            // Servers it wrote to or deleted from have a different free space now.
+            val app = getApplication<Application>()
+            Remote.usedSince(started).mapNotNull { NetStore.get(app).get(it) }.let { if (it.isNotEmpty()) NetSpace.refresh(app, it, now = true) }
             // The screen this started from may be gone by now.
             val paths = touched.paths?.takeIf { result.isSuccess }
             val changed = paths?.let { withContext(Dispatchers.Default) { ChangedPaths(it) } }
             if (viewModelScope.isActive) reloadAfterOp(changed) else expireSizes(changed)
+        }
+    }
+
+    /** Files were changed outside [runOp] (Clean up): bring everything shown about them up to date. */
+    fun filesChanged(files: Collection<File>) {
+        viewModelScope.launch {
+            val changed = withContext(Dispatchers.IO) {
+                FileOps.scan(getApplication(), files)
+                ChangedPaths(files.map { it.absolutePath })
+            }
+            reloadAfterOp(changed)
         }
     }
 
@@ -1579,6 +1618,8 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         if (changed == null) invalidateIndex() else { invalidateNetIndex(); updateIndex(changed) }
         synchronized(netLists) { netLists.clear() }
         expireSizes(changed)
+        refreshSpace()
+        viewModelScope.launch(Dispatchers.IO) { Cleanup.prune() }
         refresh()
         when (val v = _state.value.virtual) {
             Virtual.TrashBin -> loadTrash()
