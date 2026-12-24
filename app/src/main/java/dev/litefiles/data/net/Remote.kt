@@ -1,6 +1,7 @@
 package dev.litefiles.data.net
 
 import android.content.Context
+import android.os.SystemClock
 import dev.litefiles.R
 import dev.litefiles.data.FileOps
 import dev.litefiles.data.OpException
@@ -17,6 +18,7 @@ import java.net.ConnectException
 import java.net.NoRouteToHostException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
+import java.util.concurrent.ConcurrentHashMap
 
 /** One file or folder on a network location. [path] is relative to the connection's top folder and starts with "/". */
 data class RemoteEntry(
@@ -74,6 +76,8 @@ class HostKeyChanged(val fingerprint: String) : IOException("host key changed")
 object Remote {
     private val open = HashMap<String, RemoteFs>()
     private val locks = HashMap<String, Any>()
+    /** When each connection's main slot was last used (elapsed time). */
+    private val used = ConcurrentHashMap<String, Long>()
 
     private fun lockFor(id: String): Any = synchronized(locks) { locks.getOrPut(id) { Any() } }
 
@@ -99,6 +103,7 @@ object Remote {
         val key = if (slot.isEmpty()) conn.id else "${conn.id}#$slot"
         return synchronized(lockFor(key)) {
             val fs: RemoteFs = synchronized(open) { open[key] }?.takeIf { it.alive } ?: reconnect(ctx, conn, key)
+            if (slot.isEmpty()) used[conn.id] = SystemClock.elapsedRealtime()
             try {
                 explained { block(fs) }
             } catch (e: IOException) {
@@ -109,6 +114,9 @@ object Remote {
             }
         }
     }
+
+    /** Ids of the connections files were listed, read or changed on since [time] (elapsed time). */
+    fun usedSince(time: Long): List<String> = used.filterValues { it >= time }.keys.toList()
 
     private fun reconnect(ctx: Context, conn: NetConn, key: String): RemoteFs {
         val fs = explained { connect(ctx, conn) }

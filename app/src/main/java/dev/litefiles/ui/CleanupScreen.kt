@@ -59,6 +59,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.litefiles.MainActivity
 import dev.litefiles.R
 import dev.litefiles.data.CleanGroup
@@ -102,6 +103,7 @@ fun CleanupScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
     var undo by remember { mutableStateOf<Undoable?>(null) }
     var undoLeft by remember { mutableIntStateOf(0) }
     var undoJob by remember { mutableStateOf<Job?>(null) }
+    val state by vm.state.collectAsStateWithLifecycle()
     val roots = vm.rootDirs()
 
     fun rescan() {
@@ -146,13 +148,13 @@ fun CleanupScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                             val d = done
                             scope.launch { moving = d to files.size }
                         }
+                        vm.filesChanged(files) // here, so it also happens when this screen is closed meanwhile
                         files.count { it.exists() }
                     }
                     moving = null
                     val gone = chosen.filter { it.files.none { f -> f.exists() } }
                     Cleanup.drop(gone.map { it.key }.toSet())
                     report = Cleanup.last
-                    vm.refreshRoots()
                     if (failed > 0) toast = ctx.getString(R.string.clean_failed, failed)
                     if (settings.trashEnabled && gone.isNotEmpty())
                         startUndo(Undoable(group.kind, gone, gone.flatMap { it.files }.map { it.absolutePath }.toSet(), since, gone.sumOf { it.bytes }))
@@ -162,7 +164,7 @@ fun CleanupScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
         } else {
             Overview(
                 report = report, scanning = scanning, scanned = scanned, swept = swept, sweeping = sweeping,
-                free = vm.state.value.roots.firstOrNull()?.free ?: 0L,
+                free = state.roots.firstOrNull()?.free ?: 0L,
                 onBack = onClose, onRescan = ::rescan,
                 onSweep = { chosen ->
                     if (sweeping == null) scope.launch {
@@ -170,12 +172,12 @@ fun CleanupScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                         swept = null
                         val res = withContext(Dispatchers.IO) {
                             Cleanup.deleteForever(chosen, roots) { d, t -> scope.launch { sweeping = d to t } }
+                                .also { vm.filesChanged(chosen.flatMap { it.files }) }
                         }
                         Cleanup.drop(res.goneKeys)
                         report = Cleanup.last
                         swept = res
                         sweeping = null
-                        vm.refreshRoots()
                     }
                 },
                 onOpen = { open = it.name },
@@ -201,10 +203,10 @@ fun CleanupScreen(vm: BrowserViewModel, activity: MainActivity, settings: Settin
                         withContext(Dispatchers.IO) {
                             val back = Trash.list(roots).filter { it.originalPath in u.paths && it.deletedAt >= u.since - 1000 }.map { it.file }
                             Trash.restore(back, roots)
+                            vm.filesChanged(back + u.paths.map(::File))
                         }
                         Cleanup.restore(u.kind, u.items)
                         report = Cleanup.last
-                        vm.refreshRoots()
                         toast = ctx.getString(R.string.clean_restored)
                     }
                 }.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
